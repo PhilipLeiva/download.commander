@@ -4,6 +4,22 @@ import TerminalOutput from './components/TerminalOutput';
 import { DEFAULT_BINARY_PATH, DEFAULT_FFMPEG_PATH, DEFAULT_OUTPUT_TEMPLATE, BROWSERS } from './constants';
 import { CommandConfig } from './types';
 
+const TEMPLATE_VARIABLES = [
+  { label: 'Title', value: '%(title)s' },
+  { label: 'ID', value: '%(id)s' },
+  { label: 'Ext', value: '%(ext)s' },
+  { label: 'Uploader', value: '%(uploader)s' },
+  { label: 'Date', value: '%(upload_date)s' },
+  { label: 'Playlist #', value: '%(playlist_index)s' },
+];
+
+const TEMPLATE_PRESETS = [
+  { label: 'Default', value: DEFAULT_OUTPUT_TEMPLATE },
+  { label: 'Simple', value: '%(title)s.%(ext)s' },
+  { label: 'Organized', value: '%(uploader)s/%(title)s.%(ext)s' },
+  { label: 'Playlist', value: '%(playlist)s/%(playlist_index)03d - %(title)s.%(ext)s' },
+];
+
 const App = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [config, setConfig] = useState<CommandConfig>({
@@ -70,7 +86,7 @@ const App = () => {
         <header className="mb-12 text-center md:text-left md:flex md:items-end md:justify-between border-b border-slate-700/50 pb-8">
           <div>
             <h1 className="text-4xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">
-              DL-Commander
+              Download Commander
             </h1>
             <p className="mt-2 text-slate-400">
               High-precision <span className="text-slate-300 font-mono">yt-dlp</span> command generator for macOS.
@@ -79,7 +95,7 @@ const App = () => {
           <div className="mt-4 md:mt-0">
              <div className="flex items-center space-x-2 text-xs font-mono text-slate-500 bg-slate-800/50 px-3 py-1 rounded-full border border-slate-700">
                 <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-                <span>ENV: CONDA (TARTUBE)</span>
+                <span>online</span>
              </div>
           </div>
         </header>
@@ -297,13 +313,44 @@ const App = () => {
                       />
                    </div>
                    <div className="space-y-1">
-                      <label className="text-xs uppercase text-slate-500 font-bold tracking-wider">Output Template</label>
+                      <div className="flex justify-between items-center">
+                        <label className="text-xs uppercase text-slate-500 font-bold tracking-wider">Output Template</label>
+                        <div className="relative group">
+                           <button className="text-[10px] text-blue-400 hover:text-blue-300 cursor-pointer underline decoration-dotted transition-colors">
+                             Presets
+                           </button>
+                           <div className="absolute right-0 bottom-full mb-2 w-64 bg-slate-800 border border-slate-700 rounded-lg shadow-xl p-1 hidden group-hover:block z-10">
+                              {TEMPLATE_PRESETS.map(p => (
+                                <button 
+                                  key={p.label}
+                                  onClick={() => updateConfig('outputTemplate', p.value)}
+                                  className="block w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-slate-700 hover:text-white rounded transition-colors"
+                                >
+                                  <span className="font-semibold block text-blue-400">{p.label}</span>
+                                  <span className="text-[10px] text-slate-500 truncate block font-mono">{p.value}</span>
+                                </button>
+                              ))}
+                           </div>
+                        </div>
+                      </div>
                       <input 
                         type="text" 
                         value={config.outputTemplate}
                         onChange={(e) => updateConfig('outputTemplate', e.target.value)}
                         className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-xs font-mono text-slate-300 focus:border-blue-500 focus:outline-none"
                       />
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {TEMPLATE_VARIABLES.map(v => (
+                          <button
+                            key={v.label}
+                            onClick={() => updateConfig('outputTemplate', config.outputTemplate + v.value)}
+                            className="px-2 py-1 text-[10px] bg-slate-700/50 hover:bg-slate-700 border border-slate-600 rounded text-slate-400 hover:text-slate-200 transition-colors"
+                            title={`Append ${v.value}`}
+                          >
+                            {v.label}
+                          </button>
+                        ))}
+                      </div>
                    </div>
                 </div>
                  {!showSettings && (
