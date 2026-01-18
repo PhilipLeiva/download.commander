@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { SettingsIcon, TerminalIcon, MusicIcon, SearchIcon } from './components/Icons';
+import { SettingsIcon, TerminalIcon, MusicIcon, SearchIcon, ShieldIcon } from './components/Icons';
 import TerminalOutput from './components/TerminalOutput';
-import { DEFAULT_BINARY_PATH, DEFAULT_FFMPEG_PATH, DEFAULT_OUTPUT_TEMPLATE, TOOLTIP_CLASSES } from './constants';
+import { DEFAULT_BINARY_PATH, DEFAULT_FFMPEG_PATH, DEFAULT_OUTPUT_TEMPLATE, BROWSERS } from './constants';
 import { CommandConfig } from './types';
 
 const App = () => {
@@ -15,6 +15,8 @@ const App = () => {
     binaryPath: DEFAULT_BINARY_PATH,
     ffmpegPath: DEFAULT_FFMPEG_PATH,
     outputTemplate: DEFAULT_OUTPUT_TEMPLATE,
+    cookiesBrowser: 'none',
+    useQuickJS: false,
   });
 
   const updateConfig = (key: keyof CommandConfig, value: string | boolean) => {
@@ -128,6 +130,51 @@ const App = () => {
                 </label>
               </div>
             )}
+            
+            {/* Authentication & Fixes Section */}
+            <div className="pt-6 border-t border-slate-700/50">
+               <div className="flex items-center gap-2 mb-4 text-orange-400">
+                  <ShieldIcon className="w-5 h-5" />
+                  <h3 className="font-semibold text-sm uppercase tracking-wider">Authentication & Fixes</h3>
+               </div>
+               
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-800/30 p-4 rounded-xl border border-slate-700/50">
+                  {/* Cookies Selection */}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-400 mb-2">
+                      SOLVE: "Sign in to confirm you’re not a bot"
+                    </label>
+                    <select 
+                      value={config.cookiesBrowser}
+                      onChange={(e) => updateConfig('cookiesBrowser', e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-orange-500 focus:outline-none"
+                    >
+                      {BROWSERS.map(b => (
+                        <option key={b.value} value={b.value}>{b.label}</option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-slate-500 mt-1">Select the browser where you are logged into YouTube.</p>
+                  </div>
+
+                  {/* QuickJS Toggle */}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-400 mb-2">
+                      SOLVE: "No supported JavaScript runtime found"
+                    </label>
+                     <label className="flex items-center space-x-3 cursor-pointer group p-2 rounded hover:bg-slate-700/50 transition-colors">
+                       <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.useQuickJS ? 'bg-orange-500 border-orange-500' : 'border-slate-600 group-hover:border-slate-500'}`}>
+                          {config.useQuickJS && <span className="text-white text-xs">✓</span>}
+                       </div>
+                       <input type="checkbox" className="hidden" checked={config.useQuickJS} onChange={(e) => updateConfig('useQuickJS', e.target.checked)} />
+                       <div>
+                          <span className="text-slate-300 text-sm block">Use QuickJS Engine</span>
+                          <span className="text-[10px] text-slate-500">Requires `brew install quickjs`</span>
+                       </div>
+                    </label>
+                  </div>
+               </div>
+            </div>
+
           </div>
 
           {/* Settings Sidebar Toggle (Desktop) */}

@@ -7,6 +7,8 @@ export interface CommandConfig {
   binaryPath: string;
   ffmpegPath: string;
   outputTemplate: string;
+  cookiesBrowser: string;
+  useQuickJS: boolean;
 }
 
 export type PresetType = 'mp3' | 'video' | 'custom';

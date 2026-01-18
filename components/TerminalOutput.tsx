@@ -18,6 +18,16 @@ const TerminalOutput: React.FC<TerminalOutputProps> = ({ config }) => {
       return '# Waiting for URL input...';
     }
 
+    // 1. Authentication (Priority)
+    if (config.cookiesBrowser && config.cookiesBrowser !== 'none') {
+      cmd += ` --cookies-from-browser ${config.cookiesBrowser}`;
+    }
+
+    // 2. JS Runtime Fix (Priority)
+    if (config.useQuickJS) {
+      cmd += ` --js-runtimes quickjs`;
+    }
+
     if (config.listFormats) {
       cmd += ` --list-formats`;
     } else {
