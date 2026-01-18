@@ -19,22 +19,40 @@ const TEMPLATE_PRESETS = [
   { label: 'Playlist', value: '%(playlist)s/%(playlist_index)03d - %(title)s.%(ext)s' },
 ];
 
+const DEFAULT_CONFIG: CommandConfig = {
+  url: '',
+  isAudioOnly: true,
+  embedMetadata: true,
+  embedThumbnail: true,
+  listFormats: false,
+  binaryPath: DEFAULT_BINARY_PATH,
+  ffmpegPath: DEFAULT_FFMPEG_PATH,
+  outputPath: DEFAULT_OUTPUT_FOLDER,
+  outputTemplate: DEFAULT_OUTPUT_TEMPLATE,
+  cookiesBrowser: 'none',
+  useQuickJS: false,
+  enableRemoteSolvers: false,
+};
+
 const App = () => {
   const [showSettings, setShowSettings] = useState(false);
-  const [config, setConfig] = useState<CommandConfig>({
-    url: '',
-    isAudioOnly: true,
-    embedMetadata: true,
-    embedThumbnail: true,
-    listFormats: false,
-    binaryPath: DEFAULT_BINARY_PATH,
-    ffmpegPath: DEFAULT_FFMPEG_PATH,
-    outputPath: DEFAULT_OUTPUT_FOLDER,
-    outputTemplate: DEFAULT_OUTPUT_TEMPLATE,
-    cookiesBrowser: 'none',
-    useQuickJS: false,
-    enableRemoteSolvers: false,
+  const [config, setConfig] = useState<CommandConfig>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('dl-commander-config');
+      if (saved) {
+        try {
+          return { ...DEFAULT_CONFIG, ...JSON.parse(saved) };
+        } catch (e) {
+          console.error('Failed to load config:', e);
+        }
+      }
+    }
+    return DEFAULT_CONFIG;
   });
+
+  useEffect(() => {
+    localStorage.setItem('dl-commander-config', JSON.stringify(config));
+  }, [config]);
 
   const updateConfig = (key: keyof CommandConfig, value: string | boolean) => {
     setConfig(prev => ({ ...prev, [key]: value }));
@@ -42,19 +60,7 @@ const App = () => {
 
   const resetConfig = () => {
     if (window.confirm('Reset all settings to default?')) {
-      setConfig({
-        url: '',
-        isAudioOnly: true,
-        embedMetadata: true,
-        embedThumbnail: true,
-        listFormats: false,
-        binaryPath: DEFAULT_BINARY_PATH,
-        ffmpegPath: DEFAULT_FFMPEG_PATH,
-        outputTemplate: DEFAULT_OUTPUT_TEMPLATE,
-        cookiesBrowser: 'none',
-        useQuickJS: false,
-        enableRemoteSolvers: false,
-      });
+      setConfig(DEFAULT_CONFIG);
     }
   };
 
