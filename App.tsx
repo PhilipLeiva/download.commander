@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { SettingsIcon, TerminalIcon, MusicIcon, SearchIcon, ShieldIcon } from './components/Icons';
 import TerminalOutput from './components/TerminalOutput';
 import { DEFAULT_BINARY_PATH, DEFAULT_FFMPEG_PATH, DEFAULT_OUTPUT_TEMPLATE, BROWSERS } from './constants';
@@ -23,6 +23,44 @@ const App = () => {
   const updateConfig = (key: keyof CommandConfig, value: string | boolean) => {
     setConfig(prev => ({ ...prev, [key]: value }));
   };
+
+  const resetConfig = () => {
+    if (window.confirm('Reset all settings to default?')) {
+      setConfig({
+        url: '',
+        isAudioOnly: true,
+        embedMetadata: true,
+        embedThumbnail: true,
+        listFormats: false,
+        binaryPath: DEFAULT_BINARY_PATH,
+        ffmpegPath: DEFAULT_FFMPEG_PATH,
+        outputTemplate: DEFAULT_OUTPUT_TEMPLATE,
+        cookiesBrowser: 'none',
+        useQuickJS: false,
+        enableRemoteSolvers: false,
+      });
+    }
+  };
+
+  const handlePaste = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) updateConfig('url', text);
+    } catch (err) {
+      console.error('Failed to read clipboard:', err);
+    }
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === '/' && document.activeElement?.tagName !== 'INPUT') {
+        e.preventDefault();
+        document.getElementById('url-input')?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 text-slate-100 font-sans selection:bg-blue-500/30">
@@ -54,15 +92,37 @@ const App = () => {
             {/* URL Input */}
             <div className="relative group">
               <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-500 to-emerald-500 rounded-xl opacity-20 group-hover:opacity-40 transition duration-500 blur"></div>
-              <div className="relative bg-slate-900 rounded-xl border border-slate-700 p-1">
+              <div className="relative bg-slate-900 rounded-xl border border-slate-700 p-1 flex items-center">
                 <input
+                  id="url-input"
                   type="text"
                   value={config.url}
                   onChange={(e) => updateConfig('url', e.target.value)}
-                  placeholder="Paste YouTube URL here..."
-                  className="w-full bg-transparent text-lg px-4 py-3 text-white placeholder-slate-500 focus:outline-none"
+                  placeholder="Paste YouTube URL here... (Press '/')"
+                  className="w-full bg-transparent text-lg px-4 py-3 text-white placeholder-slate-500 focus:outline-none pr-24"
                   autoFocus
                 />
+                <div className="absolute right-2 flex items-center space-x-1">
+                  {config.url ? (
+                    <button
+                      onClick={() => updateConfig('url', '')}
+                      className="p-2 text-slate-500 hover:text-slate-300 transition-colors rounded-lg hover:bg-slate-800"
+                      title="Clear URL"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                      </svg>
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handlePaste}
+                      className="px-3 py-1.5 text-xs font-semibold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg transition-all"
+                      title="Paste from Clipboard"
+                    >
+                      PASTE
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -201,12 +261,20 @@ const App = () => {
                       <SettingsIcon className="w-4 h-4" />
                       Environment Config
                    </h3>
-                   <button 
-                    onClick={() => setShowSettings(!showSettings)}
-                    className="text-xs text-blue-400 hover:text-blue-300 underline"
-                   >
-                     {showSettings ? 'Hide' : 'Edit'}
-                   </button>
+                   <div className="flex items-center gap-3">
+                     <button
+                       onClick={resetConfig}
+                       className="text-xs text-red-400 hover:text-red-300 underline"
+                     >
+                       Reset
+                     </button>
+                     <button 
+                      onClick={() => setShowSettings(!showSettings)}
+                      className="text-xs text-blue-400 hover:text-blue-300 underline"
+                     >
+                       {showSettings ? 'Hide' : 'Edit'}
+                     </button>
+                   </div>
                 </div>
                 
                 <div className={`space-y-4 ${showSettings ? 'block' : 'hidden lg:block'}`}>
