@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { SettingsIcon, TerminalIcon, MusicIcon, SearchIcon, ShieldIcon } from './components/Icons';
 import TerminalOutput from './components/TerminalOutput';
-import { DEFAULT_BINARY_PATH, DEFAULT_FFMPEG_PATH, DEFAULT_OUTPUT_TEMPLATE, BROWSERS } from './constants';
+import { DEFAULT_BINARY_PATH, DEFAULT_FFMPEG_PATH, DEFAULT_OUTPUT_TEMPLATE, DEFAULT_OUTPUT_FOLDER, BROWSERS } from './constants';
 import { CommandConfig } from './types';
 
 const TEMPLATE_VARIABLES = [
@@ -14,7 +14,6 @@ const TEMPLATE_VARIABLES = [
 ];
 
 const TEMPLATE_PRESETS = [
-  { label: 'Default', value: DEFAULT_OUTPUT_TEMPLATE },
   { label: 'Simple', value: '%(title)s.%(ext)s' },
   { label: 'Organized', value: '%(uploader)s/%(title)s.%(ext)s' },
   { label: 'Playlist', value: '%(playlist)s/%(playlist_index)03d - %(title)s.%(ext)s' },
@@ -30,6 +29,7 @@ const App = () => {
     listFormats: false,
     binaryPath: DEFAULT_BINARY_PATH,
     ffmpegPath: DEFAULT_FFMPEG_PATH,
+    outputPath: DEFAULT_OUTPUT_FOLDER,
     outputTemplate: DEFAULT_OUTPUT_TEMPLATE,
     cookiesBrowser: 'none',
     useQuickJS: false,
@@ -103,7 +103,7 @@ const App = () => {
         <main className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           
           {/* Main Controls */}
-          <div className="lg:col-span-8 space-y-6">
+          <div className="lg:col-span-12 space-y-6">
             
             {/* URL Input */}
             <div className="relative group">
@@ -270,7 +270,7 @@ const App = () => {
           </div>
 
           {/* Settings Sidebar Toggle (Desktop) */}
-          <div className="lg:col-span-4">
+          <div className="lg:col-span-12">
              <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
                 <div className="flex items-center justify-between mb-4">
                    <h3 className="font-semibold text-slate-200 flex items-center gap-2">
@@ -309,6 +309,15 @@ const App = () => {
                         type="text" 
                         value={config.ffmpegPath}
                         onChange={(e) => updateConfig('ffmpegPath', e.target.value)}
+                        className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-xs font-mono text-slate-300 focus:border-blue-500 focus:outline-none"
+                      />
+                   </div>
+                   <div className="space-y-1">
+                      <label className="text-xs uppercase text-slate-500 font-bold tracking-wider">Output Path</label>
+                      <input 
+                        type="text" 
+                        value={config.outputPath}
+                        onChange={(e) => updateConfig('outputPath', e.target.value)}
                         className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-xs font-mono text-slate-300 focus:border-blue-500 focus:outline-none"
                       />
                    </div>
