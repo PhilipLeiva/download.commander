@@ -23,9 +23,13 @@ const TerminalOutput: React.FC<TerminalOutputProps> = ({ config }) => {
       cmd += ` --cookies-from-browser ${config.cookiesBrowser}`;
     }
 
-    // 2. JS Runtime Fix (Priority)
+    // 2. JS Runtime Fixes (Priority)
     if (config.useQuickJS) {
       cmd += ` --js-runtimes quickjs`;
+    }
+
+    if (config.enableRemoteSolvers) {
+      cmd += ` --remote-components ejs:github`;
     }
 
     if (config.listFormats) {

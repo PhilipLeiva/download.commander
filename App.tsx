@@ -17,6 +17,7 @@ const App = () => {
     outputTemplate: DEFAULT_OUTPUT_TEMPLATE,
     cookiesBrowser: 'none',
     useQuickJS: false,
+    enableRemoteSolvers: false,
   });
 
   const updateConfig = (key: keyof CommandConfig, value: string | boolean) => {
@@ -156,21 +157,36 @@ const App = () => {
                     <p className="text-[10px] text-slate-500 mt-1">Select the browser where you are logged into YouTube.</p>
                   </div>
 
-                  {/* QuickJS Toggle */}
+                  {/* Javascript Engines */}
                   <div>
                     <label className="block text-xs font-semibold text-slate-400 mb-2">
-                      SOLVE: "No supported JavaScript runtime found"
+                      SOLVE: Javascript & Signature Errors
                     </label>
-                     <label className="flex items-center space-x-3 cursor-pointer group p-2 rounded hover:bg-slate-700/50 transition-colors">
-                       <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.useQuickJS ? 'bg-orange-500 border-orange-500' : 'border-slate-600 group-hover:border-slate-500'}`}>
-                          {config.useQuickJS && <span className="text-white text-xs">✓</span>}
-                       </div>
-                       <input type="checkbox" className="hidden" checked={config.useQuickJS} onChange={(e) => updateConfig('useQuickJS', e.target.checked)} />
-                       <div>
-                          <span className="text-slate-300 text-sm block">Use QuickJS Engine</span>
-                          <span className="text-[10px] text-slate-500">Requires `brew install quickjs`</span>
-                       </div>
-                    </label>
+                    <div className="space-y-2">
+                        {/* QuickJS Toggle */}
+                        <label className="flex items-center space-x-3 cursor-pointer group p-2 rounded hover:bg-slate-700/50 transition-colors">
+                            <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.useQuickJS ? 'bg-orange-500 border-orange-500' : 'border-slate-600 group-hover:border-slate-500'}`}>
+                                {config.useQuickJS && <span className="text-white text-xs">✓</span>}
+                            </div>
+                            <input type="checkbox" className="hidden" checked={config.useQuickJS} onChange={(e) => updateConfig('useQuickJS', e.target.checked)} />
+                            <div>
+                                <span className="text-slate-300 text-sm block">Use QuickJS Engine</span>
+                                <span className="text-[10px] text-slate-500">Fixes "No supported runtime" error</span>
+                            </div>
+                        </label>
+
+                        {/* Remote Solvers Toggle */}
+                        <label className="flex items-center space-x-3 cursor-pointer group p-2 rounded hover:bg-slate-700/50 transition-colors">
+                            <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.enableRemoteSolvers ? 'bg-orange-500 border-orange-500' : 'border-slate-600 group-hover:border-slate-500'}`}>
+                                {config.enableRemoteSolvers && <span className="text-white text-xs">✓</span>}
+                            </div>
+                            <input type="checkbox" className="hidden" checked={config.enableRemoteSolvers} onChange={(e) => updateConfig('enableRemoteSolvers', e.target.checked)} />
+                            <div>
+                                <span className="text-slate-300 text-sm block">Enable Remote Solvers</span>
+                                <span className="text-[10px] text-slate-500">Fixes "Signature solving failed" (--remote-components)</span>
+                            </div>
+                        </label>
+                    </div>
                   </div>
                </div>
             </div>

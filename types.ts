@@ -9,6 +9,7 @@ export interface CommandConfig {
   outputTemplate: string;
   cookiesBrowser: string;
   useQuickJS: boolean;
+  enableRemoteSolvers: boolean;
 }
 
 export type PresetType = 'mp3' | 'video' | 'custom';
