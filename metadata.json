@@ -1,4 +1,5 @@
 {
   "name": "DL-Commander",
-  "description": "A streamlined, aesthetic command generator for yt-dlp tailored for macOS/Conda environments."
+  "description": "A streamlined, aesthetic command generator for yt-dlp tailored for macOS/Conda environments.",
+  "requestFramePermissions": []
 }
