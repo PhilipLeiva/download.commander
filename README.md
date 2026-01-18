@@ -1,6 +1,16 @@
 # Download Commander
 
-A web app that allows downloading files from various sources using yt-dlp.
+High-precision yt-dlp command generator for macOS.
+
+## Overview
+
+A web app that allows downloading files from various sources using yt-dlp. It generates precise command-line instructions based on user inputs, simplifying the download process.
+
+## Features
+
+- User-friendly interface to input download parameters.
+- Supports various media types and formats.
+- Generates ready-to-use yt-dlp commands.
 
 ## Run Locally
 
