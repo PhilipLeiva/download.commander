@@ -14,7 +14,28 @@ A web app that allows downloading files from various sources using yt-dlp. It ge
 
 ## Run Locally
 
-**Prerequisites:**  Node.js
+**Prerequisites:**  Node.js, yt-dlp
+
+### Install yt-dlp
+
+#### macOS
+
+```bash
+brew install yt-dlp
+```
+
+#### Windows
+
+```bash
+winget install yt-dlp
+```
+
+#### Linux
+
+```bash
+sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
+sudo chmod a+rx /usr/local/bin/yt-dlp
+```
 
 1. Install dependencies:
    `npm install`
