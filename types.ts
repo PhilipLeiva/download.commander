@@ -6,6 +6,7 @@ export interface CommandConfig {
   listFormats: boolean;
   binaryPath: string;
   ffmpegPath: string;
+  outputPath: string;
   outputTemplate: string;
   cookiesBrowser: string;
   useQuickJS: boolean;
