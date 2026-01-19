@@ -34,8 +34,37 @@ const DEFAULT_CONFIG: CommandConfig = {
   enableRemoteSolvers: false,
 };
 
+const SparklesIcon = ({ className }: { className?: string }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className={className}>
+    <path fillRule="evenodd" d="M9 4.5a.75.75 0 01.721.544l.813 2.846a3.75 3.75 0 002.576 2.576l2.846.813a.75.75 0 010 1.442l-2.846.813a3.75 3.75 0 00-2.576 2.576l-.813 2.846a.75.75 0 01-1.442 0l-.813-2.846a3.75 3.75 0 00-2.576-2.576l-2.846-.813a.75.75 0 010-1.442l2.846-.813a3.75 3.75 0 002.576-2.576l.813-2.846A.75.75 0 019 4.5zM9 15a.75.75 0 01.75.75v1.5h1.5a.75.75 0 010 1.5h-1.5v1.5a.75.75 0 01-1.5 0v-1.5h-1.5a.75.75 0 010-1.5h1.5v-1.5A.75.75 0 019 15z" clipRule="evenodd" />
+  </svg>
+);
+
+interface MetadataFields {
+  title: string;
+  artist: string;
+  album_artist: string;
+  album: string;
+  track: string;
+  disc: string;
+  year: string;
+  genre: string;
+  bpm: string;
+  grouping: string;
+  composer: string;
+  copyright: string;
+  description: string;
+}
+
 const App = () => {
-  const [showSettings, setShowSettings] = useState(false);
+  const [view, setView] = useState<'generator' | 'settings' | 'metadata'>('generator');
+  const [apiKey, setApiKey] = useState(() => (import.meta as any)?.env?.VITE_GEMINI_API_KEY || '');
+  const [isFetchingMeta, setIsFetchingMeta] = useState(false);
+  const [metadata, setMetadata] = useState<MetadataFields>({
+    title: '', artist: '', album_artist: '', album: '', track: '', disc: '', year: '', genre: '', bpm: '', grouping: '', composer: '', copyright: '', description: ''
+  });
+  const [inputFilename, setInputFilename] = useState('input.mp4');
+
   const [config, setConfig] = useState<CommandConfig>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('dl-commander-config');
@@ -84,6 +113,43 @@ const App = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  const fetchMetadata = async () => {
+    if (!apiKey) {
+      alert('Please enter a Gemini API Key first.');
+      return;
+    }
+    if (!config.url) {
+      alert('Please enter a URL in the main tab first.');
+      return;
+    }
+
+    setIsFetchingMeta(true);
+    try {
+      const prompt = `Analyze this video URL/Title and suggest metadata tags for an iTunes music file. URL: ${config.url}. Return ONLY a raw JSON object (no markdown formatting) with keys: title, artist, album_artist, album, track, disc, year, genre, bpm, grouping (record label), composer, copyright, description. If unknown, use empty strings.`;
+      
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      });
+
+      const data = await response.json();
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      
+      if (text) {
+        // Clean up markdown code blocks if present
+        const jsonStr = text.replace(/```json\n?|\n?```/g, '').trim();
+        const meta = JSON.parse(jsonStr);
+        setMetadata(prev => ({ ...prev, ...meta }));
+      }
+    } catch (error) {
+      console.error('Gemini API Error:', error);
+      alert('Failed to fetch metadata. Check console for details.');
+    } finally {
+      setIsFetchingMeta(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 text-slate-100 font-sans selection:bg-blue-500/30">
       <div className="max-w-4xl mx-auto px-4 py-12 md:py-20">
@@ -100,21 +166,28 @@ const App = () => {
           </div>
           <div className="mt-4 md:mt-0 flex flex-col items-end gap-3">
              <button
-                onClick={() => setShowSettings(!showSettings)}
-                className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border ${showSettings ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
+                onClick={() => setView(view === 'settings' ? 'generator' : 'settings')}
+                className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border ${view === 'settings' ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
              >
                 <SettingsIcon className="w-4 h-4" />
-                <span className="font-medium text-sm">{showSettings ? 'Close Settings' : 'Settings'}</span>
+                <span className="font-medium text-sm">{view === 'settings' ? 'Close Settings' : 'Settings'}</span>
              </button>
              <div className="flex items-center space-x-2 text-xs font-mono text-slate-500 bg-slate-800/50 px-3 py-1 rounded-full border border-slate-700">
                 <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
                 <span>online</span>
              </div>
+             <button
+                onClick={() => setView(view === 'metadata' ? 'generator' : 'metadata')}
+                className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border ${view === 'metadata' ? 'bg-purple-600 border-purple-500 text-white shadow-lg shadow-purple-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
+             >
+                <SparklesIcon className="w-4 h-4" />
+                <span className="font-medium text-sm">{view === 'metadata' ? 'Close AI Meta' : 'AI Metadata'}</span>
+             </button>
           </div>
         </header>
 
         <main>
-          {showSettings ? (
+          {view === 'settings' && (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
                 {/* Authentication & Fixes Section (Moved) */}
                 <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
@@ -261,7 +334,85 @@ const App = () => {
                     </div>
                  </div>
             </div>
-          ) : (
+          )}
+
+          {view === 'metadata' && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+              <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <div className="flex items-center gap-2 text-purple-400">
+                    <SparklesIcon className="w-5 h-5" />
+                    <h3 className="font-semibold text-sm uppercase tracking-wider">AI Metadata Assistant</h3>
+                  </div>
+                  <div className="flex gap-2">
+                    <input 
+                      type="password" 
+                      placeholder="Gemini API Key"
+                      value={apiKey}
+                      onChange={(e) => setApiKey(e.target.value)}
+                      className="bg-slate-900 border border-slate-700 rounded px-3 py-1 text-xs text-slate-300 w-40 focus:w-64 transition-all focus:border-purple-500 focus:outline-none"
+                    />
+                    <button
+                      onClick={fetchMetadata}
+                      disabled={isFetchingMeta || !config.url}
+                      className="px-4 py-1 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isFetchingMeta ? 'Analyzing...' : 'Analyze URL'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                  {Object.keys(metadata).map((key) => (
+                    <div key={key} className={key === 'description' ? 'md:col-span-2' : ''}>
+                      <label className="block text-xs uppercase text-slate-500 font-bold tracking-wider mb-1">{key.replace(/_/g, ' ')}</label>
+                      {key === 'description' ? (
+                        <textarea
+                          value={metadata[key as keyof MetadataFields]}
+                          onChange={(e) => setMetadata(prev => ({ ...prev, [key]: e.target.value }))}
+                          className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200 focus:border-purple-500 focus:outline-none h-24 resize-none"
+                        />
+                      ) : (
+                        <input
+                          type="text"
+                          value={metadata[key as keyof MetadataFields]}
+                          onChange={(e) => setMetadata(prev => ({ ...prev, [key]: e.target.value }))}
+                          className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200 focus:border-purple-500 focus:outline-none"
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="border-t border-slate-700/50 pt-6">
+                  <h4 className="text-sm font-semibold text-slate-300 mb-3">Generated FFmpeg Command</h4>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs text-slate-500 mb-1">Input Filename (Downloaded File)</label>
+                      <input 
+                        type="text" 
+                        value={inputFilename}
+                        onChange={(e) => setInputFilename(e.target.value)}
+                        className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm font-mono text-slate-300 focus:border-purple-500 focus:outline-none"
+                      />
+                    </div>
+                    <div className="relative group">
+                      <div className="absolute -inset-0.5 bg-gradient-to-r from-purple-500 to-blue-500 rounded-xl opacity-20 group-hover:opacity-40 transition duration-500 blur"></div>
+                      <div className="relative bg-slate-950 rounded-xl border border-slate-800 p-4 font-mono text-sm text-slate-300 break-all whitespace-pre-wrap">
+                        <span className="text-yellow-400">ffmpeg</span> -i <span className="text-green-400">"{inputFilename}"</span>
+                        {Object.entries(metadata).filter(([_, v]) => v).map(([k, v]) => (
+                          <span key={k}> -metadata {k}=<span className="text-green-400">"{(v as string).replace(/"/g, '\\"')}"</span></span>
+                        ))}
+                        <span className="text-blue-400"> -c copy</span> <span className="text-green-400">"tagged_{inputFilename}"</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {view === 'generator' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
               {/* Main Controls */}
               <div className="lg:col-span-12 space-y-6">
