@@ -376,7 +376,7 @@ const App = () => {
                    <TerminalOutput config={config} />
                    <div className="mt-4 text-center">
                      <p className="text-sm text-slate-500">
-                       Copy the command above and paste it into your preferred terminal application.
+                       Browsers cannot execute system commands. Copy the command above and paste it into your terminal.
                      </p>
                    </div>
                 </section>

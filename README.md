@@ -12,6 +12,12 @@ A web app that allows downloading files from various sources using yt-dlp. It ge
 - Supports various media types and formats.
 - Generates ready-to-use yt-dlp commands.
 
+## Usage
+
+1. Configure your download settings in the web interface.
+2. Copy the generated command.
+3. Paste and run it in your terminal.
+
 ## Run Locally
 
 **Prerequisites:**  Node.js, yt-dlp
