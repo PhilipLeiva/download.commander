@@ -1,16 +1,25 @@
 import React, { useState } from 'react';
 import { CopyIcon, CheckIcon, TerminalIcon } from './Icons';
 import { CommandConfig } from '../types';
+import { OS, WindowsTerminal } from '../constants';
 
 interface TerminalOutputProps {
   config: CommandConfig;
+  os: OS;
+  winTerminal: WindowsTerminal;
 }
 
-const TerminalOutput: React.FC<TerminalOutputProps> = ({ config }) => {
+const TerminalOutput: React.FC<TerminalOutputProps> = ({ config, os, winTerminal }) => {
   const [copied, setCopied] = useState(false);
 
   // Construct the command string
   const generateCommand = () => {
+    const isWindows = os === 'windows';
+
+    const quote = (path: string) => {
+      return `"${path}"`;
+    };
+
     // Start with binary
     let cmd = config.binaryPath.trim() || 'yt-dlp';
 
@@ -42,7 +51,7 @@ const TerminalOutput: React.FC<TerminalOutputProps> = ({ config }) => {
       
       // Metadata settings
       if (config.embedMetadata) {
-        cmd += ` --add-metadata`;
+        cmd += ` --embed-metadata`;
       }
       if (config.embedThumbnail) {
         cmd += ` --embed-thumbnail`;
@@ -50,19 +59,37 @@ const TerminalOutput: React.FC<TerminalOutputProps> = ({ config }) => {
 
       // System paths
       if (config.ffmpegPath) {
-        cmd += ` --ffmpeg-location ${config.ffmpegPath}`;
+        cmd += ` --ffmpeg-location ${quote(config.ffmpegPath)}`;
       }
 
       // Output template
       if (config.outputTemplate) {
-        cmd += ` --output "${config.outputTemplate}"`;
+        const separator = isWindows ? '\\' : '/';
+        const outputPath = config.outputPath || '.';
+        const fullPath = `${outputPath.replace(/[/\\]$/, '')}${separator}${config.outputTemplate}`;
+        cmd += ` --output ${quote(fullPath)}`;
       }
     }
 
     // URL is always last
-    cmd += ` "${config.url.trim()}"`;
+    cmd += ` ${quote(config.url.trim())}`;
 
     return cmd;
+  };
+
+  const getTerminalPrompt = () => {
+    if (os === 'windows') {
+      switch (winTerminal) {
+        case 'powershell':
+          return 'PS C:\\Users\\user>';
+        case 'wsl':
+          return 'user@host:~$';
+        case 'native':
+        default:
+          return 'C:\\Users\\user>';
+      }
+    }
+    return 'user@host:~$';
   };
 
   const command = generateCommand();
@@ -82,7 +109,7 @@ const TerminalOutput: React.FC<TerminalOutputProps> = ({ config }) => {
           <div className="w-3 h-3 rounded-full bg-red-500"></div>
           <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
           <div className="w-3 h-3 rounded-full bg-green-500"></div>
-          <span className="ml-3 text-xs text-slate-400 font-mono">zsh — user@macbook-pro</span>
+          <span className="ml-3 text-xs text-slate-400 font-mono">{getTerminalPrompt()}</span>
         </div>
         <button
           onClick={handleCopy}

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { SettingsIcon, TerminalIcon, MusicIcon, SearchIcon, ShieldIcon } from './components/Icons';
 import TerminalOutput from './components/TerminalOutput';
-import { DEFAULT_BINARY_PATH, DEFAULT_FFMPEG_PATH, DEFAULT_OUTPUT_TEMPLATE, DEFAULT_OUTPUT_FOLDER, BROWSERS } from './constants';
+import { DEFAULT_OUTPUT_TEMPLATE, BROWSERS, getOS, getDefaultsForOS, OS, WindowsTerminal } from './constants';
 import { CommandConfig } from './types';
 
 const TEMPLATE_VARIABLES = [
@@ -23,25 +23,17 @@ interface AppConfig extends CommandConfig {
   apiKey: string;
 }
 
-const DEFAULT_CONFIG: AppConfig = {
-  url: '',
-  isAudioOnly: true,
-  embedMetadata: true,
-  embedThumbnail: true,
-  listFormats: false,
-  binaryPath: DEFAULT_BINARY_PATH,
-  ffmpegPath: DEFAULT_FFMPEG_PATH,
-  outputPath: DEFAULT_OUTPUT_FOLDER,
-  outputTemplate: DEFAULT_OUTPUT_TEMPLATE,
-  cookiesBrowser: 'none',
-  useQuickJS: false,
-  enableRemoteSolvers: false,
-  apiKey: '',
-};
+let DEFAULT_CONFIG: AppConfig;
 
 const SparklesIcon = ({ className }: { className?: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className={className}>
     <path fillRule="evenodd" d="M9 4.5a.75.75 0 01.721.544l.813 2.846a3.75 3.75 0 002.576 2.576l2.846.813a.75.75 0 010 1.442l-2.846.813a3.75 3.75 0 00-2.576 2.576l-.813 2.846a.75.75 0 01-1.442 0l-.813-2.846a3.75 3.75 0 00-2.576-2.576l-2.846-.813a.75.75 0 010-1.442l2.846-.813a3.75 3.75 0 002.576-2.576l.813-2.846A.75.75 0 019 4.5zM9 15a.75.75 0 01.75.75v1.5h1.5a.75.75 0 010 1.5h-1.5v1.5a.75.75 0 01-1.5 0v-1.5h-1.5a.75.75 0 010-1.5h1.5v-1.5A.75.75 0 019 15z" clipRule="evenodd" />
+  </svg>
+);
+
+const HelpIcon = ({ className }: { className?: string }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className={className}>
+    <path fillRule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12zm11.378-3.917c-.89-.777-2.366-.777-3.255 0a.75.75 0 01-.988-1.129c1.454-1.272 3.776-1.272 5.23 0 1.513 1.27 1.453 3.629-.108 4.823a.75.75 0 00.305 1.228c.56.24.94.792.94 1.401v.944a.75.75 0 01-1.5 0v-.944c0-.288-.154-.55-.412-.713a2.25 2.25 0 01-.894-2.133c.096-.991.828-1.79 1.682-2.478zM12 15.75a.75.75 0 01.75.75v.008a.75.75 0 01-1.5 0v-.008a.75.75 0 01.75-.75z" clipRule="evenodd" />
   </svg>
 );
 
@@ -62,7 +54,16 @@ interface MetadataFields {
 }
 
 const App = () => {
-  const [view, setView] = useState<'generator' | 'settings' | 'metadata'>('generator');
+  const [view, setView] = useState<'generator' | 'settings' | 'metadata' | 'help'>('generator');
+  const [targetOS, setTargetOS] = useState<OS>(() => {
+    const saved = typeof window !== 'undefined' ? localStorage.getItem('dl-commander-os') : null;
+    return saved ? (saved as OS) : getOS();
+  });
+  const [winTerminal, setWinTerminal] = useState<WindowsTerminal>(() => {
+    const saved = typeof window !== 'undefined' ? localStorage.getItem('dl-commander-terminal') : null;
+    return saved ? (saved as WindowsTerminal) : 'native';
+  });
+
   const [isFetchingMeta, setIsFetchingMeta] = useState(false);
   const [metadata, setMetadata] = useState<MetadataFields>({
     title: '', artist: '', album_artist: '', album: '', track: '', disc: '', year: '', genre: '', bpm: '', grouping: '', composer: '', copyright: '', description: ''
@@ -70,33 +71,65 @@ const App = () => {
   const [inputFilename, setInputFilename] = useState('input.mp4');
 
   const [config, setConfig] = useState<AppConfig>(() => {
+    const osDefaults = getDefaultsForOS(getOS());
+
+    DEFAULT_CONFIG = {
+      url: '',
+      isAudioOnly: true,
+      embedMetadata: true,
+      embedThumbnail: true,
+      listFormats: false,
+      binaryPath: osDefaults.binaryPath,
+      ffmpegPath: osDefaults.ffmpegPath,
+      outputPath: osDefaults.outputPath,
+      outputTemplate: DEFAULT_OUTPUT_TEMPLATE,
+      cookiesBrowser: 'none',
+      useQuickJS: false,
+      enableRemoteSolvers: false,
+      apiKey: (import.meta as any)?.env?.VITE_GEMINI_API_KEY || '',
+    };
+
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('dl-commander-config');
       if (saved) {
         try {
-          return { ...DEFAULT_CONFIG, ...JSON.parse(saved) };
+          const parsed = JSON.parse(saved);
+          return { ...DEFAULT_CONFIG, ...parsed };
         } catch (e) {
           console.error('Failed to load config:', e);
         }
       }
     }
-    return {
-      ...DEFAULT_CONFIG,
-      apiKey: (import.meta as any)?.env?.VITE_GEMINI_API_KEY || ''
-    };
+    return DEFAULT_CONFIG;
   });
 
   useEffect(() => {
+    // If no config is in local storage, set defaults based on detected OS.
+    if (!localStorage.getItem('dl-commander-config')) {
+      const osDefaults = getDefaultsForOS(targetOS, winTerminal);
+      setConfig(prev => ({ ...prev, ...osDefaults }));
+    }
+  }, []); // Run only once on initial mount
+
+  useEffect(() => {
     localStorage.setItem('dl-commander-config', JSON.stringify(config));
-  }, [config]);
+    localStorage.setItem('dl-commander-os', targetOS);
+    localStorage.setItem('dl-commander-terminal', winTerminal);
+  }, [config, targetOS, winTerminal]);
+
+  useEffect(() => {
+    // When the target OS or terminal changes, update the config with the new defaults.
+    const osDefaults = getDefaultsForOS(targetOS, winTerminal);
+    setConfig(prev => ({ ...prev, ...osDefaults }));
+  }, [targetOS, winTerminal]);
 
   const updateConfig = (key: keyof AppConfig, value: string | boolean) => {
     setConfig(prev => ({ ...prev, [key]: value }));
   };
-
   const resetConfig = () => {
-    if (window.confirm('Reset all settings to default?')) {
-      setConfig(DEFAULT_CONFIG);
+    if (window.confirm(`Reset all settings to ${targetOS === 'windows' ? 'Windows' : 'macOS'} defaults?`)) {
+      const osDefaults = getDefaultsForOS(targetOS, winTerminal);
+      setConfig({...DEFAULT_CONFIG, ...osDefaults});
     }
   };
 
@@ -184,13 +217,22 @@ const App = () => {
             </p>
           </div>
           <div className="mt-4 md:mt-0 flex flex-col items-end gap-3">
-             <button
-                onClick={() => setView(view === 'settings' ? 'generator' : 'settings')}
-                className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border ${view === 'settings' ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
-             >
-                <SettingsIcon className="w-4 h-4" />
-                <span className="font-medium text-sm">{view === 'settings' ? 'Close Settings' : 'Settings'}</span>
-             </button>
+             <div className="flex gap-2">
+                <button
+                   onClick={() => setView(view === 'help' ? 'generator' : 'help')}
+                   className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border ${view === 'help' ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg shadow-emerald-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
+                >
+                   <HelpIcon className="w-4 h-4" />
+                   <span className="font-medium text-sm">{view === 'help' ? 'Close Help' : 'Help'}</span>
+                </button>
+                <button
+                   onClick={() => setView(view === 'settings' ? 'generator' : 'settings')}
+                   className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border ${view === 'settings' ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
+                >
+                   <SettingsIcon className="w-4 h-4" />
+                   <span className="font-medium text-sm">{view === 'settings' ? 'Close Settings' : 'Settings'}</span>
+                </button>
+             </div>
              <div className="flex items-center space-x-2 text-xs font-mono text-slate-500 bg-slate-800/50 px-3 py-1 rounded-full border border-slate-700">
                 <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
                 <span>online</span>
@@ -206,8 +248,126 @@ const App = () => {
         </header>
 
         <main>
+          {view === 'help' && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+              <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-8">
+                 <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
+                    <HelpIcon className="w-8 h-8 text-emerald-400" />
+                    User Guide & Requirements
+                 </h2>
+
+                 <div className="space-y-8">
+                    <section>
+                       <h3 className="text-lg font-semibold text-blue-400 mb-3 border-b border-slate-700 pb-2">1. System Requirements</h3>
+                       <div className="bg-slate-900/50 rounded-lg p-4 border border-slate-700/50">
+                          <ul className="space-y-3 text-sm text-slate-300">
+                             <li className="flex items-start gap-3">
+                                <span className="bg-blue-500/20 text-blue-400 font-mono text-xs px-2 py-0.5 rounded">Required</span>
+                                <div>
+                                   <strong className="text-slate-200 block">yt-dlp</strong>
+                                   <span>The core command-line tool for downloading videos.</span>
+                                   <code className="block mt-1 bg-slate-950 px-2 py-1 rounded text-xs text-slate-400 w-fit">brew install yt-dlp</code>
+                                </div>
+                             </li>
+                             <li className="flex items-start gap-3">
+                                <span className="bg-blue-500/20 text-blue-400 font-mono text-xs px-2 py-0.5 rounded">Required</span>
+                                <div>
+                                   <strong className="text-slate-200 block">FFmpeg</strong>
+                                   <span>Essential for audio conversion (mp3) and embedding metadata/thumbnails.</span>
+                                   <code className="block mt-1 bg-slate-950 px-2 py-1 rounded text-xs text-slate-400 w-fit">brew install ffmpeg</code>
+                                </div>
+                             </li>
+                          </ul>
+                       </div>
+                    </section>
+
+                    <section>
+                       <h3 className="text-lg font-semibold text-emerald-400 mb-3 border-b border-slate-700 pb-2">2. Step-by-Step Workflow</h3>
+                       <ol className="space-y-4 text-sm text-slate-300 list-decimal list-inside">
+                          <li className="pl-2">
+                             <strong className="text-slate-200">Paste URL:</strong> Copy a YouTube video or playlist link and paste it into the main input field.
+                          </li>
+                          <li className="pl-2">
+                             <strong className="text-slate-200">Select Options:</strong>
+                             <ul className="list-disc list-inside pl-6 mt-1 space-y-1 text-slate-400">
+                                <li>Enable <strong>Audio Extraction</strong> for music files (MP3).</li>
+                                <li>Enable <strong>Add Metadata</strong> to automatically tag files with artist/title info.</li>
+                                <li>Enable <strong>Embed Thumbnail</strong> to use the video cover as album art.</li>
+                             </ul>
+                          </li>
+                          <li className="pl-2">
+                             <strong className="text-slate-200">Generate Command:</strong> The app automatically builds the correct command in the terminal window below.
+                          </li>
+                          <li className="pl-2">
+                             <strong className="text-slate-200">Execute:</strong> Click the copy icon in the terminal window, open your macOS Terminal, paste, and hit Enter.
+                          </li>
+                       </ol>
+                    </section>
+
+                    <section>
+                       <h3 className="text-lg font-semibold text-orange-400 mb-3 border-b border-slate-700 pb-2">3. Troubleshooting</h3>
+                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-700/50">
+                             <h4 className="font-semibold text-slate-200 text-sm mb-2">Authentication Errors</h4>
+                             <p className="text-xs text-slate-400 mb-2">If you see "Sign in to confirm you’re not a bot":</p>
+                             <ol className="list-decimal list-inside text-xs text-slate-400 space-y-1">
+                                <li>Go to <strong>Settings</strong>.</li>
+                                <li>Under "Authentication", select the browser where you are logged into YouTube (e.g., Chrome).</li>
+                             </ol>
+                          </div>
+                          <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-700/50">
+                             <h4 className="font-semibold text-slate-200 text-sm mb-2">AI Metadata Issues</h4>
+                             <p className="text-xs text-slate-400 mb-2">If "Analyze URL" fails:</p>
+                             <ul className="list-disc list-inside text-xs text-slate-400 space-y-1">
+                                <li>Ensure a valid <strong>Gemini API Key</strong> is saved in Settings.</li>
+                                <li>Check your internet connection.</li>
+                                <li>Verify the video title is descriptive enough for AI analysis.</li>
+                             </ul>
+                          </div>
+                       </div>
+                    </section>
+                 </div>
+              </div>
+            </div>
+          )}
+
           {view === 'settings' && (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+                {/* Target Environment */}
+                <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
+                   <div className="flex items-center gap-2 mb-4 text-cyan-400">
+                      <TerminalIcon className="w-5 h-5" />
+                      <h3 className="font-semibold text-sm uppercase tracking-wider">Target Environment</h3>
+                   </div>
+                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div>
+                         <label className="block text-xs font-semibold text-slate-400 mb-2">Target Operating System</label>
+                         <select
+                           value={targetOS}
+                           onChange={(e) => setTargetOS(e.target.value as OS)}
+                           className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-cyan-500 focus:outline-none"
+                         >
+                           <option value="mac">macOS</option>
+                           <option value="windows">Windows</option>
+                         </select>
+                      </div>
+                      {targetOS === 'windows' && (
+                        <div className="animate-in fade-in duration-300">
+                           <label className="block text-xs font-semibold text-slate-400 mb-2">Windows Terminal</label>
+                           <select
+                             value={winTerminal}
+                             onChange={(e) => setWinTerminal(e.target.value as WindowsTerminal)}
+                             className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-cyan-500 focus:outline-none"
+                           >
+                             <option value="native">Command Prompt (CMD)</option>
+                             <option value="powershell">PowerShell</option>
+                             <option value="wsl">WSL (Linux)</option>
+                           </select>
+                        </div>
+                      )}
+                   </div>
+                </div>
+
                 {/* AI Configuration */}
                 <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
                    <div className="flex items-center gap-2 mb-4 text-purple-400">
@@ -562,7 +722,7 @@ const App = () => {
               {/* Output Section */}
               <div className="lg:col-span-12">
                 <section>
-                   <TerminalOutput config={config} />
+                   <TerminalOutput config={config} os={targetOS} winTerminal={winTerminal} />
                    <div className="mt-4 text-center">
                      <p className="text-sm text-slate-500">
                        Browsers cannot execute system commands. Copy the command above and paste it into your terminal.
