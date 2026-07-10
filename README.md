@@ -4,7 +4,7 @@ High-precision yt-dlp command generator for macOS.
 
 ## Overview
 
-A web app that allows downloading files from various sources using yt-dlp. It generates precise command-line instructions based on user inputs, simplifying the download process.
+A web app that allows downloading files from various sources using yt-dlp. It generates precise command-line instructions based on user inputs, simplifying the download process. It is a modern React application built with Vite.
 
 ## Features
 
@@ -42,6 +42,8 @@ winget install yt-dlp
 sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
 sudo chmod a+rx /usr/local/bin/yt-dlp
 ```
+
+### Install and Run the App
 
 1. Install dependencies:
    `npm install`
