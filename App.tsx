@@ -86,6 +86,7 @@ const App = () => {
       cookiesBrowser: 'none',
       useQuickJS: false,
       enableRemoteSolvers: false,
+      hasConfirmedInstall: false,
       apiKey: (import.meta as any)?.env?.VITE_GEMINI_API_KEY || '',
     };
 
@@ -203,7 +204,7 @@ const App = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 text-slate-100 font-sans selection:bg-blue-500/30">
+    <div className="min-h-screen bg-gradient-to-br from-violet-950 via-violet-950 to-violet-600 text-violet-100 font-sans selection:bg-blue-500/30">
       <div className="max-w-4xl mx-auto px-4 py-12 md:py-20">
         
         {/* Header */}
@@ -213,7 +214,7 @@ const App = () => {
               Download Commander
             </h1>
             <p className="mt-2 text-slate-400">
-              High-precision <span className="text-slate-300 font-mono">yt-dlp</span> command generator for macOS.
+              High-precision <span className="text-slate-300 font-mono">yt-dlp</span> command generator.
             </p>
           </div>
           <div className="mt-4 md:mt-0 flex flex-col items-end gap-3">
@@ -233,10 +234,17 @@ const App = () => {
                    <span className="font-medium text-sm">{view === 'settings' ? 'Close Settings' : 'Settings'}</span>
                 </button>
              </div>
-             <div className="flex items-center space-x-2 text-xs font-mono text-slate-500 bg-slate-800/50 px-3 py-1 rounded-full border border-slate-700">
-                <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-                <span>online</span>
-             </div>
+             {config.hasConfirmedInstall ? (
+                <div className="flex items-center space-x-2 text-xs font-mono text-slate-500 bg-slate-800/50 px-3 py-1 rounded-full border border-slate-700">
+                    <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                    <span>yt-dlp ready</span>
+                </div>
+             ) : (
+                <button onClick={() => setView('help')} className="flex items-center space-x-2 text-xs font-mono text-slate-500 bg-slate-800/50 px-3 py-1 rounded-full border border-slate-700 hover:border-yellow-500 hover:text-yellow-400 transition-colors">
+                    <span className="w-2 h-2 rounded-full bg-yellow-500 animate-pulse"></span>
+                    <span>Setup Required</span>
+                </button>
+             )}
              <button
                 onClick={() => setView(view === 'metadata' ? 'generator' : 'metadata')}
                 className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border ${view === 'metadata' ? 'bg-purple-600 border-purple-500 text-white shadow-lg shadow-purple-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
@@ -258,23 +266,37 @@ const App = () => {
 
                  <div className="space-y-8">
                     <section>
-                       <h3 className="text-lg font-semibold text-blue-400 mb-3 border-b border-slate-700 pb-2">1. System Requirements</h3>
+                       <h3 className="text-lg font-semibold text-blue-400 mb-3 border-b border-slate-700 pb-2">1. Install Dependencies</h3>
                        <div className="bg-slate-900/50 rounded-lg p-4 border border-slate-700/50">
                           <ul className="space-y-3 text-sm text-slate-300">
                              <li className="flex items-start gap-3">
                                 <span className="bg-blue-500/20 text-blue-400 font-mono text-xs px-2 py-0.5 rounded">Required</span>
                                 <div>
                                    <strong className="text-slate-200 block">yt-dlp</strong>
-                                   <span>The core command-line tool for downloading videos.</span>
-                                   <code className="block mt-1 bg-slate-950 px-2 py-1 rounded text-xs text-slate-400 w-fit">brew install yt-dlp</code>
+                                   <span className="block">The core command-line tool for downloading videos.</span>
+                                   {targetOS === 'mac' ? (
+                                      <code className="block mt-1 bg-slate-950 px-2 py-1 rounded text-xs text-slate-400 w-fit">brew install yt-dlp</code>
+                                   ) : (
+                                      <>
+                                         <span className="block mt-1 text-xs text-slate-400">Recommended (via <a href="https://chocolatey.org/" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">Chocolatey</a>):</span>
+                                         <code className="block mt-1 bg-slate-950 px-2 py-1 rounded text-xs text-slate-400 w-fit">choco install yt-dlp</code>
+                                      </>
+                                   )}
                                 </div>
                              </li>
                              <li className="flex items-start gap-3">
                                 <span className="bg-blue-500/20 text-blue-400 font-mono text-xs px-2 py-0.5 rounded">Required</span>
                                 <div>
                                    <strong className="text-slate-200 block">FFmpeg</strong>
-                                   <span>Essential for audio conversion (mp3) and embedding metadata/thumbnails.</span>
-                                   <code className="block mt-1 bg-slate-950 px-2 py-1 rounded text-xs text-slate-400 w-fit">brew install ffmpeg</code>
+                                   <span className="block">Essential for audio conversion (mp3) and embedding metadata/thumbnails.</span>
+                                   {targetOS === 'mac' ? (
+                                      <code className="block mt-1 bg-slate-950 px-2 py-1 rounded text-xs text-slate-400 w-fit">brew install ffmpeg</code>
+                                   ) : (
+                                      <>
+                                         <span className="block mt-1 text-xs text-slate-400">Recommended (via <a href="https://chocolatey.org/" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">Chocolatey</a>):</span>
+                                         <code className="block mt-1 bg-slate-950 px-2 py-1 rounded text-xs text-slate-400 w-fit">choco install ffmpeg</code>
+                                      </>
+                                   )}
                                 </div>
                              </li>
                           </ul>
@@ -282,7 +304,17 @@ const App = () => {
                     </section>
 
                     <section>
-                       <h3 className="text-lg font-semibold text-emerald-400 mb-3 border-b border-slate-700 pb-2">2. Step-by-Step Workflow</h3>
+                       <h3 className="text-lg font-semibold text-purple-400 mb-3 border-b border-slate-700 pb-2">2. Confirm Installation</h3>
+                       <div className="bg-slate-900/50 rounded-lg p-4 border border-slate-700/50 space-y-3">
+                          <p className="text-sm text-slate-300">Once you have installed `yt-dlp` and `ffmpeg`, click the button below to confirm. This will change the status indicator and let you know the app is ready.</p>
+                          <button onClick={() => { updateConfig('hasConfirmedInstall', true); setView('generator'); }} className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold rounded-lg transition-colors">
+                            I have installed the required tools
+                          </button>
+                       </div>
+                    </section>
+
+                    <section>
+                       <h3 className="text-lg font-semibold text-emerald-400 mb-3 border-b border-slate-700 pb-2">3. Step-by-Step Workflow</h3>
                        <ol className="space-y-4 text-sm text-slate-300 list-decimal list-inside">
                           <li className="pl-2">
                              <strong className="text-slate-200">Paste URL:</strong> Copy a YouTube video or playlist link and paste it into the main input field.
@@ -299,13 +331,13 @@ const App = () => {
                              <strong className="text-slate-200">Generate Command:</strong> The app automatically builds the correct command in the terminal window below.
                           </li>
                           <li className="pl-2">
-                             <strong className="text-slate-200">Execute:</strong> Click the copy icon in the terminal window, open your macOS Terminal, paste, and hit Enter.
+                             <strong className="text-slate-200">Execute:</strong> Click the copy icon in the terminal window, open your system's terminal, paste, and hit Enter.
                           </li>
                        </ol>
                     </section>
 
                     <section>
-                       <h3 className="text-lg font-semibold text-orange-400 mb-3 border-b border-slate-700 pb-2">3. Troubleshooting</h3>
+                       <h3 className="text-lg font-semibold text-orange-400 mb-3 border-b border-slate-700 pb-2">4. Troubleshooting</h3>
                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-700/50">
                              <h4 className="font-semibold text-slate-200 text-sm mb-2">Authentication Errors</h4>
@@ -724,7 +756,7 @@ const App = () => {
                 <section>
                    <TerminalOutput config={config} os={targetOS} winTerminal={winTerminal} />
                    <div className="mt-4 text-center">
-                     <p className="text-sm text-slate-500">
+                     <p className="text-sm text-emerald-400">
                        Browsers cannot execute system commands. Copy the command above and paste it into your terminal.
                      </p>
                    </div>
