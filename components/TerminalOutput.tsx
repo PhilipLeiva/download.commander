@@ -71,8 +71,14 @@ const TerminalOutput: React.FC<TerminalOutputProps> = ({ config, os, winTerminal
       }
     }
 
+    let finalUrl = config.url.trim();
+    if (config.stripUrlParams) {
+      const urlParts = finalUrl.split('&');
+      finalUrl = urlParts[0];
+    }
+
     // URL is always last
-    cmd += ` ${quote(config.url.trim())}`;
+    cmd += ` ${quote(finalUrl)}`;
 
     return cmd;
   };

@@ -78,6 +78,7 @@ const App = () => {
       isAudioOnly: true,
       embedMetadata: true,
       embedThumbnail: true,
+      stripUrlParams: true,
       listFormats: false,
       binaryPath: osDefaults.binaryPath,
       ffmpegPath: osDefaults.ffmpegPath,
@@ -789,6 +790,13 @@ const App = () => {
                        </div>
                        <input type="checkbox" className="hidden" checked={config.embedThumbnail} onChange={(e) => updateConfig('embedThumbnail', e.target.checked)} />
                        <span className="text-slate-300 select-none">Embed Thumbnail</span>
+                    </label>
+                    <label className="flex items-center space-x-3 cursor-pointer group">
+                       <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.stripUrlParams ? 'bg-blue-600 border-blue-600' : 'border-slate-600 group-hover:border-slate-500'}`}>
+                          {config.stripUrlParams && <span className="text-white text-xs">✓</span>}
+                       </div>
+                       <input type="checkbox" className="hidden" checked={config.stripUrlParams} onChange={(e) => updateConfig('stripUrlParams', e.target.checked)} />
+                       <span className="text-slate-300 select-none">Strip URL Parameters</span>
                     </label>
                   </div>
                 )}
