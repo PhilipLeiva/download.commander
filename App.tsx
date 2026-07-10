@@ -747,7 +747,7 @@ const App = () => {
                      <div className="absolute top-2 right-2 text-slate-500 opacity-50 group-hover:opacity-100 transition-opacity">
                        <div className="relative group/tooltip">
                          <HelpIcon className="w-4 h-4" />
-                         <span className="absolute bottom-full right-0 mb-2 w-48 bg-slate-900 text-slate-300 text-xs text-center rounded-md p-2 opacity-0 group-hover/tooltip:opacity-100 transition-opacity pointer-events-none shadow-lg border border-slate-700">Web browsers cannot run terminal commands directly. Please copy and paste it into your terminal app.</span>
+                         <span className="absolute bottom-full right-0 mb-2 w-48 bg-slate-900 text-slate-300 text-xs text-center rounded-md p-2 opacity-0 group-hover/tooltip:opacity-100 transition-opacity pointer-events-none shadow-lg border border-slate-700">Web browsers cannot run terminal commands. Copy and paste this command into your terminal app.</span>
                        </div>
                      </div>
                    </div>
