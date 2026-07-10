@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { SettingsIcon, TerminalIcon, MusicIcon, SearchIcon, ShieldIcon, SparklesIcon, HelpIcon } from './components/Icons';
+import { SettingsIcon, TerminalIcon, MusicIcon, SearchIcon, ShieldIcon, SparklesIcon, HelpIcon, MoonIcon } from './components/Icons';
 import TerminalOutput from './components/TerminalOutput';
 import { DEFAULT_OUTPUT_TEMPLATE, BROWSERS, getOS, getDefaultsForOS, OS, WindowsTerminal } from './constants';
 import { CommandConfig } from './types';
@@ -21,6 +21,7 @@ const TEMPLATE_PRESETS = [
 
 interface AppConfig extends CommandConfig {
   apiKey: string;
+  darkMode: boolean;
 }
 
 let DEFAULT_CONFIG: AppConfig;
@@ -87,6 +88,7 @@ const App = () => {
       enableRemoteSolvers: false,
       hasConfirmedInstall: false,
       apiKey: (import.meta as any)?.env?.VITE_GEMINI_API_KEY || '',
+      darkMode: false,
     };
 
     if (typeof window !== 'undefined') {
@@ -208,7 +210,7 @@ const App = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-violet-950 via-violet-950 to-violet-600 text-violet-100 font-sans selection:bg-blue-500/30">
+    <div className={`min-h-screen ${config.darkMode ? 'bg-gradient-to-br from-violet-950/25 via-violet-950/25 to-violet-600/25' : 'bg-gradient-to-br from-violet-950 via-violet-950 to-violet-600'} text-violet-100 font-sans selection:bg-blue-500/30`}>
       <div className="max-w-4xl mx-auto px-4 py-12 md:py-20">
         
         {/* Header */}
@@ -403,6 +405,28 @@ const App = () => {
                       )}
                    </div>
                 </div>
+
+                {/* Appearance Settings */}
+                <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
+                    <div className="flex items-center gap-2 mb-4 text-blue-400">
+                        <MoonIcon className="w-5 h-5" />
+                        <h3 className="font-semibold text-sm uppercase tracking-wider">Appearance</h3>
+                    </div>
+                    <div className="space-y-2">
+                        <label className="flex items-center space-x-3 cursor-pointer group p-2 rounded hover:bg-slate-700/50 transition-colors">
+                            <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.darkMode ? 'bg-blue-500 border-blue-500' : 'border-slate-600 group-hover:border-slate-500'}`}>
+                                {config.darkMode && <span className="text-white text-xs">✓</span>}
+                            </div>
+                            <input type="checkbox" className="hidden" checked={config.darkMode} onChange={(e) => updateConfig('darkMode', e.target.checked)} />
+                            <div>
+                                <span className="text-slate-300 text-sm block">Dark Mode</span>
+                                <span className="text-[10px] text-slate-500">Dims the background for a more focused, darker experience.</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+
 
                 {/* AI Configuration */}
                 <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
