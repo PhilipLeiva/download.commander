@@ -1,11 +1,11 @@
-export const MACOS_DEFAULT_BINARY_PATH = '/Users/yourname/opt/anaconda3/envs/tartube/bin/yt-dlp';
-export const MACOS_DEFAULT_FFMPEG_PATH = '/usr/local/bin/ffmpeg';
-export const MACOS_DEFAULT_OUTPUT_FOLDER = '/Users/yourname';
+export const MACOS_DEFAULT_BINARY_PATH = import.meta.env.VITE_MACOS_DEFAULT_BINARY_PATH;
+export const MACOS_DEFAULT_FFMPEG_PATH = import.meta.env.VITE_MACOS_DEFAULT_FFMPEG_PATH;
+export const MACOS_DEFAULT_OUTPUT_FOLDER = import.meta.env.VITE_MACOS_DEFAULT_OUTPUT_FOLDER;
 
-export const WINDOWS_NATIVE_BINARY_PATH = 'C:\\downloads\\yt-dlp.exe';
-export const WINDOWS_GITBASH_BINARY_PATH = './c/downloads/yt-dlp.exe';
-export const WINDOWS_FFMPEG_PATH = 'C:\\ffmpeg\\bin\\ffmpeg.exe';
-export const WINDOWS_OUTPUT_FOLDER = 'C:\\Users\\Yourname\\Music\\';
+export const WINDOWS_NATIVE_BINARY_PATH = import.meta.env.VITE_WINDOWS_NATIVE_BINARY_PATH;
+export const WINDOWS_GITBASH_BINARY_PATH = import.meta.env.VITE_WINDOWS_GITBASH_BINARY_PATH;
+export const WINDOWS_FFMPEG_PATH = import.meta.env.VITE_WINDOWS_FFMPEG_PATH;
+export const WINDOWS_OUTPUT_FOLDER = import.meta.env.VITE_WINDOWS_OUTPUT_FOLDER;
 // ./c/downloads/yt-dlp.exe -x --audio-format mp3 --embed-thumbnail --embed-metadata --ffmpeg-location "C:\ffmpeg\bin\ffmpeg.exe" --output "C:\Users\yourname\Music\%(title)s.%(ext)s" "URL"
 export const DEFAULT_OUTPUT_TEMPLATE = '%(title)s.%(ext)s';
 
