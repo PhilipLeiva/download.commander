@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { SettingsIcon, TerminalIcon, MusicIcon, SearchIcon, ShieldIcon } from './components/Icons';
+import { SettingsIcon, TerminalIcon, MusicIcon, SearchIcon, ShieldIcon, SparklesIcon, HelpIcon } from './components/Icons';
 import TerminalOutput from './components/TerminalOutput';
 import { DEFAULT_OUTPUT_TEMPLATE, BROWSERS, getOS, getDefaultsForOS, OS, WindowsTerminal } from './constants';
 import { CommandConfig } from './types';
@@ -24,18 +24,6 @@ interface AppConfig extends CommandConfig {
 }
 
 let DEFAULT_CONFIG: AppConfig;
-
-const SparklesIcon = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className={className}>
-    <path fillRule="evenodd" d="M9 4.5a.75.75 0 01.721.544l.813 2.846a3.75 3.75 0 002.576 2.576l2.846.813a.75.75 0 010 1.442l-2.846.813a3.75 3.75 0 00-2.576 2.576l-.813 2.846a.75.75 0 01-1.442 0l-.813-2.846a3.75 3.75 0 00-2.576-2.576l-2.846-.813a.75.75 0 010-1.442l2.846-.813a3.75 3.75 0 002.576-2.576l.813-2.846A.75.75 0 019 4.5zM9 15a.75.75 0 01.75.75v1.5h1.5a.75.75 0 010 1.5h-1.5v1.5a.75.75 0 01-1.5 0v-1.5h-1.5a.75.75 0 010-1.5h1.5v-1.5A.75.75 0 019 15z" clipRule="evenodd" />
-  </svg>
-);
-
-const HelpIcon = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className={className}>
-    <path fillRule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12zm11.378-3.917c-.89-.777-2.366-.777-3.255 0a.75.75 0 01-.988-1.129c1.454-1.272 3.776-1.272 5.23 0 1.513 1.27 1.453 3.629-.108 4.823a.75.75 0 00.305 1.228c.56.24.94.792.94 1.401v.944a.75.75 0 01-1.5 0v-.944c0-.288-.154-.55-.412-.713a2.25 2.25 0 01-.894-2.133c.096-.991.828-1.79 1.682-2.478zM12 15.75a.75.75 0 01.75.75v.008a.75.75 0 01-1.5 0v-.008a.75.75 0 01.75-.75z" clipRule="evenodd" />
-  </svg>
-);
 
 interface MetadataFields {
   title: string;
