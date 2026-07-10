@@ -79,8 +79,19 @@ sudo chmod a+rx /usr/local/bin/yt-dlp
 
 ### Install and Run the App
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+1.  **Install dependencies:**
+    ```bash
+    npm install
+    ```
+
+2.  **Set up environment variables:**
+    Create a `.env.local` file by copying the example:
+    ```bash
+    cp .env.example .env.local
+    ```
+    Next, open the `.env.local` file and set your `GEMINI_API_KEY`. You can also pre-configure default paths for your operating system to streamline your workflow.
+
+3.  **Run the app:**
+    ```bash
+    npm run dev
+    ```
