@@ -41,6 +41,16 @@ interface MetadataFields {
   description: string;
 }
 
+const PLACEHOLDER_EXAMPLES = [
+  'YouTube',
+  'TikTok',
+  'Twitter',
+  'Instagram',
+  'Facebook',
+  'Vimeo',
+  'Snapchat',
+];
+
 const App = () => {
   const [view, setView] = useState<'generator' | 'settings' | 'metadata' | 'help'>('generator');
   const [targetOS, setTargetOS] = useState<OS>(() => {
@@ -51,6 +61,7 @@ const App = () => {
     const saved = typeof window !== 'undefined' ? localStorage.getItem('dl-commander-terminal') : null;
     return saved ? (saved as WindowsTerminal) : 'native';
   });
+  const [placeholderIndex, setPlaceholderIndex] = useState(0);
 
   const [isFetchingMeta, setIsFetchingMeta] = useState(false);
   const [metadata, setMetadata] = useState<MetadataFields>({
@@ -142,6 +153,11 @@ const App = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  useEffect(() => {
+    const intervalId = setInterval(() => {      setPlaceholderIndex(prevIndex => (prevIndex + 1) % PLACEHOLDER_EXAMPLES.length);
+    }, 2500); // Change placeholder every 2.5 seconds
+    return () => clearInterval(intervalId);
+  }, []);
   const fetchMetadata = async () => {
     if (!config.apiKey) {
       alert('Please enter a Gemini API Key first.');
@@ -638,16 +654,31 @@ const App = () => {
                 {/* URL Input */}
                 <div className="relative group">
               <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-500 to-emerald-500 rounded-xl opacity-20 group-hover:opacity-40 transition duration-500 blur"></div>
-              <div className="relative bg-slate-900 rounded-xl border border-slate-700 p-1 flex items-center">
+              <div className="relative bg-slate-900 rounded-xl border border-slate-700 p-0 flex items-center">
                 <input
                   id="url-input"
                   type="text"
                   value={config.url}
-                  onChange={(e) => updateConfig('url', e.target.value)}
-                  placeholder="Paste YouTube URL here... (Press '/')"
-                  className="w-full bg-transparent text-lg px-4 py-3 text-white placeholder-slate-500 focus:outline-none pr-24"
+                  onChange={(e) => updateConfig('url', e.target.value)}                  placeholder=""
+                  className="w-full bg-transparent text-lg px-4 py-3 text-white placeholder-transparent focus:outline-none pr-24 relative z-10"
                   autoFocus
-                />
+                />                
+                {!config.url && (
+                  <div className="absolute inset-y-0 left-4 py-3 flex items-center pointer-events-none text-lg text-slate-500" aria-hidden="true">
+                    <span>Paste a&nbsp;</span>
+                    <div className="relative">
+                      {/* Sizer: This is invisible but sets the width of the container */}
+                      <span className="opacity-0 invisible">{PLACEHOLDER_EXAMPLES[placeholderIndex]}</span>
+                      {/* Animated examples */}
+                      {PLACEHOLDER_EXAMPLES.map((example, index) => (
+                        <span key={example} className={`absolute left-0 top-0 transition-opacity duration-200 ${index === placeholderIndex ? 'opacity-100' : 'opacity-0'}`}>
+                          {example}
+                        </span>
+                      ))}
+                    </div>
+                    <span>&nbsp;URL here... (Press '/')</span>
+                  </div>
+                )}
                 <div className="absolute right-2 flex items-center space-x-1">
                   {config.url ? (
                     <button
