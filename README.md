@@ -6,59 +6,69 @@
   </p>
   <br />
 </div>
-
 <p align="center">
   <img src="user-interface.png" alt="Download Commander Screenshot" width="700">
-</p> 
+</p>
 
-## Overview
+## Table of Contents
 
-`yt-dlp` is an incredibly powerful tool for downloading media, but its vast number of options can be complex to master. **Download Commander** provides a user-friendly web interface that demystifies this process.
+* [Why Download Commander?](#why-download-commander)
+* [Key Features](#-key-features)
+* [Workflow](#️-workflow)
+* [Local Setup](#️-local-setup)
+* [Contributing](#-contributing)
+* [License](#license)
 
-This app allows you to visually configure your download settings and instantly generates the correct `yt-dlp` command. It also features an **AI Metadata Assistant**, powered by the Gemini API, to automatically fetch and tag your media files, along with the corresponding `ffmpeg` command to apply them.
+## Why Download Commander?
 
-Built with React and Vite, it's a modern tool designed to streamline your media downloading workflow.
+`yt-dlp` is an incredibly powerful tool for downloading media, but mastering its vast number of command-line options can be complex and time-consuming. **Download Commander** demystifies this process with a user-friendly web interface.
+
+This app empowers you to visually configure download settings and instantly generates the precise `yt-dlp` command you need. It also features an **AI Metadata Assistant**, powered by the Gemini API, to automatically fetch and tag your media files, and it even generates the `ffmpeg` command to apply them.
+
+Built with React and Vite, Download Commander is a modern tool designed to streamline your entire media downloading workflow.
 
 ## ✨ Key Features
 
-*   **Intuitive Command Generation:** Visually select options for audio extraction, metadata, thumbnails, and more to build the perfect `yt-dlp` command.
-*   **AI Metadata Assistant:**
-    *   Automatically fetches rich metadata (title, artist, album, genre, etc.) for any given media URL using the Gemini API.
-    *   Generates the `ffmpeg` command to embed the fetched metadata directly into your downloaded files.
-*   **Advanced Troubleshooting Solvers:**
-    *   Easily solve common "Sign in to confirm you’re not a bot" errors by using cookies from your logged-in browser.
-    *   Fix JavaScript and signature-related errors with one-click toggles for `QuickJS` and remote component solvers.
-*   **Cross-Platform Support:** Generate commands tailored for **macOS**, **Windows (CMD, PowerShell, WSL)**, and **Linux**.
-*   **Flexible Output Configuration:**
-    *   Customize output paths and filenames using powerful templates.
-    *   Use presets for common naming schemes (e.g., `Uploader/Title.ext`).
-*   **Comprehensive Settings:** Fine-tune every aspect, including binary paths for `yt-dlp` and `ffmpeg`, and authentication methods.
+* **Intuitive Command Generation:** Visually select options for audio extraction, metadata, thumbnails, and more to build the perfect `yt-dlp` command.
+* **AI Metadata Assistant:**
+  * Automatically fetches rich metadata (title, artist, album, genre, etc.) for any given media URL using the Gemini API.
+  * Generates the `ffmpeg` command to embed the fetched metadata directly into your downloaded files.
+* **Advanced Troubleshooting Solvers:**
+  * Easily solve common "Sign in to confirm you’re not a bot" errors by using cookies from your logged-in browser.
+  * Fix JavaScript and signature-related errors with one-click toggles for `QuickJS` and remote component solvers.
+* **Cross-Platform Support:** Generate commands tailored for **macOS**, **Windows (CMD, PowerShell, WSL)**, and **Linux**.
+* **Flexible Output Configuration:**
+  * Customize output paths and filenames using powerful templates.
+  * Use presets for common naming schemes (e.g., `Uploader/Title.ext`).
+* **Comprehensive Settings:** Fine-tune every aspect, including binary paths for `yt-dlp` and `ffmpeg`, and authentication methods.
 
 ## ⚙️ Workflow
 
-1.  **Paste URL:** Paste your media link (e.g., a YouTube video) into the main input field.
-2.  **Configure Download:**
-    *   Toggle **Audio Extraction** to get a high-quality MP3.
-    *   Enable **Add Metadata** and **Embed Thumbnail** to include tags and cover art.
-    *   The `yt-dlp` command is generated for you in real-time.
-3.  **(Optional) Fetch AI Metadata:**
-    *   Navigate to the **AI Metadata** tab.
-    *   Click **Analyze URL** to fetch tags using your Gemini API key.
-    *   The `ffmpeg` command to apply these tags will be generated.
-4.  **Copy & Execute:**
-    *   Copy the generated `yt-dlp` command and run it in your terminal to download the file.
-    *   After downloading, copy and run the generated `ffmpeg` command to tag the file.
+1. **Paste URL:** Paste your media link (e.g., a YouTube video) into the main input field.
+2. **Configure Download:**
+    * Toggle **Audio Extraction** to get a high-quality MP3.
+    * Enable **Add Metadata** and **Embed Thumbnail** to include tags and cover art.
+    * The `yt-dlp` command is generated for you in real-time.
+3. **(Optional) Fetch AI Metadata:**
+    * Navigate to the **AI Metadata** tab.
+    * Click **Analyze URL** to fetch tags using your Gemini API key. You can get a key from Google AI Studio.
+    * The `ffmpeg` command to apply these tags will be generated.
+4. **Copy & Execute:**
+    * Copy the generated `yt-dlp` command and run it in your terminal to download the file.
+    * After downloading, copy and run the generated `ffmpeg` command to tag the file.
 
 ## 🛠️ Local Setup
 
 **Prerequisites:**
-*   Node.js
-*   yt-dlp
-*   FFmpeg (Required for audio extraction and metadata embedding)
 
-### Install yt-dlp
+* Node.js
+* yt-dlp
+* FFmpeg (Required for audio extraction and metadata embedding)
+
+### Install yt-dlp and FFmpeg
 
 #### macOS
+
 ```bash
 brew install yt-dlp
 brew install ffmpeg
@@ -68,6 +78,7 @@ brew install ffmpeg
 
 ```bash
 winget install yt-dlp
+winget install ffmpeg
 ```
 
 #### Linux
@@ -75,23 +86,34 @@ winget install yt-dlp
 ```bash
 sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
 sudo chmod a+rx /usr/local/bin/yt-dlp
+sudo apt-get install ffmpeg
 ```
 
 ### Install and Run the App
 
-1.  **Install dependencies:**
+1. **Install dependencies:**
+
     ```bash
     npm install
     ```
 
-2.  **Set up environment variables:**
+2. **Set up environment variables:**
     Create a `.env.local` file by copying the example:
+
     ```bash
     cp .env.example .env.local
     ```
+
     Next, open the `.env.local` file and set your `GEMINI_API_KEY`. You can also pre-configure default paths for your operating system to streamline your workflow.
 
-3.  **Run the app:**
+3. **Run the app:**
+
     ```bash
     npm run dev
     ```
+
+## 🤝 Contributing
+
+## License
+
+MIT License
