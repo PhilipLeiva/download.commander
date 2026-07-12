@@ -42,6 +42,28 @@ Built with React and Vite, Download Commander is a modern tool designed to strea
   * Use presets for common naming schemes (e.g., `Uploader/Title.ext`).
 * **Comprehensive Settings:** Fine-tune every aspect, including binary paths for `yt-dlp` and `ffmpeg`, and authentication methods.
 
+## 🗺️ Roadmap
+
+Here are some of the planned features and improvements for future versions of Download Commander:
+
+*   **Cross-Platform Desktop App with Tauri:**
+    *   Package the existing web application into a native desktop app for macOS, Windows, and Linux using Tauri.
+    *   This will provide a more integrated, offline-first experience, removing the need to run the app in a local development server.
+    *   Benefits include a smaller bundle size, improved performance, and enhanced security.
+
+*   **Automated Post-Download Actions:**
+    *   **"Add to Apple Music" Automation (macOS):**
+        *   Implement a feature to automatically move the downloaded and tagged audio file to the user's `"Automatically Add to Music"` folder on macOS. This will completely streamline the process of adding new songs to the Apple Music library.
+    *   **Custom Folder Actions:**
+        *   Allow users to specify a custom folder where downloaded files should be moved after processing.
+
+*   **Enhanced User Experience:**
+    *   **Download Queue & History:** Implement a system to queue multiple URLs for command generation and keep a history of past downloads.
+    *   **In-App Command Execution:** Explore the possibility of running `yt-dlp` and `ffmpeg` commands directly from the app interface, providing real-time progress and output.
+
+*   **Expanded AI Capabilities:**
+    *   **Batch Metadata Fetching:** Add the ability to analyze and fetch metadata for multiple URLs at once.
+
 ## ⚙️ Workflow
 
 1. **Paste URL:** Paste your media link (e.g., a YouTube video) into the main input field.
