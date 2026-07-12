@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { SettingsIcon, TerminalIcon, MusicIcon, SearchIcon, ShieldIcon, SparklesIcon, HelpIcon, MoonIcon } from './components/Icons';
+import { HiCog6Tooth, HiCommandLine, HiMusicalNote, HiMagnifyingGlass, HiShieldCheck, HiSparkles, HiQuestionMarkCircle, HiMoon, HiVideoCamera } from 'react-icons/hi2';
 import TerminalOutput from './components/TerminalOutput';
 import { DEFAULT_OUTPUT_TEMPLATE, BROWSERS, getOS, getDefaultsForOS, OS, WindowsTerminal } from './constants';
 import { CommandConfig } from './types';
@@ -230,14 +230,14 @@ const App = () => {
                    onClick={() => setView(view === 'help' ? 'generator' : 'help')}
                    className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border ${view === 'help' ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg shadow-emerald-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
                 >
-                   <HelpIcon className="w-4 h-4" />
+                   <HiQuestionMarkCircle className="w-4 h-4" />
                    <span className="font-medium text-sm">{view === 'help' ? 'Close Help' : 'Help'}</span>
                 </button>
                 <button
                    onClick={() => setView(view === 'settings' ? 'generator' : 'settings')}
                    className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border ${view === 'settings' ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
                 >
-                   <SettingsIcon className="w-4 h-4" />
+                   <HiCog6Tooth className="w-4 h-4" />
                    <span className="font-medium text-sm">{view === 'settings' ? 'Close Settings' : 'Settings'}</span>
                 </button>
              </div>
@@ -256,7 +256,7 @@ const App = () => {
                 onClick={() => setView(view === 'metadata' ? 'generator' : 'metadata')}
                 className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border ${view === 'metadata' ? 'bg-purple-600 border-purple-500 text-white shadow-lg shadow-purple-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
              >
-                <SparklesIcon className="w-4 h-4" />
+                <HiSparkles className="w-4 h-4" />
                 <span className="font-medium text-sm">{view === 'metadata' ? 'Close AI Meta' : 'AI Metadata'}</span>
              </button>
           </div>
@@ -267,7 +267,7 @@ const App = () => {
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
               <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-8">
                  <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
-                    <HelpIcon className="w-8 h-8 text-emerald-400" />
+                    <HiQuestionMarkCircle className="w-8 h-8 text-emerald-400" />
                     User Guide & Requirements
                  </h2>
 
@@ -375,7 +375,7 @@ const App = () => {
                 {/* Target Environment */}
                 <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
                    <div className="flex items-center gap-2 mb-4 text-cyan-400">
-                      <TerminalIcon className="w-5 h-5" />
+                      <HiCommandLine className="w-5 h-5" />
                       <h3 className="font-semibold text-sm uppercase tracking-wider">Target Environment</h3>
                    </div>
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -410,7 +410,7 @@ const App = () => {
                 {/* Appearance Settings */}
                 <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
                     <div className="flex items-center gap-2 mb-4 text-blue-400">
-                        <MoonIcon className="w-5 h-5" />
+                        <HiMoon className="w-5 h-5" />
                         <h3 className="font-semibold text-sm uppercase tracking-wider">Appearance</h3>
                     </div>
                     <div className="space-y-2">
@@ -432,7 +432,7 @@ const App = () => {
                 {/* AI Configuration */}
                 <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
                    <div className="flex items-center gap-2 mb-4 text-purple-400">
-                      <SparklesIcon className="w-5 h-5" />
+                      <HiSparkles className="w-5 h-5" />
                       <h3 className="font-semibold text-sm uppercase tracking-wider">AI Configuration</h3>
                    </div>
                    <div>
@@ -451,7 +451,7 @@ const App = () => {
                 {/* Authentication & Fixes Section (Moved) */}
                 <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
                    <div className="flex items-center gap-2 mb-4 text-orange-400">
-                      <ShieldIcon className="w-5 h-5" />
+                      <HiShieldCheck className="w-5 h-5" />
                       <h3 className="font-semibold text-sm uppercase tracking-wider">Authentication & Fixes</h3>
                    </div>
                    
@@ -511,7 +511,7 @@ const App = () => {
                 <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
                     <div className="flex items-center justify-between mb-4">
                        <h3 className="font-semibold text-slate-200 flex items-center gap-2">
-                          <SettingsIcon className="w-4 h-4" />
+                          <HiCog6Tooth className="w-4 h-4" />
                           Environment Config
                        </h3>
                        <button
@@ -600,7 +600,7 @@ const App = () => {
               <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex items-center gap-2 text-purple-400">
-                    <SparklesIcon className="w-5 h-5" />
+                    <HiSparkles className="w-5 h-5" />
                     <h3 className="font-semibold text-sm uppercase tracking-wider">AI Metadata Assistant</h3>
                   </div>
                   <div className="flex gap-2">
@@ -734,17 +734,23 @@ const App = () => {
                     <button
                       onClick={() => updateConfig('isAudioOnly', false)}
                       disabled={config.listFormats}
-                      className={`w-1/2 p-3 rounded-lg text-center transition-all duration-200 cursor-pointer disabled:cursor-not-allowed ${!config.isAudioOnly ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10' : 'text-slate-400 hover:bg-slate-800'}`}
+                      className={`w-1/2 p-3 rounded-lg flex flex-col items-center justify-center transition-all duration-200 cursor-pointer disabled:cursor-not-allowed ${!config.isAudioOnly ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10' : 'text-slate-400 hover:bg-slate-800'}`}
                     >
-                      <span className="font-semibold">Video</span>
+                      <div className="flex items-center gap-2">
+                        <HiVideoCamera className="w-5 h-5" />
+                        <span className="font-semibold">Video</span>
+                      </div>
                       <span className="block text-xs opacity-70">Best Quality Available</span>
                     </button>
                     <button
                       onClick={() => updateConfig('isAudioOnly', true)}
                       disabled={config.listFormats}
-                      className={`w-1/2 p-3 rounded-lg text-center transition-all duration-200 cursor-pointer disabled:cursor-not-allowed ${config.isAudioOnly ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/10' : 'text-slate-400 hover:bg-slate-800'}`}
+                      className={`w-1/2 p-3 rounded-lg flex flex-col items-center justify-center transition-all duration-200 cursor-pointer disabled:cursor-not-allowed ${config.isAudioOnly ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/10' : 'text-slate-400 hover:bg-slate-800'}`}
                     >
-                      <span className="font-semibold">Audio</span>
+                      <div className="flex items-center gap-2">
+                        <HiMusicalNote className="w-5 h-5" />
+                        <span className="font-semibold">Audio</span>
+                      </div>
                       <span className="block text-xs opacity-70">MP3 High Quality</span>
                     </button>
                   </div>
@@ -791,7 +797,7 @@ const App = () => {
                      <TerminalOutput config={config} os={targetOS} winTerminal={winTerminal} />
                      <div className="absolute top-2 right-2 text-slate-500 opacity-50 group-hover:opacity-100 transition-opacity">
                        <div className="relative group/tooltip">
-                         <HelpIcon className="w-4 h-4" />
+                         <HiQuestionMarkCircle className="w-4 h-4" />
                          <span className="absolute bottom-full right-0 mb-2 w-48 bg-slate-900 text-slate-300 text-xs text-center rounded-md p-2 opacity-0 group-hover/tooltip:opacity-100 transition-opacity pointer-events-none shadow-lg border border-slate-700">Web browsers cannot run terminal commands. Copy and paste this command into your terminal app.</span>
                        </div>
                      </div>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CopyIcon, CheckIcon, TerminalIcon } from './Icons';
+import { HiClipboard, HiCheck, HiCommandLine } from 'react-icons/hi2';
 import { CommandConfig } from '../types';
 import { OS, WindowsTerminal } from '../constants';
 
@@ -129,7 +129,7 @@ const TerminalOutput: React.FC<TerminalOutputProps> = ({ config, os, winTerminal
             ${command.startsWith('#') ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
           `}
         >
-          {copied ? <CheckIcon className="w-3 h-3" /> : <CopyIcon className="w-3 h-3" />}
+          {copied ? <HiCheck className="w-3 h-3" /> : <HiClipboard className="w-3 h-3" />}
           <span>{copied ? 'Copied' : 'Copy Command'}</span>
         </button>
       </div>
