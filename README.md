@@ -63,15 +63,23 @@ Built with React and Vite, Download Commander is a modern tool designed to strea
 
 * Node.js
 * yt-dlp
+* Deno (Required for some YouTube downloads)
 * FFmpeg (Required for audio extraction and metadata embedding)
 
-### Install yt-dlp and FFmpeg
+### A Note on YouTube Downloads
+
+YouTube has implemented security measures that require a JavaScript runtime to download high-quality media. `yt-dlp` uses Deno to solve these "JavaScript challenges." Without Deno, you may encounter errors or find that certain audio and video formats are missing.
+
+### Install Dependencies
+
+It is recommended to install `yt-dlp`, `ffmpeg`, and `deno` to ensure full functionality.
 
 #### macOS
 
 ```bash
 brew install yt-dlp
 brew install ffmpeg
+brew install deno
 ```
 
 #### Windows
@@ -79,6 +87,7 @@ brew install ffmpeg
 ```bash
 winget install yt-dlp
 winget install ffmpeg
+winget install DenoLand.Deno
 ```
 
 #### Linux
@@ -87,6 +96,7 @@ winget install ffmpeg
 sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
 sudo chmod a+rx /usr/local/bin/yt-dlp
 sudo apt-get install ffmpeg
+curl -fsSL <https://deno.land/install.sh> | sh
 ```
 
 ### Install and Run the App
