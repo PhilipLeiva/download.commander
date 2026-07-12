@@ -87,7 +87,7 @@ brew install deno
 ```bash
 winget install yt-dlp
 winget install ffmpeg
-winget install DenoLand.Deno
+winget install --id=DenoLand.Deno
 ```
 
 #### Linux
