@@ -64,6 +64,9 @@ const App = () => {
   });
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
 
+  const [isShimmering, setIsShimmering] = useState(false);
+  const [isHovering, setIsHovering] = useState(false);
+
   const [isFetchingMeta, setIsFetchingMeta] = useState(false);
   const [metadata, setMetadata] = useState<MetadataFields>({
     title: '', artist: '', album_artist: '', album: '', track: '', disc: '', year: '', genre: '', bpm: '', grouping: '', composer: '', copyright: '', description: ''
@@ -161,6 +164,7 @@ const App = () => {
     }, 2500); // Change placeholder every 2.5 seconds
     return () => clearInterval(intervalId);
   }, []);
+
   const fetchMetadata = async () => {
     if (!config.apiKey) {
       alert('Please enter a Gemini API Key first.');
@@ -209,6 +213,22 @@ const App = () => {
       setIsFetchingMeta(false);
     }
   };
+
+  useEffect(() => {
+    if (isHovering) return; // Don't run interval while hovering
+
+    const intervalId = setInterval(() => {
+      setIsShimmering(true);
+      // The animation duration is 2s. We'll remove the class after it finishes.
+      setTimeout(() => setIsShimmering(false), 2000);
+    }, 13000); // Trigger every 13 seconds
+
+    // Cleanup on hover or unmount
+    return () => clearInterval(intervalId);
+  }, [isHovering]);
+
+  const shimmerClasses = 'bg-[length:200%_100%] animate-[shimmer_2s_ease-in-out_1]';
+
 
   return (
     <div className={`min-h-screen ${config.darkMode ? 'bg-gradient-to-br from-violet-950/25 via-violet-950/25 to-violet-600/25' : 'bg-gradient-to-br from-violet-950 via-violet-950 to-violet-600'} text-violet-100 font-sans selection:bg-blue-500/30`}>
@@ -674,11 +694,18 @@ const App = () => {
           {view === 'generator' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
               {/* Main Controls */}
-              <div className="lg:col-span-12 space-y-6 text-center md:text-left">
-                
+              <div 
+                className="lg:col-span-12 space-y-6 text-center md:text-left"
+                onMouseEnter={() => setIsHovering(true)}
+                onMouseLeave={() => setIsHovering(false)}
+              >
                 {/* URL Input */}
                 <div className="relative group">
-              <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-500 to-emerald-500 rounded-xl opacity-20 group-hover:opacity-40 transition duration-500 blur"></div>
+              <div 
+                className={`absolute -inset-0.5 bg-gradient-to-r from-blue-500 to-indigo-500 rounded-xl opacity-20 group-hover:opacity-75 transition duration-500 blur-lg
+                  ${isShimmering ? shimmerClasses : 'group-hover:bg-[length:200%_100%] group-hover:animate-[shimmer_2s_ease-in-out_infinite]'}`
+                }
+              ></div>
               <div className="relative bg-slate-900 rounded-xl border border-slate-700 p-0 flex items-center">
                 <input
                   id="url-input"
