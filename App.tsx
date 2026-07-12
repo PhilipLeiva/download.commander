@@ -20,7 +20,7 @@ const TEMPLATE_PRESETS = [
 ];
 
 interface AppConfig extends CommandConfig {
-  apiKey: string;
+  apiKey: string; // This is a comment
   darkMode: boolean;
 }
 
@@ -729,77 +729,59 @@ const App = () => {
             </div>
 
                 {/* Mode Toggles */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                   {/* Mode Selection */}
-                   <button
-                      onClick={() => updateConfig('listFormats', !config.listFormats)}
-                      className={`
-                        flex items-center justify-between p-4 rounded-xl border transition-all duration-200
-                        ${config.listFormats 
-                          ? 'bg-blue-900/20 border-blue-500/50 text-blue-200' 
-                          : 'bg-slate-800/50 border-slate-700 text-slate-400 hover:bg-slate-800'
-                        }
-                      `}
-                   >
-                     <div className="flex items-center space-x-3">
-                        <SearchIcon className="w-5 h-5" />
-                        <div className="text-left">
-                            <div className="font-semibold">Check Formats</div>
-                            <div className="text-xs opacity-70">--list-formats</div>
-                        </div>
-                     </div>
-                     <div className={`w-4 h-4 rounded-full border ${config.listFormats ? 'bg-blue-500 border-blue-500' : 'border-slate-500'}`}></div>
-                   </button>
-
-                   <button
-                      onClick={() => updateConfig('isAudioOnly', !config.isAudioOnly)}
+                <div className="grid grid-cols-1 gap-4">
+                  <div className={`bg-slate-800/50 border border-slate-700 rounded-xl p-1 flex transition-opacity ${config.listFormats ? 'opacity-40' : ''}`}>
+                    <button
+                      onClick={() => updateConfig('isAudioOnly', false)}
                       disabled={config.listFormats}
-                      className={`
-                        flex items-center justify-between p-4 rounded-xl border transition-all duration-200
-                        ${config.listFormats ? 'opacity-40 cursor-not-allowed border-slate-800' : ''}
-                        ${!config.listFormats && config.isAudioOnly
-                          ? 'bg-emerald-900/20 border-emerald-500/50 text-emerald-200' 
-                          : 'bg-slate-800/50 border-slate-700 text-slate-400 hover:bg-slate-800'
-                        }
-                      `}
-                   >
-                     <div className="flex items-center space-x-3">
-                        <MusicIcon className="w-5 h-5" />
-                        <div className="text-left">
-                            <div className="font-semibold">Audio Extraction</div>
-                            <div className="text-xs opacity-70">MP3 High Quality</div>
-                        </div>
-                     </div>
-                     <div className={`w-4 h-4 rounded-full border ${!config.listFormats && config.isAudioOnly ? 'bg-emerald-500 border-emerald-500' : 'border-slate-500'}`}></div>
-                   </button>
+                      className={`w-1/2 p-3 rounded-lg text-center transition-all duration-200 cursor-pointer disabled:cursor-not-allowed ${!config.isAudioOnly ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10' : 'text-slate-400 hover:bg-slate-800'}`}
+                    >
+                      <span className="font-semibold">Video</span>
+                      <span className="block text-xs opacity-70">Best Quality Available</span>
+                    </button>
+                    <button
+                      onClick={() => updateConfig('isAudioOnly', true)}
+                      disabled={config.listFormats}
+                      className={`w-1/2 p-3 rounded-lg text-center transition-all duration-200 cursor-pointer disabled:cursor-not-allowed ${config.isAudioOnly ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/10' : 'text-slate-400 hover:bg-slate-800'}`}
+                    >
+                      <span className="font-semibold">Audio</span>
+                      <span className="block text-xs opacity-70">MP3 High Quality</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Checkbox Options */}
-                {!config.listFormats && (
-                  <div className="flex flex-wrap gap-4 pt-2">
-                    <label className="flex items-center space-x-3 cursor-pointer group">
-                       <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.embedMetadata ? 'bg-blue-600 border-blue-600' : 'border-slate-600 group-hover:border-slate-500'}`}>
-                          {config.embedMetadata && <span className="text-white text-xs">✓</span>}
-                       </div>
-                       <input type="checkbox" className="hidden" checked={config.embedMetadata} onChange={(e) => updateConfig('embedMetadata', e.target.checked)} />
-                       <span className="text-slate-300 select-none">Add Metadata</span>
-                    </label>
-                    <label className="flex items-center space-x-3 cursor-pointer group">
-                       <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.embedThumbnail ? 'bg-blue-600 border-blue-600' : 'border-slate-600 group-hover:border-slate-500'}`}>
-                          {config.embedThumbnail && <span className="text-white text-xs">✓</span>}
-                       </div>
-                       <input type="checkbox" className="hidden" checked={config.embedThumbnail} onChange={(e) => updateConfig('embedThumbnail', e.target.checked)} />
-                       <span className="text-slate-300 select-none">Embed Thumbnail</span>
-                    </label>
-                    <label className="flex items-center space-x-3 cursor-pointer group">
-                       <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.stripUrlParams ? 'bg-blue-600 border-blue-600' : 'border-slate-600 group-hover:border-slate-500'}`}>
-                          {config.stripUrlParams && <span className="text-white text-xs">✓</span>}
-                       </div>
-                       <input type="checkbox" className="hidden" checked={config.stripUrlParams} onChange={(e) => updateConfig('stripUrlParams', e.target.checked)} />
-                       <span className="text-slate-300 select-none">Strip URL Parameters</span>
-                    </label>
-                  </div>
-                )}
+                <div className="flex flex-wrap gap-4 pt-2">
+                  <label className={`flex items-center space-x-3 cursor-pointer group transition-opacity ${config.listFormats ? 'opacity-40 cursor-not-allowed' : ''}`}>
+                     <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.embedMetadata && !config.listFormats ? 'bg-blue-600 border-blue-600' : 'border-slate-600 group-hover:border-slate-500'}`}>
+                        {config.embedMetadata && <span className="text-white text-xs">✓</span>}
+                     </div>
+                     <input type="checkbox" className="hidden" checked={config.embedMetadata} disabled={config.listFormats} onChange={(e) => updateConfig('embedMetadata', e.target.checked)} />
+                     <span className="text-slate-300 select-none">Add Metadata</span>
+                  </label>
+                  <label className={`flex items-center space-x-3 cursor-pointer group transition-opacity ${config.listFormats ? 'opacity-40 cursor-not-allowed' : ''}`}>
+                     <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.embedThumbnail && !config.listFormats ? 'bg-blue-600 border-blue-600' : 'border-slate-600 group-hover:border-slate-500'}`}>
+                        {config.embedThumbnail && <span className="text-white text-xs">✓</span>}
+                     </div>
+                     <input type="checkbox" className="hidden" checked={config.embedThumbnail} disabled={config.listFormats} onChange={(e) => updateConfig('embedThumbnail', e.target.checked)} />
+                     <span className="text-slate-300 select-none">Embed Thumbnail</span>
+                  </label>
+                  <label className="flex items-center space-x-3 cursor-pointer group">
+                     <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.stripUrlParams ? 'bg-blue-600 border-blue-600' : 'border-slate-600 group-hover:border-slate-500'}`}>
+                        {config.stripUrlParams && <span className="text-white text-xs">✓</span>}
+                     </div>
+                     <input type="checkbox" className="hidden" checked={config.stripUrlParams} onChange={(e) => updateConfig('stripUrlParams', e.target.checked)} />
+                     <span className="text-slate-300 select-none">Strip URL Parameters</span>
+                  </label>
+                  <label className="flex items-center space-x-3 cursor-pointer group">
+                     <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.listFormats ? 'bg-blue-600 border-blue-600' : 'border-slate-600 group-hover:border-slate-500'}`}>
+                        {config.listFormats && <span className="text-white text-xs">✓</span>}
+                     </div>
+                     <input type="checkbox" className="hidden" checked={config.listFormats} onChange={(e) => updateConfig('listFormats', e.target.checked)} />
+                     <span className="text-slate-300 select-none">List All Formats</span>
+                  </label>
+                </div>
+
               </div>
 
               {/* Output Section */}
