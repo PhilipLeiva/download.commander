@@ -251,7 +251,7 @@ const App = () => {
                   <span>yt-dlp ready</span>
               </div>
             ) : (
-              <button onClick={() => setView('help')} className="flex items-center space-x-2 text-xs font-mono text-slate-500 bg-slate-800/50 px-3 py-1 rounded-full border border-slate-700 hover:border-yellow-500 hover:text-yellow-400 transition-colors">
+              <button onClick={() => setView('help')} className="flex items-center space-x-2 text-xs font-mono text-slate-500 bg-slate-800/50 px-3 py-1 rounded-full border border-slate-700 hover:border-yellow-500 hover:text-yellow-400 transition-colors cursor-pointer">
                   <span className="w-2 h-2 rounded-full bg-yellow-500 animate-pulse"></span>
                   <span>Setup Required</span>
               </button>
@@ -259,21 +259,21 @@ const App = () => {
             <div className="flex gap-2">
               <button
                   onClick={() => setView(view === 'help' ? 'generator' : 'help')}
-                  className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border ${view === 'help' ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg shadow-emerald-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
+                  className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border cursor-pointer ${view === 'help' ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg shadow-emerald-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
               >
                   <HiQuestionMarkCircle className="w-4 h-4" />
                   <span className="font-medium text-sm">{view === 'help' ? 'Close Help' : 'Help'}</span>
               </button>
               <button
                   onClick={() => setView(view === 'metadata' ? 'generator' : 'metadata')}
-                  className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border ${view === 'metadata' ? 'bg-purple-600 border-purple-500 text-white shadow-lg shadow-purple-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
+                  className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border cursor-pointer ${view === 'metadata' ? 'bg-purple-600 border-purple-500 text-white shadow-lg shadow-purple-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
               >
                   <HiSparkles className="w-4 h-4" />
                   <span className="font-medium text-sm">{view === 'metadata' ? 'Close AI Meta' : 'AI Metadata'}</span>
               </button>
               <button
                   onClick={() => setView(view === 'settings' ? 'generator' : 'settings')}
-                  className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border ${view === 'settings' ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
+                  className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border cursor-pointer ${view === 'settings' ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
               >
                   <HiCog6Tooth className="w-4 h-4" />
                   <span className="font-medium text-sm">{view === 'settings' ? 'Close Settings' : 'Settings'}</span>
@@ -573,7 +573,7 @@ const App = () => {
                        <div className="space-y-1">
                           <div className="flex justify-between items-center">
                             <label className="text-xs uppercase text-slate-500 font-bold tracking-wider">Output Template</label>
-                            <div className="relative group">
+                            <div className="relative group cursor-pointer">
                                <button className="text-[10px] text-blue-400 hover:text-blue-300 cursor-pointer underline decoration-dotted transition-colors">
                                  Presets
                                </button>
@@ -738,7 +738,7 @@ const App = () => {
                   {config.url ? (
                     <button
                       onClick={() => updateConfig('url', '')}
-                      className="p-2 text-slate-500 hover:text-slate-300 transition-colors rounded-lg hover:bg-slate-800"
+                      className="p-2 text-slate-500 hover:text-slate-300 transition-colors rounded-lg hover:bg-slate-800 cursor-pointer"
                       title="Clear URL"
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
@@ -748,7 +748,7 @@ const App = () => {
                   ) : (
                     <button
                       onClick={handlePaste}
-                      className="px-3 py-1.5 text-xs font-semibold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg transition-all"
+                      className="px-3 py-1.5 text-xs font-semibold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-lg transition-all cursor-pointer"
                       title="Paste from Clipboard"
                     >
                       PASTE
@@ -787,7 +787,7 @@ const App = () => {
                 </div>
 
                 {/* Checkbox Options */}
-                <div className="flex flex-wrap gap-4 pt-2">
+                <div className="flex flex-wrap gap-4 pt-2 select-none">
                   <label className={`flex items-center space-x-3 cursor-pointer group transition-opacity ${config.listFormats ? 'opacity-40 cursor-not-allowed' : ''}`}>
                      <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.embedMetadata && !config.listFormats ? 'bg-blue-600 border-blue-600' : 'border-slate-600 group-hover:border-slate-500'}`}>
                         {config.embedMetadata && <span className="text-white text-xs">✓</span>}
@@ -800,21 +800,21 @@ const App = () => {
                         {config.embedThumbnail && <span className="text-white text-xs">✓</span>}
                      </div>
                      <input type="checkbox" className="hidden" checked={config.embedThumbnail} disabled={config.listFormats} onChange={(e) => updateConfig('embedThumbnail', e.target.checked)} />
-                     <span className="text-slate-300 select-none">Embed Thumbnail</span>
+                     <span className="text-slate-300">Embed Thumbnail</span>
                   </label>
                   <label className="flex items-center space-x-3 cursor-pointer group">
                      <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.stripUrlParams ? 'bg-blue-600 border-blue-600' : 'border-slate-600 group-hover:border-slate-500'}`}>
                         {config.stripUrlParams && <span className="text-white text-xs">✓</span>}
                      </div>
                      <input type="checkbox" className="hidden" checked={config.stripUrlParams} onChange={(e) => updateConfig('stripUrlParams', e.target.checked)} />
-                     <span className="text-slate-300 select-none">Strip URL Parameters</span>
+                     <span className="text-slate-300">Strip URL Parameters</span>
                   </label>
                   <label className="flex items-center space-x-3 cursor-pointer group">
                      <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${config.listFormats ? 'bg-blue-600 border-blue-600' : 'border-slate-600 group-hover:border-slate-500'}`}>
                         {config.listFormats && <span className="text-white text-xs">✓</span>}
                      </div>
                      <input type="checkbox" className="hidden" checked={config.listFormats} onChange={(e) => updateConfig('listFormats', e.target.checked)} />
-                     <span className="text-slate-300 select-none">List All Formats</span>
+                     <span className="text-slate-300">List All Formats</span>
                   </label>
                 </div>
 
