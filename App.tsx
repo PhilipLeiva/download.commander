@@ -674,7 +674,7 @@ const App = () => {
           {view === 'generator' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
               {/* Main Controls */}
-              <div className="lg:col-span-12 space-y-6">
+              <div className="lg:col-span-12 space-y-6 text-center md:text-left">
                 
                 {/* URL Input */}
                 <div className="relative group">
@@ -689,7 +689,7 @@ const App = () => {
                   autoFocus
                 />                
                 {!config.url && (
-                  <div className="absolute inset-y-0 left-4 py-3 flex items-center pointer-events-none text-lg text-slate-500" aria-hidden="true">
+                  <div className="absolute inset-y-0 left-4 py-3 flex items-center pointer-events-none text-base md:text-lg text-slate-500" aria-hidden="true">
                     <span>Paste a&nbsp;</span>
                     <div className="relative">
                       {/* Sizer: This is invisible but sets the width of the container */}
@@ -701,10 +701,13 @@ const App = () => {
                         </span>
                       ))}
                     </div>
-                    <span>&nbsp;URL here... (Press '/')</span>
+                    <span>
+                      &nbsp;URL here...
+                      <span className="hidden md:inline">&nbsp;(Press '/')</span>
+                    </span>
                   </div>
                 )}
-                <div className="absolute right-2 flex items-center space-x-1">
+                <div className="absolute right-2 flex items-center space-x-1 z-20">
                   {config.url ? (
                     <button
                       onClick={() => updateConfig('url', '')}
