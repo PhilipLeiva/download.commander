@@ -221,7 +221,7 @@ const App = () => {
               Download Commander
             </h1>
             <p className="mt-2 text-slate-400">
-              High-precision <span className="text-slate-300 font-mono">yt-dlp</span> command generator.
+              A high-precision <span className="text-slate-300 font-mono">yt-dlp</span> command generator.
             </p>
           </div>
           <div className="mt-4 md:mt-0 flex flex-col items-end gap-3">
