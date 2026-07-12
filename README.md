@@ -10,7 +10,7 @@
   <img src="user-interface.png" alt="Download Commander Screenshot" width="700">
 </p>
 
-## Table of Contents
+## 📋 Table of Contents
 
 * [Why Download Commander?](#why-download-commander)
 * [Key Features](#-key-features)
@@ -19,7 +19,7 @@
 * [Contributing](#-contributing)
 * [License](#license)
 
-## Why Download Commander?
+## 🤔 Why Download Commander?
 
 `yt-dlp` is an incredibly powerful tool for downloading media, but mastering its vast number of command-line options can be complex and time-consuming. **Download Commander** demystifies this process with a user-friendly web interface.
 
@@ -135,11 +135,11 @@ If you have a suggestion that would make this better, please fork the repo and c
 
 Don't forget to give the project a star! Thanks again!
 
-## License
+## 📜 License
 
 This project is licensed under the MIT License. See the `LICENSE` file for more information.
 
-Copyright (c) 2024
+Copyright (c) 2026
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
