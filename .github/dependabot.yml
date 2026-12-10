@@ -4,6 +4,12 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      # These must move together (peer dependency ranges), so update them in one PR.
+      build-tooling:
+        patterns: ["vite", "@vitejs/*", "vitest", "tailwindcss", "@tailwindcss/*"]
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
