@@ -11,6 +11,11 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ### Added
 - Docker support: `Dockerfile` and `compose.yaml` with yt-dlp, ffmpeg and deno; a small Node server and a "Run here" panel that runs downloads in the container and streams the log, shows which host folder files are saved to, and lists finished files with download links. `DOWNLOADS_DIR` chooses the host folder.
 
+- "More options" in the generator: video quality and container, playlist mode and items, subtitles (download and embed), SponsorBlock, speed limit, proxy and a download archive. Free-text values are validated; invalid ones are left out of the command and flagged. The container server accepts and validates the same options.
+- "Recent" list of copied or run links, stored only in this browser.
+- Export and import of settings as JSON (never includes the API key or current link).
+- AI Metadata: paste what the site reports (`yt-dlp --dump-single-json`, or just the title) so the model cleans up real data instead of guessing from a link.
+
 ### Changed
 - Strict TypeScript, ESLint and Prettier added and enforced in CI.
 - The Dark Mode checkbox became a Theme setting (Match system, Vivid, Dark); old settings are migrated.

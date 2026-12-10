@@ -117,3 +117,28 @@ describe('App', () => {
     expect(alert).not.toHaveBeenCalled();
   });
 });
+
+describe('more options', () => {
+  it('changes the generated command and flags invalid text', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('Media URL'), 'https://example.com/v');
+    await user.click(screen.getByRole('button', { name: /Video/ }));
+    await user.click(screen.getByText('More options'));
+    await user.selectOptions(screen.getByLabelText('Video quality'), '720');
+    expect(document.querySelector('code')?.textContent).toContain('height<=720');
+    const speed = screen.getByLabelText('Speed limit');
+    await user.type(speed, 'fast');
+    expect(speed.getAttribute('aria-invalid')).toBe('true');
+    expect(document.querySelector('code')?.textContent).not.toContain('--limit-rate');
+  });
+  it('remembers a copied command in the recent list', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<App />);
+    await user.type(screen.getByLabelText('Media URL'), 'https://example.com/v');
+    await user.click(screen.getByRole('button', { name: /Copy Command/ }));
+    expect(screen.getByText(/Recent \(1\)/)).toBeTruthy();
+  });
+});
