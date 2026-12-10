@@ -36,7 +36,7 @@ const Checkbox: React.FC<CheckboxProps> = ({ checked, onChange, label, descripti
       {description ? (
         <>
           <span className="text-slate-300 text-sm block">{label}</span>
-          <span className="text-[10px] text-slate-500">{description}</span>
+          <span className="text-xs text-slate-400">{description}</span>
         </>
       ) : (
         <span className="text-slate-300 select-none">{label}</span>
