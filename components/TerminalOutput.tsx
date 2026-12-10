@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { HiClipboard, HiCheck, HiCommandLine } from 'react-icons/hi2';
+import { HiClipboard, HiCheck } from 'react-icons/hi2';
 import { CommandConfig } from '../types';
 import { OS, WindowsTerminal } from '../constants';
 import { buildYtDlpCommand, isPlaceholder } from '../lib/commands';
