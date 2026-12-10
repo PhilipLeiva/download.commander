@@ -8,6 +8,9 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - LICENSE, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, CHANGELOG, CI workflow, issue and PR templates.
 - Developer docs: `docs/ARCHITECTURE.md` and `docs/BACKLOG.md`.
 
+### Added
+- Docker support: `Dockerfile` and `compose.yaml` with yt-dlp, ffmpeg and deno; a small Node server and a "Run here" panel that runs downloads in the container and streams the log.
+
 ### Changed
 - Generated `yt-dlp` and `ffmpeg` commands are now shell-quoted per terminal (POSIX, cmd, PowerShell); unsafe input is refused with a message. URLs are preceded by `--`.
 - The AI Metadata request sends the key in a header and uses a configurable, current model (`gemini-2.5-flash` by default).

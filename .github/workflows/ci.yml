@@ -18,3 +18,9 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t dl-commander .

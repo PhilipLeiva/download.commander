@@ -16,6 +16,7 @@
 * [Key Features](#-key-features)
 * [Roadmap](#️-roadmap)
 * [Workflow](#️-workflow)
+* [Run with Docker](#-run-with-docker)
 * [Local Setup](#️-local-setup)
 * [Contributing](#-contributing)
 * [License](#license)
@@ -79,6 +80,21 @@ Here are some of the planned features and improvements for future versions of Do
 4. **Copy & Execute:**
     * Copy the generated `yt-dlp` command and run it in your terminal to download the file.
     * After downloading, copy and run the generated `ffmpeg` command to tag the file.
+
+## 🐳 Run with Docker
+
+The container bundles the app, `yt-dlp`, `ffmpeg` and `deno`, so nothing else needs installing. It adds a **Run here** button under the generated command that runs the download inside the container and streams the log.
+
+```bash
+docker compose up --build
+```
+
+Open <http://localhost:8080>. Finished files appear in `./downloads`.
+
+* The port is published on `127.0.0.1` only. The server can start downloads, so do not expose it to your network without adding authentication.
+* The target OS, binary and output path settings only affect the copyable command; the container always uses its own `yt-dlp` and `/downloads`.
+* The image pins nothing by default (latest yt-dlp). Pin with `YTDLP_VERSION=2025.01.15 docker compose build`. To update yt-dlp, rebuild with `docker compose build --no-cache`.
+* Browser cookies are not available inside the container, so the cookies setting is ignored for container runs.
 
 ## 🛠️ Local Setup
 
