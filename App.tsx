@@ -3,7 +3,7 @@ import { HiCog6Tooth, HiCommandLine, HiMusicalNote, HiMagnifyingGlass, HiShieldC
 import TerminalOutput from './components/TerminalOutput';
 import { DEFAULT_OUTPUT_TEMPLATE, GEMINI_MODEL, BROWSERS, getOS, getDefaultsForOS, OS, WindowsTerminal } from './constants';
 import { CommandConfig } from './types';
-import { buildFfmpegCommand } from './lib/commands';
+import { buildFfmpegTokens, type TokenKind } from './lib/commands';
 import { getShellKind } from './lib/shell';
 
 const TEMPLATE_VARIABLES = [
@@ -229,7 +229,9 @@ const App = () => {
     return () => clearInterval(intervalId);
   }, [isHovering]);
 
-  const ffmpegCommand = buildFfmpegCommand(inputFilename, metadata as unknown as Record<string, string>, getShellKind(targetOS, winTerminal));
+  const ffmpegResult = buildFfmpegTokens(inputFilename, metadata as unknown as Record<string, string>, getShellKind(targetOS, winTerminal));
+
+  const TOKEN_COLORS: Record<TokenKind, string> = { program: 'text-yellow-400', flag: 'text-blue-400', value: 'text-green-400' };
 
   const shimmerClasses = 'bg-[length:200%_100%] animate-[shimmer_2s_ease-in-out_1]';
 
@@ -682,7 +684,11 @@ const App = () => {
                     <div className="relative group">
                       <div className="absolute -inset-0.5 bg-gradient-to-r from-purple-500 to-blue-500 rounded-xl opacity-20 group-hover:opacity-40 transition duration-500 blur"></div>
                       <div className="relative bg-slate-950 rounded-xl border border-slate-800 p-4 font-mono text-sm text-slate-300 break-all whitespace-pre-wrap">
-                        {ffmpegCommand}
+                        {'error' in ffmpegResult
+                          ? <span className="text-red-400">{ffmpegResult.error}</span>
+                          : ffmpegResult.tokens.map((t, i) => (
+                              <React.Fragment key={i}>{i > 0 && ' '}<span className={TOKEN_COLORS[t.kind]}>{t.text}</span></React.Fragment>
+                            ))}
                       </div>
                     </div>
                   </div>

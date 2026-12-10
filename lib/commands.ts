@@ -48,22 +48,47 @@ export const buildYtDlpCommand = (config: CommandConfig, os: OS, winTerminal: Wi
 
 export const isPlaceholder = (command: string) => command.startsWith('#');
 
+export type TokenKind = 'program' | 'flag' | 'value';
+export interface Token {
+  text: string;
+  kind: TokenKind;
+}
+
+/** ffmpeg command as typed tokens so the UI can colour them; null if the input cannot be quoted safely. */
+export const buildFfmpegTokens = (
+  inputFilename: string,
+  metadata: Record<string, string>,
+  shell: ShellKind,
+): { tokens: Token[] } | { error: string } => {
+  try {
+    const tokens: Token[] = [
+      { text: 'ffmpeg', kind: 'program' },
+      { text: '-i', kind: 'flag' },
+      { text: quoteArg(inputFilename, shell), kind: 'value' },
+    ];
+    for (const [key, value] of Object.entries(metadata)) {
+      if (!value) continue;
+      if (!/^[a-z_]+$/.test(key)) continue; // keys are fixed field names
+      tokens.push({ text: '-metadata', kind: 'flag' }, { text: quoteArg(`${key}=${value}`, shell), kind: 'value' });
+    }
+    tokens.push(
+      { text: '-c', kind: 'flag' },
+      { text: 'copy', kind: 'flag' },
+      { text: quoteArg(`tagged_${inputFilename}`, shell), kind: 'value' },
+    );
+    return { tokens };
+  } catch (e) {
+    if (e instanceof ShellQuoteError) return { error: `# Cannot generate a safe command: ${e.message}` };
+    throw e;
+  }
+};
+
+/** Plain-text form, used for copying and tests. */
 export const buildFfmpegCommand = (
   inputFilename: string,
   metadata: Record<string, string>,
   shell: ShellKind,
 ): string => {
-  try {
-    const parts: string[] = ['ffmpeg', '-i', quoteArg(inputFilename, shell)];
-    for (const [key, value] of Object.entries(metadata)) {
-      if (!value) continue;
-      if (!/^[a-z_]+$/.test(key)) continue; // keys are fixed field names
-      parts.push('-metadata', quoteArg(`${key}=${value}`, shell));
-    }
-    parts.push('-c', 'copy', quoteArg(`tagged_${inputFilename}`, shell));
-    return parts.join(' ');
-  } catch (e) {
-    if (e instanceof ShellQuoteError) return `# Cannot generate a safe command: ${e.message}`;
-    throw e;
-  }
+  const result = buildFfmpegTokens(inputFilename, metadata, shell);
+  return 'error' in result ? result.error : result.tokens.map((t) => t.text).join(' ');
 };
