@@ -10,7 +10,7 @@ import { EMPTY_METADATA, type MetadataFields } from './types';
 
 const App = () => {
   const [view, setView] = useState<View>('generator');
-  const { settings, config, updateConfig, setTarget, reset, setRememberApiKey } = useSettings();
+  const { settings, config, updateConfig, setTarget, reset, setRememberApiKey, exportText, importFrom } = useSettings();
   const { os, terminal } = settings;
   const resolvedTheme = useResolvedTheme(config.theme);
   // Kept here so the AI Metadata tab keeps its content while you switch tabs.
@@ -43,6 +43,8 @@ const App = () => {
               rememberApiKey={settings.rememberApiKey}
               setRememberApiKey={setRememberApiKey}
               onReset={reset}
+              exportText={exportText}
+              importFrom={importFrom}
             />
           )}
           {view === 'metadata' && (

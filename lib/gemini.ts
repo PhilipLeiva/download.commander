@@ -3,8 +3,11 @@ import { EMPTY_METADATA, type MetadataFields } from '../types';
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 /** Ask Gemini for tag suggestions for a media URL. Throws Error with a user-readable message. */
-export const fetchMetadataSuggestions = async (apiKey: string, url: string, model: string): Promise<Partial<MetadataFields>> => {
-  const prompt = `Analyze this video URL/Title and suggest metadata tags for an iTunes music file. URL: ${url}. Return ONLY a raw JSON object (no markdown formatting) with keys: title, artist, album_artist, album, track, disc, year, genre, bpm, grouping (record label), composer, copyright, description. If unknown, use empty strings.`;
+export const fetchMetadataSuggestions = async (apiKey: string, url: string, model: string, info = ''): Promise<Partial<MetadataFields>> => {
+  const known = info.trim()
+    ? `Facts reported by the site (use these, do not invent others): ${info.trim()}. Clean them up for a music library: remove noise such as "(Official Video)", "[HD]" or "ft." clutter from the title, and put the real artist in artist. `
+    : 'You only have the URL, so leave fields empty unless you are confident. ';
+  const prompt = `Suggest metadata tags for an iTunes music file. URL: ${url}. ${known}Return ONLY a raw JSON object (no markdown formatting) with keys: title, artist, album_artist, album, track, disc, year, genre, bpm, grouping (record label), composer, copyright, description. If unknown, use empty strings.`;
 
   const response = await fetch(`${ENDPOINT}/${model}:generateContent`, {
     method: 'POST',
@@ -39,4 +42,42 @@ export const parseMetadataReply = (text: string): Partial<MetadataFields> => {
     }
   }
   return out;
+};
+
+const INFO_KEYS = [
+  'title',
+  'track',
+  'artist',
+  'creator',
+  'uploader',
+  'channel',
+  'album',
+  'release_year',
+  'upload_date',
+  'genre',
+  'description',
+] as const;
+const MAX_INFO = 3000;
+
+/**
+ * Turn pasted text into a short fact summary for the prompt. Accepts the JSON printed by
+ * `yt-dlp --dump-single-json` (only known fields are kept, so the huge format list is dropped) or plain text.
+ */
+export const summariseInfo = (text: string): string => {
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+      const facts: Record<string, string> = {};
+      for (const key of INFO_KEYS) {
+        const v = (parsed as Record<string, unknown>)[key];
+        if (typeof v === 'string' || typeof v === 'number') facts[key] = String(v).slice(0, 500);
+      }
+      return JSON.stringify(facts).slice(0, MAX_INFO);
+    }
+  } catch {
+    // Not JSON: treat it as plain text below.
+  }
+  return trimmed.slice(0, MAX_INFO);
 };
