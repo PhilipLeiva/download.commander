@@ -2,7 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { HiMusicalNote, HiQuestionMarkCircle, HiVideoCamera } from 'react-icons/hi2';
 import type { OS, WindowsTerminal } from '../../constants';
 import type { AppConfig } from '../../types';
+import AdvancedOptions from '../AdvancedOptions';
 import Checkbox from '../Checkbox';
+import HistoryPanel from '../HistoryPanel';
+import { useHistory } from '../../hooks/useHistory';
+import { buildYtDlpCommand } from '../../lib/commands';
 import RunPanel from '../RunPanel';
 import TerminalOutput from '../TerminalOutput';
 
@@ -20,6 +24,7 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [isShimmering, setIsShimmering] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
+  const { history, record, clear } = useHistory();
 
   const handlePaste = async () => {
     try {
@@ -188,13 +193,14 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
           <Checkbox checked={config.stripUrlParams} onChange={(v) => updateConfig('stripUrlParams', v)} label="Strip URL Parameters" />
           <Checkbox checked={config.listFormats} onChange={(v) => updateConfig('listFormats', v)} label="List All Formats" />
         </div>
+        <AdvancedOptions config={config} updateConfig={updateConfig} />
       </div>
 
       {/* Output Section */}
       <div className="lg:col-span-12">
         <section>
           <div className="relative group">
-            <TerminalOutput config={config} os={os} winTerminal={terminal} />
+            <TerminalOutput config={config} os={os} winTerminal={terminal} onCopy={(c) => record(config.url, c, 'copy')} />
             <div className="absolute top-2 right-2 text-slate-400 opacity-50 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
               <div
                 className="relative group/tooltip rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
@@ -209,7 +215,8 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
               </div>
             </div>
           </div>
-          <RunPanel config={config} />
+          <RunPanel config={config} onRun={() => record(config.url, buildYtDlpCommand(config, os, terminal), 'run')} />
+          <HistoryPanel history={history} onUse={(u) => updateConfig('url', u)} onClear={clear} />
         </section>
       </div>
     </div>

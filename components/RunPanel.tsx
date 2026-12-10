@@ -11,7 +11,7 @@ const STATUS_STYLE: Record<JobStatus, string> = {
 };
 
 /** Shown only when the app is served by the container server (GET /api/health succeeds). */
-const RunPanel: React.FC<{ config: CommandConfig }> = ({ config }) => {
+const RunPanel: React.FC<{ config: CommandConfig; onRun?: () => void }> = ({ config, onRun }) => {
   const [health, setHealth] = useState<Health | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [status, setStatus] = useState<JobStatus | null>(null);
@@ -44,6 +44,7 @@ const RunPanel: React.FC<{ config: CommandConfig }> = ({ config }) => {
     setLines([]);
     try {
       const { id } = await startJob(config);
+      onRun?.();
       setJobId(id);
       setStatus('running');
       sourceRef.current?.close();

@@ -8,9 +8,10 @@ interface TerminalOutputProps {
   config: CommandConfig;
   os: OS;
   winTerminal: WindowsTerminal;
+  onCopy?: (command: string) => void;
 }
 
-const TerminalOutput: React.FC<TerminalOutputProps> = ({ config, os, winTerminal }) => {
+const TerminalOutput: React.FC<TerminalOutputProps> = ({ config, os, winTerminal, onCopy }) => {
   const [copied, setCopied] = useState(false);
 
   const getTerminalPrompt = () => {
@@ -33,6 +34,7 @@ const TerminalOutput: React.FC<TerminalOutputProps> = ({ config, os, winTerminal
   const handleCopy = () => {
     if (isPlaceholder(command)) return;
     navigator.clipboard.writeText(command);
+    onCopy?.(command);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
