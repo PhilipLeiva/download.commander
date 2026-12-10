@@ -23,8 +23,40 @@ export interface YtDlpOptions {
   separator?: string;
 }
 
-/** Keep only the part before the first '&' (see backlog #14 for a better approach). */
-export const cleanUrl = (url: string, strip: boolean) => (strip ? url.trim().split('&')[0] : url.trim());
+const TRACKING_PARAMS = new Set([
+  'fbclid', 'gclid', 'dclid', 'msclkid', 'igshid', 'igsh', 'si', 'feature', 'pp', 'ref_src', 'ref_url', 'mc_cid', 'mc_eid',
+]);
+const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be']);
+
+/**
+ * Remove tracking and playlist noise from a URL.
+ * YouTube: keep only `v` (or only `list` on /playlist pages). Other sites: drop known tracking parameters
+ * and keep everything else, since some sites need their query (e.g. an id). Unparseable input is returned trimmed.
+ */
+export const cleanUrl = (url: string, strip: boolean): string => {
+  const trimmed = url.trim();
+  if (!strip) return trimmed;
+  let u: URL;
+  try {
+    u = new URL(trimmed);
+  } catch {
+    return trimmed;
+  }
+  const host = u.hostname.toLowerCase();
+  if (YOUTUBE_HOSTS.has(host)) {
+    const keep = u.pathname === '/playlist' ? ['list'] : ['v'];
+    for (const key of [...u.searchParams.keys()]) if (!keep.includes(key)) u.searchParams.delete(key);
+  } else {
+    const twitter = host.endsWith('twitter.com') || host.endsWith('x.com');
+    for (const key of [...u.searchParams.keys()]) {
+      if (TRACKING_PARAMS.has(key) || key.startsWith('utm_') || (twitter && (key === 's' || key === 't'))) {
+        u.searchParams.delete(key);
+      }
+    }
+  }
+  u.hash = '';
+  return u.toString();
+};
 
 export const buildYtDlpArgs = (o: YtDlpOptions): Arg[] => {
   const args: Arg[] = [];

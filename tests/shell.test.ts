@@ -4,7 +4,7 @@ import { buildFfmpegCommand, buildYtDlpCommand } from '../lib/commands';
 import type { CommandConfig } from '../types';
 
 const base: CommandConfig = {
-  url: 'https://example.com/watch?v=abc&list=x',
+  url: 'https://www.youtube.com/watch?v=abc&list=x',
   isAudioOnly: true,
   embedMetadata: true,
   embedThumbnail: true,
@@ -65,12 +65,12 @@ describe('buildYtDlpCommand', () => {
   });
   it('builds a quoted posix command ending with the URL', () => {
     expect(buildYtDlpCommand(base, 'mac', 'native')).toBe(
-      `yt-dlp -x --audio-format mp3 --embed-metadata --embed-thumbnail --ffmpeg-location '/usr/bin/ffmpeg' --output '/home/u/Music/%(title)s.%(ext)s' -- 'https://example.com/watch?v=abc'`,
+      `yt-dlp -x --audio-format mp3 --embed-metadata --embed-thumbnail --ffmpeg-location '/usr/bin/ffmpeg' --output '/home/u/Music/%(title)s.%(ext)s' -- 'https://www.youtube.com/watch?v=abc'`,
     );
   });
   it('does not crash when path settings are missing', () => {
     const cfg = { ...base, binaryPath: undefined, ffmpegPath: undefined, outputPath: undefined } as unknown as CommandConfig;
-    expect(buildYtDlpCommand(cfg, 'mac', 'native')).toBe(`yt-dlp -x --audio-format mp3 --embed-metadata --embed-thumbnail --output './%(title)s.%(ext)s' -- 'https://example.com/watch?v=abc'`);
+    expect(buildYtDlpCommand(cfg, 'mac', 'native')).toBe(`yt-dlp -x --audio-format mp3 --embed-metadata --embed-thumbnail --output './%(title)s.%(ext)s' -- 'https://www.youtube.com/watch?v=abc'`);
   });
   it('does not let a malicious URL escape quoting', () => {
     const cmd = buildYtDlpCommand({ ...base, url: `x'; calc; echo '` }, 'mac', 'native');

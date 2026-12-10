@@ -13,7 +13,7 @@ export const buildYtDlpCommand = (config: CommandConfig, os: OS, winTerminal: Wi
     if (config.cookiesBrowser !== 'none' && !BROWSERS.some((b) => b.value === config.cookiesBrowser)) {
       throw new ShellQuoteError('Unknown browser selected for cookies.');
     }
-    const args = buildYtDlpArgs({ ...config, ffmpegPath: config.ffmpegPath ?? '', outputPath: config.outputPath ?? '', separator: os === 'windows' ? '\\' : '/' });
+    const args = buildYtDlpArgs({ ...config, ffmpegPath: config.ffmpegPath ?? '', outputPath: config.outputPath ?? '', separator: shell === 'cmd' || shell === 'powershell' ? '\\' : '/' });
     const words = args.map((a) => (typeof a === 'string' ? a : quoteArg(a.value, shell)));
     return [quoteProgram((config.binaryPath ?? '').trim() || 'yt-dlp', shell), ...words].join(' ');
   } catch (e) {

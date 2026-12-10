@@ -38,7 +38,7 @@ describe('buildYtDlpArgs', () => {
   it('produces an argv with the URL last after --', () => {
     const args = argValues(
       buildYtDlpArgs({
-        url: 'https://a.b/v?x=1&y=2', isAudioOnly: true, embedMetadata: true, embedThumbnail: false, stripUrlParams: true,
+        url: 'https://a.b/v?x=1&utm_source=z', isAudioOnly: true, embedMetadata: true, embedThumbnail: false, stripUrlParams: true,
         listFormats: false, outputTemplate: '%(title)s.%(ext)s', useQuickJS: false, enableRemoteSolvers: false,
         outputPath: '/downloads', separator: '/',
       }),
