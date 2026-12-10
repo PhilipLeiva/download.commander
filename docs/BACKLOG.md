@@ -1,0 +1,69 @@
+# Backlog
+
+Audit date: 2026-12-09, at version 0.1.1. This is the source of truth for planned work.
+Priority: **P0** fix now, **P1** next, **P2** soon, **P3** nice to have.
+Size: S (under 1h), M (half a day), L (a day or more).
+
+## P0: security and correctness
+
+| # | Item | Size | Notes |
+|---|------|------|-------|
+| 1 | Stop bundling the Gemini key into the client | M | `vite.config.ts` uses `define` to inline `GEMINI_API_KEY` into the JS bundle, and the app also reads `VITE_GEMINI_API_KEY`. Any build or deploy ships the key to every visitor. Remove the `define`, keep the key only in user-entered settings (localStorage) or move the call behind a small proxy. |
+| 2 | Key is sent in the URL query string | S | `fetch(...?key=${apiKey})` leaks into logs and history. Send it in the `x-goog-api-key` header instead. |
+| 3 | Shell injection in generated commands | M | URL, paths and metadata values are wrapped in plain `"..."`. A value containing `"`, `$()`, backticks or `%VAR%` runs arbitrary code when pasted. `TerminalOutput` does no escaping; the ffmpeg command only escapes `"`. Write per-shell quoting helpers (POSIX, cmd, PowerShell) and unit test them. |
+| 4 | Commit history contains a real name and email | M | All 48 existing commits carry a personal author identity and are already on `origin/master`. Rewriting needs a force push, so decide first (see "Decisions"). |
+| 5 | `tsc` fails (18 errors) | M | Missing `stripUrlParams` and `hasConfirmedInstall` in `CommandConfig`/`AppConfig` types; `@types/react` and `@types/react-dom` not installed (all `className` errors on icons); no `vite/client` types for `import.meta.env`. |
+| 6 | Retired Gemini model | S | `gemini-1.5-flash` is hard-coded. Make the model a constant or setting and move to a current model. |
+
+## P1: robustness and structure
+
+| # | Item | Size | Notes |
+|---|------|------|-------|
+| 7 | Remove duplicate Vite config | S | Both `vite.config.js` and `vite.config.ts` exist. The `.js` one (with Tailwind) wins over `.ts`, so the alias and dev-server settings in `.ts` are dead. Merge into one `.ts` file. |
+| 8 | Remove CDN import map from `index.html` | S | Import map points to esm.sh for React while Vite bundles React anyway. It is dead weight and a supply-chain risk. Also the `<link href="/index.css">` is redundant with the import in `index.tsx`. |
+| 9 | Split `App.tsx` (845 lines) | L | Extract views (Help, Settings, Metadata, Generator), a `useConfig` hook (localStorage), a Gemini client module and command builders into `src/`. |
+| 10 | Move command building out of the component | M | `generateCommand` lives inside `TerminalOutput`. Make it a pure function in a `lib/` module so it can be tested (also needed for #3). |
+| 11 | `components/CommandForm.tsx` is empty; `components/Icons.tsx` is unused | S | Delete both (dead code). |
+| 12 | Config effects fight each other | M | The effect on `[targetOS, winTerminal]` runs on mount and overwrites saved binary, ffmpeg and output paths with env defaults. Only apply defaults when the user changes OS or terminal, and keep per-OS paths. |
+| 13 | Persist config safely | S | Validate parsed localStorage JSON against a schema or defaults; handle storage-disabled browsers. Do not persist the API key unless the user opts in. |
+| 14 | `stripUrlParams` splits on `&` | S | Breaks URLs where the video id is not the first param (e.g. `?feature=share&v=ID`) and playlist URLs. Use `URL` and keep only needed params. |
+| 15 | Defaults can be `undefined` | S | `constants.ts` reads `import.meta.env.VITE_*` with no fallback, so without `.env.local` paths render as `undefined`. Provide sane generic fallbacks. |
+| 16 | `alert()`/`confirm()` for errors | S | Replace with inline error and confirmation UI. |
+| 17 | Linux support is half-present | S | OS type includes `linux` but the settings select only offers macOS and Windows; Linux falls back to macOS paths. Add Linux defaults and the select option. |
+| 18 | `.env.example` leaks local style | S | Example path includes a specific conda env name (`tartube`). Use generic placeholders. |
+
+## P2: quality, tooling and docs
+
+| # | Item | Size | Notes |
+|---|------|------|-------|
+| 19 | Add unit tests (Vitest) | M | Start with the command builder, URL cleanup and quoting. |
+| 20 | Add ESLint and Prettier | S | Match `.editorconfig`; add `lint`, `typecheck`, `format` scripts. |
+| 21 | Run typecheck and tests in CI | S | CI currently only builds (`.github/workflows/ci.yml`); add steps once #5 and #19 land. |
+| 22 | Add `tsc --noEmit` script and enable `strict` | M | `tsconfig.json` is not strict; also drop unneeded `experimentalDecorators`, `allowJs`, and the `@types/node` dependency if unused. |
+| 23 | Accessibility pass | M | Buttons lack labels in places, form labels not tied to inputs, colour contrast of slate-500 text, keyboard shortcut `/` ignores `textarea`/`select`. |
+| 24 | Fix README | S | Broken Deno install line (`<https://...>` inside a code block), license section pastes the full text while a `LICENSE` file now exists, copyright year line, roadmap is listed in the table of contents as missing. |
+| 25 | Rename package/metadata consistently | S | Name appears as `dl-commander`, `DL-Commander`, `Download Commander`. `metadata.json` is an AI Studio leftover and says macOS/Conda only. |
+| 26 | Remove stray files | S | `.idea` (a text note, ignored but present), `favicon_io.zip` (ignored), `.DS_Store`; move `user-interface.png` and `favicon.ico` into `public/` and `docs/`. Tracked `favicon.ico` is not linked from `index.html`. |
+| 27 | Refresh dependencies | S | Minor updates available for React, Vite, Tailwind, plugin-react. `npm audit` is clean. Consider Dependabot. |
+| 28 | Add `<meta>` description, theme colour, favicon link | S | `index.html` is minimal. |
+| 29 | Dark mode toggle naming | S | `darkMode: true` actually dims the gradient; make behaviour match the label or follow `prefers-color-scheme`. |
+
+## P3: features (from README roadmap and audit)
+
+| # | Item | Size | Notes |
+|---|------|------|-------|
+| 30 | Video preset: format and quality selector | M | `PresetType` exists in `types.ts` but is unused; only MP3 or raw video today. Add `-f`, resolution cap, container. |
+| 31 | Download queue and history | L | Roadmap. Store past commands locally. |
+| 32 | Batch metadata fetching | M | Roadmap. |
+| 33 | Playlist handling options | M | `--yes-playlist`/`--no-playlist`, `--playlist-items`. |
+| 34 | More yt-dlp options | M | Subtitles, SponsorBlock, rate limit, `--download-archive`, proxy. |
+| 35 | Shareable config | S | Import/export settings as JSON. |
+| 36 | Tauri desktop app with in-app execution | L | Roadmap. Needs the shell-escaping work (#3) first and a security review. |
+| 37 | "Add to Apple Music" post-download move (macOS) | M | Roadmap. |
+| 38 | Hosted demo (static) | S | Only after #1; Pages/Workers static deploy. |
+| 39 | Replace AI metadata guesswork | M | The prompt only sends the URL, so the model cannot know the title. Fetch real metadata (`yt-dlp --dump-json` output pasted by the user) and ask the model to clean it up. |
+
+## Decisions needed
+
+- **Git history (item 4):** rewrite and force-push `master` to replace the personal author identity, or leave it. Existing clones and forks would need to re-clone.
+- **Gemini integration (items 1, 39):** keep a bring-your-own-key client-side feature, or drop AI metadata entirely.
