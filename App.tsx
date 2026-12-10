@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { HiCog6Tooth, HiCommandLine, HiMusicalNote, HiMagnifyingGlass, HiShieldCheck, HiSparkles, HiQuestionMarkCircle, HiMoon, HiVideoCamera } from 'react-icons/hi2';
 import TerminalOutput from './components/TerminalOutput';
-import { DEFAULT_OUTPUT_TEMPLATE, BROWSERS, getOS, getDefaultsForOS, OS, WindowsTerminal } from './constants';
+import { DEFAULT_OUTPUT_TEMPLATE, GEMINI_MODEL, BROWSERS, getOS, getDefaultsForOS, OS, WindowsTerminal } from './constants';
 import { CommandConfig } from './types';
 
 const TEMPLATE_VARIABLES = [
@@ -91,7 +91,7 @@ const App = () => {
       useQuickJS: false,
       enableRemoteSolvers: false,
       hasConfirmedInstall: false,
-      apiKey: (import.meta as any)?.env?.VITE_GEMINI_API_KEY || '',
+      apiKey: '',
       darkMode: false,
     };
 
@@ -179,9 +179,9 @@ const App = () => {
     try {
       const prompt = `Analyze this video URL/Title and suggest metadata tags for an iTunes music file. URL: ${config.url}. Return ONLY a raw JSON object (no markdown formatting) with keys: title, artist, album_artist, album, track, disc, year, genre, bpm, grouping (record label), composer, copyright, description. If unknown, use empty strings.`;
       
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${config.apiKey}`, {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.apiKey },
         body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
       });
 
