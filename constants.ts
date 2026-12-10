@@ -1,11 +1,13 @@
-export const MACOS_DEFAULT_BINARY_PATH = import.meta.env.VITE_MACOS_DEFAULT_BINARY_PATH;
-export const MACOS_DEFAULT_FFMPEG_PATH = import.meta.env.VITE_MACOS_DEFAULT_FFMPEG_PATH;
-export const MACOS_DEFAULT_OUTPUT_FOLDER = import.meta.env.VITE_MACOS_DEFAULT_OUTPUT_FOLDER;
+// Defaults used when no .env.local is present (e.g. in the Docker image): rely on PATH, no ffmpeg
+// location flag, and the current directory for output.
+export const MACOS_DEFAULT_BINARY_PATH: string = import.meta.env.VITE_MACOS_DEFAULT_BINARY_PATH || 'yt-dlp';
+export const MACOS_DEFAULT_FFMPEG_PATH: string = import.meta.env.VITE_MACOS_DEFAULT_FFMPEG_PATH || '';
+export const MACOS_DEFAULT_OUTPUT_FOLDER: string = import.meta.env.VITE_MACOS_DEFAULT_OUTPUT_FOLDER || '';
 
-export const WINDOWS_NATIVE_BINARY_PATH = import.meta.env.VITE_WINDOWS_NATIVE_BINARY_PATH;
-export const WINDOWS_GITBASH_BINARY_PATH = import.meta.env.VITE_WINDOWS_GITBASH_BINARY_PATH;
-export const WINDOWS_FFMPEG_PATH = import.meta.env.VITE_WINDOWS_FFMPEG_PATH;
-export const WINDOWS_OUTPUT_FOLDER = import.meta.env.VITE_WINDOWS_OUTPUT_FOLDER;
+export const WINDOWS_NATIVE_BINARY_PATH: string = import.meta.env.VITE_WINDOWS_NATIVE_BINARY_PATH || 'yt-dlp';
+export const WINDOWS_GITBASH_BINARY_PATH: string = import.meta.env.VITE_WINDOWS_GITBASH_BINARY_PATH || 'yt-dlp';
+export const WINDOWS_FFMPEG_PATH: string = import.meta.env.VITE_WINDOWS_FFMPEG_PATH || '';
+export const WINDOWS_OUTPUT_FOLDER: string = import.meta.env.VITE_WINDOWS_OUTPUT_FOLDER || '';
 // ./c/downloads/yt-dlp.exe -x --audio-format mp3 --embed-thumbnail --embed-metadata --ffmpeg-location "C:\ffmpeg\bin\ffmpeg.exe" --output "C:\Users\yourname\Music\%(title)s.%(ext)s" "URL"
 export const DEFAULT_OUTPUT_TEMPLATE = '%(title)s.%(ext)s';
 

@@ -27,7 +27,7 @@ Size: S (under 1h), M (half a day), L (a day or more).
 | 12 | Config effects fight each other | M | The effect on `[targetOS, winTerminal]` runs on mount and overwrites saved binary, ffmpeg and output paths with env defaults. Only apply defaults when the user changes OS or terminal, and keep per-OS paths. |
 | 13 | Persist config safely | S | Validate parsed localStorage JSON against a schema or defaults; handle storage-disabled browsers. Do not persist the API key unless the user opts in. |
 | 14 | `stripUrlParams` splits on `&` | S | Breaks URLs where the video id is not the first param (e.g. `?feature=share&v=ID`) and playlist URLs. Use `URL` and keep only needed params. |
-| 15 | Defaults can be `undefined` | S | `constants.ts` reads `import.meta.env.VITE_*` with no fallback, so without `.env.local` paths render as `undefined`. Provide sane generic fallbacks. |
+| 15 | ✅ Defaults can be `undefined` | S | Fixed: generic fallbacks in `constants.ts`, defensive builder, and an error boundary. Was: `constants.ts` reads `import.meta.env.VITE_*` with no fallback, so without `.env.local` paths render as `undefined`. Provide sane generic fallbacks. |
 | 16 | `alert()`/`confirm()` for errors | S | Replace with inline error and confirmation UI. |
 | 17 | Linux support is half-present | S | OS type includes `linux` but the settings select only offers macOS and Windows; Linux falls back to macOS paths. Add Linux defaults and the select option. |
 | 18 | `.env.example` leaks local style | S | Example path includes a specific conda env name (`tartube`). Use generic placeholders. |
