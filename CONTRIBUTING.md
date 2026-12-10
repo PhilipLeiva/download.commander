@@ -1,0 +1,30 @@
+# Contributing
+
+Thanks for helping out.
+
+## Setup
+
+Requires Node.js 22 (see `.nvmrc`).
+
+```bash
+npm install
+cp .env.example .env.local   # optional: default paths
+npm run dev
+```
+
+## Workflow
+
+1. Pick an item from [docs/BACKLOG.md](docs/BACKLOG.md) or open an issue first for larger changes.
+2. Branch from `master` (`feature/short-name` or `fix/short-name`).
+3. Keep commits small, technical and incremental; write the message in the imperative ("Escape quotes in output path").
+4. Make sure `npm run build` passes. Once tooling lands, also run lint, typecheck and tests.
+5. Update docs (`docs/`, README, CHANGELOG) in the same change as the behaviour they describe.
+6. Open a pull request using the template.
+
+## Rules
+
+- Never commit secrets, API keys, `.env.local`, personal paths or personal data. Use generic placeholders in examples and fixtures.
+- Generated shell commands must stay safe for untrusted input (URLs, titles, metadata).
+- Follow `.editorconfig` (2 spaces, LF, UTF-8).
+
+By contributing you agree your work is released under the [MIT License](LICENSE).
