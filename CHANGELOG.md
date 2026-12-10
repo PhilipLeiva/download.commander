@@ -17,6 +17,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Single `vite.config.ts` (the duplicate `.js` config was removed).
 
 ### Fixed
+- Page went blank when pasting a URL without a `.env.local` (undefined default paths); defaults now fall back to PATH and the current directory, and an error boundary shows errors instead of a blank page.
 - Type errors; added `typecheck` and `test` scripts and run them in CI.
 
 ### Security
