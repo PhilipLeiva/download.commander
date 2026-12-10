@@ -1,4 +1,5 @@
-import type { YtDlpOptions } from '../lib/args.ts';
+import { isValidPlaylistItems, isValidProxy, isValidRateLimit, isValidSubtitleLangs, type YtDlpOptions } from '../lib/args.ts';
+import { PLAYLIST_MODES, VIDEO_CONTAINERS, VIDEO_QUALITIES } from '../types.ts';
 
 export class ValidationError extends Error {}
 
@@ -11,6 +12,18 @@ const bool = (v: unknown, name: string): boolean => {
 /** Output templates are joined to the download directory, so they must stay inside it. */
 export const isSafeTemplate = (t: string): boolean =>
   t.length > 0 && t.length <= 300 && !/[\0\r\n]/.test(t) && !/^[\\/]/.test(t) && !/^[A-Za-z]:/.test(t) && !t.split(/[\\/]/).includes('..');
+
+const oneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T, name: string): T => {
+  if (v === undefined) return fallback;
+  if (!allowed.includes(v as T)) throw new ValidationError(`${name} must be one of: ${allowed.join(', ')}`);
+  return v as T;
+};
+
+const text = (v: unknown, name: string, valid: (s: string) => boolean): string => {
+  if (v === undefined || v === '') return '';
+  if (typeof v !== 'string' || !valid(v)) throw new ValidationError(`${name} is not valid`);
+  return v;
+};
 
 export const parseRunRequest = (body: unknown): YtDlpOptions => {
   if (typeof body !== 'object' || body === null) throw new ValidationError('Body must be a JSON object');
@@ -41,5 +54,16 @@ export const parseRunRequest = (body: unknown): YtDlpOptions => {
     useQuickJS: bool(b.useQuickJS, 'useQuickJS'),
     enableRemoteSolvers: bool(b.enableRemoteSolvers, 'enableRemoteSolvers'),
     outputTemplate: template,
+    videoQuality: oneOf(b.videoQuality, VIDEO_QUALITIES, 'best', 'videoQuality'),
+    videoContainer: oneOf(b.videoContainer, VIDEO_CONTAINERS, 'auto', 'videoContainer'),
+    playlistMode: oneOf(b.playlistMode, PLAYLIST_MODES, 'default', 'playlistMode'),
+    playlistItems: text(b.playlistItems, 'playlistItems', isValidPlaylistItems),
+    subtitles: bool(b.subtitles, 'subtitles'),
+    subtitleLangs: text(b.subtitleLangs, 'subtitleLangs', isValidSubtitleLangs),
+    embedSubtitles: bool(b.embedSubtitles, 'embedSubtitles'),
+    sponsorBlock: bool(b.sponsorBlock, 'sponsorBlock'),
+    rateLimit: text(b.rateLimit, 'rateLimit', isValidRateLimit),
+    useArchive: bool(b.useArchive, 'useArchive'),
+    proxy: text(b.proxy, 'proxy', isValidProxy),
   };
 };

@@ -25,6 +25,35 @@ describe('parseRunRequest', () => {
   });
 });
 
+describe('parseRunRequest extra options', () => {
+  it('accepts valid options and passes them to the argument builder', () => {
+    const o = parseRunRequest({
+      url: 'https://a.b/v',
+      videoQuality: '720',
+      playlistMode: 'single',
+      rateLimit: '2M',
+      proxy: 'http://10.0.0.1:3128',
+    });
+    const args = argValues(buildYtDlpArgs({ ...o, outputPath: '/downloads' }));
+    expect(args).toEqual(expect.arrayContaining(['--no-playlist', '--limit-rate', '2M', '--proxy', 'http://10.0.0.1:3128']));
+    expect(args.join(' ')).toContain('height<=720');
+  });
+  it('rejects bad enum values and unsafe free text', () => {
+    for (const bad of [
+      { videoQuality: '1' },
+      { videoContainer: 'exe' },
+      { playlistMode: 'all' },
+      { playlistItems: '1;rm' },
+      { rateLimit: 'fast' },
+      { proxy: 'file:///etc/passwd' },
+      { subtitleLangs: 'en;x' },
+      { sponsorBlock: 'yes' },
+    ]) {
+      expect(() => parseRunRequest({ url: 'https://a.b', ...bad })).toThrow(ValidationError);
+    }
+  });
+});
+
 describe('isSafeTemplate', () => {
   it('allows relative templates', () => {
     expect(isSafeTemplate('%(uploader)s/%(title)s.%(ext)s')).toBe(true);

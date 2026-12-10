@@ -40,6 +40,7 @@ RUN set -eux; \
 
 WORKDIR /app
 COPY package.json ./
+COPY types.ts ./types.ts
 COPY lib ./lib
 COPY server ./server
 COPY --from=build /app/dist ./dist

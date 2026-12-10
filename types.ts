@@ -13,9 +13,30 @@ export interface CommandConfig {
   hasConfirmedInstall: boolean;
   useQuickJS: boolean;
   enableRemoteSolvers: boolean;
+  videoQuality: VideoQuality;
+  videoContainer: VideoContainer;
+  playlistMode: PlaylistMode;
+  /** yt-dlp --playlist-items syntax, e.g. "1-3,7". Empty means all. */
+  playlistItems: string;
+  subtitles: boolean;
+  /** Comma-separated language codes, e.g. "en,de". */
+  subtitleLangs: string;
+  embedSubtitles: boolean;
+  sponsorBlock: boolean;
+  /** e.g. "2M" or "500K". Empty means unlimited. */
+  rateLimit: string;
+  /** Skip files already downloaded, tracked in archive.txt inside the output folder. */
+  useArchive: boolean;
+  /** http(s) or socks proxy URL. Empty means none. */
+  proxy: string;
 }
 
-export type PresetType = 'mp3' | 'video' | 'custom';
+export const VIDEO_QUALITIES = ['best', '2160', '1440', '1080', '720', '480'] as const;
+export type VideoQuality = (typeof VIDEO_QUALITIES)[number];
+export const VIDEO_CONTAINERS = ['auto', 'mp4', 'mkv', 'webm'] as const;
+export type VideoContainer = (typeof VIDEO_CONTAINERS)[number];
+export const PLAYLIST_MODES = ['default', 'single', 'playlist'] as const;
+export type PlaylistMode = (typeof PLAYLIST_MODES)[number];
 
 export type Theme = 'system' | 'vivid' | 'dark';
 export const THEMES: Theme[] = ['system', 'vivid', 'dark'];
