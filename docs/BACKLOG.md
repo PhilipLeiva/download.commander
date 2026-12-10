@@ -58,10 +58,19 @@ Size: S (under 1h), M (half a day), L (a day or more).
 | 33 | Playlist handling options | M | `--yes-playlist`/`--no-playlist`, `--playlist-items`. |
 | 34 | More yt-dlp options | M | Subtitles, SponsorBlock, rate limit, `--download-archive`, proxy. |
 | 35 | Shareable config | S | Import/export settings as JSON. |
-| 36 | Tauri desktop app with in-app execution | L | Roadmap. Needs the shell-escaping work (#3) first and a security review. |
+| 36 | Tauri desktop app with in-app execution | L | Roadmap. Quoting (#3) is done; the container already provides in-app execution (#40), so reassess whether a desktop app is still wanted. |
 | 37 | "Add to Apple Music" post-download move (macOS) | M | Roadmap. |
 | 38 | Hosted demo (static) | S | Only after #1; Pages/Workers static deploy. |
 | 39 | Replace AI metadata guesswork | M | The prompt only sends the URL, so the model cannot know the title. Fetch real metadata (`yt-dlp --dump-json` output pasted by the user) and ask the model to clean it up. |
+| 40 | ✅ Docker/compose with in-container yt-dlp and run panel | L | Done: `Dockerfile`, `compose.yaml`, `server/`, `components/RunPanel.tsx`. |
+| 41 | Container: job history and persistence | M | Jobs live in memory; persist to a volume and list past downloads and files. |
+| 42 | Container: serve or list finished files | M | Let the UI show and download files from `/downloads`. |
+| 43 | Container: cookies file support | M | Browser cookies are unavailable; allow mounting a `cookies.txt` read-only and a `--cookies` option. |
+| 44 | Container: playlist guard and progress parsing | M | Warn before running a playlist URL; parse `[download] x%` into a progress bar. |
+| 45 | Container: optional authentication | M | Needed before anyone binds it beyond localhost. |
+| 46 | Container: yt-dlp update strategy | S | Image pins at build time; document or automate rebuilds (scheduled CI build, or `yt-dlp -U` into a volume). |
+| 47 | Container: server tests and CI image build | M | Integration test with a fake `YTDLP_BIN`; build the image in CI. |
+| 48 | Container: cancel only kills yt-dlp, not its ffmpeg child | S | Verify process-group cleanup. |
 
 ## Decisions needed
 

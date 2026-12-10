@@ -1,6 +1,6 @@
 # Architecture
 
-Download Commander is a client-only React 19 + Vite 6 + Tailwind 4 single-page app. It does not download anything itself: it builds `yt-dlp` and `ffmpeg` command lines for the user to copy into a terminal.
+Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that builds `yt-dlp` and `ffmpeg` command lines for the user to copy into a terminal. An optional small Node server (`server/`), shipped in the Docker image, can also run `yt-dlp` inside the container and stream the log back.
 
 ## Layout
 
@@ -8,6 +8,12 @@ Download Commander is a client-only React 19 + Vite 6 + Tailwind 4 single-page a
 |------|---------|
 | `index.html`, `index.tsx` | Entry point; mounts `<App />`. |
 | `App.tsx` | Almost all UI and state: header, Help, Settings, AI Metadata and Generator views. |
+| `lib/args.ts` | Pure `yt-dlp` argument builder shared by the browser (quoted text) and the server (spawn argv). Must stay free of DOM and `import.meta.env`. |
+| `lib/runner.ts` | Browser client for the container API. |
+| `components/RunPanel.tsx` | "Run here" button and live log; renders only if `GET /api/health` succeeds. |
+| `server/index.ts` | Dependency-free `node:http` server: JSON API, SSE log stream, static files. Runs directly under Node >= 22.18 (type stripping). |
+| `server/validate.ts` | Request validation (http(s) URL, booleans, safe output template). |
+| `Dockerfile`, `compose.yaml` | Image (Node + yt-dlp binary with checksum check + ffmpeg + deno) and compose service. |
 | `lib/shell.ts` | Per-shell quoting (`posix`, `cmd`, `powershell`). All user-controlled values must go through `quoteArg`/`quoteProgram`. |
 | `lib/commands.ts` | Pure builders for the `yt-dlp` and `ffmpeg` command lines. |
 | `tests/` | Vitest unit tests (`npm test`). |
@@ -25,6 +31,24 @@ Download Commander is a client-only React 19 + Vite 6 + Tailwind 4 single-page a
 3. `buildYtDlpCommand` (pure) turns `config`, OS and terminal into the command text; `TerminalOutput` only displays it. If a value cannot be quoted safely (e.g. a `"` for cmd.exe) it returns a `# Cannot generate...` message instead of a command.
 4. The AI Metadata tab calls the Gemini REST API directly from the browser with the user's key (sent in the `x-goog-api-key` header; model set by `GEMINI_MODEL` in `constants.ts`), parses a JSON object from the reply, and renders an `ffmpeg -metadata` command.
 
+## Container server
+
+API (all JSON except the event stream):
+
+| Method and path | Purpose |
+|-----------------|---------|
+| `GET /api/health` | `{ ok, ytDlp, downloadDir }`; the UI uses it to decide whether to show the run panel. |
+| `POST /api/jobs` | Start a job from a whitelisted set of options. Returns the job summary. |
+| `GET /api/jobs`, `GET /api/jobs/:id` | List jobs / one job with its log. |
+| `GET /api/jobs/:id/events` | Server-sent events: `line` and a final `end`. |
+| `DELETE /api/jobs/:id` | Cancel (SIGTERM). |
+
+Security model: `yt-dlp` is started with `spawn` and an argv array (never a shell); the client cannot choose the binary, paths or arbitrary flags; the output template must be relative without `..`; requests need a `Host` in `ALLOWED_HOSTS` (default localhost) and a matching `Origin` if present, and POSTs must be `application/json`. The compose file publishes the port on 127.0.0.1 only, runs the container read-only with all capabilities dropped, and mounts `./downloads`. There is no authentication: do not expose it.
+
+Gotchas: the yt-dlp standalone binary unpacks itself into `/tmp`, so the tmpfs must be mounted `exec` (default tmpfs is `noexec` and yt-dlp fails with "failed to map segment"). Jobs and logs are in memory and are lost on restart.
+
+Env vars: `PORT` (8080), `HOST`, `DOWNLOAD_DIR`, `STATIC_DIR`, `YTDLP_BIN`, `MAX_RUNNING_JOBS` (2), `ALLOWED_HOSTS`. Local development: `npm run dev:server` (API on 8080, needs yt-dlp on PATH) next to `npm run dev` (Vite proxies `/api`).
+
 ## Configuration
 
 Copy `.env.example` to `.env.local` (git-ignored). `VITE_*` values are baked into the bundle at build time, so they must not contain secrets. The Gemini API key is deliberately not read from the environment: the user enters it in the UI and it lives in localStorage.
@@ -36,6 +60,8 @@ npm install
 npm run dev       # http://localhost:3000 (host 0.0.0.0)
 npm run build     # outputs dist/
 npm run preview
+npm start         # API + built frontend on :8080 (needs yt-dlp on PATH)
+docker compose up --build
 npm run typecheck
 npm test
 ```
