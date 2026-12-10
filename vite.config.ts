@@ -7,6 +7,8 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   server: {
     port: 3000,
+    // `npm run dev:server` serves the API on 8080 for local development.
+    proxy: { '/api': 'http://localhost:8080' },
     watch: { ignored: ['**/*.png'] },
   },
   plugins: [react(), tailwindcss()],
