@@ -16,4 +16,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # TODO (backlog #21): add typecheck, lint and tests once they pass.
+      - run: npm run typecheck
+      - run: npm test

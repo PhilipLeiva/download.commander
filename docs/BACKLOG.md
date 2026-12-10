@@ -8,21 +8,21 @@ Size: S (under 1h), M (half a day), L (a day or more).
 
 | # | Item | Size | Notes |
 |---|------|------|-------|
-| 1 | Stop bundling the Gemini key into the client | M | `vite.config.ts` uses `define` to inline `GEMINI_API_KEY` into the JS bundle, and the app also reads `VITE_GEMINI_API_KEY`. Any build or deploy ships the key to every visitor. Remove the `define`, keep the key only in user-entered settings (localStorage) or move the call behind a small proxy. |
-| 2 | Key is sent in the URL query string | S | `fetch(...?key=${apiKey})` leaks into logs and history. Send it in the `x-goog-api-key` header instead. |
-| 3 | Shell injection in generated commands | M | URL, paths and metadata values are wrapped in plain `"..."`. A value containing `"`, `$()`, backticks or `%VAR%` runs arbitrary code when pasted. `TerminalOutput` does no escaping; the ffmpeg command only escapes `"`. Write per-shell quoting helpers (POSIX, cmd, PowerShell) and unit test them. |
-| 4 | Commit history contains a real name and email | M | All 48 existing commits carry a personal author identity and are already on `origin/master`. Rewriting needs a force push, so decide first (see "Decisions"). |
-| 5 | `tsc` fails (18 errors) | M | Missing `stripUrlParams` and `hasConfirmedInstall` in `CommandConfig`/`AppConfig` types; `@types/react` and `@types/react-dom` not installed (all `className` errors on icons); no `vite/client` types for `import.meta.env`. |
-| 6 | Retired Gemini model | S | `gemini-1.5-flash` is hard-coded. Make the model a constant or setting and move to a current model. |
+| 1 | ✅ Stop bundling the Gemini key into the client | M | `vite.config.ts` uses `define` to inline `GEMINI_API_KEY` into the JS bundle, and the app also reads `VITE_GEMINI_API_KEY`. Any build or deploy ships the key to every visitor. Remove the `define`, keep the key only in user-entered settings (localStorage) or move the call behind a small proxy. |
+| 2 | ✅ Key is sent in the URL query string | S | `fetch(...?key=${apiKey})` leaks into logs and history. Send it in the `x-goog-api-key` header instead. |
+| 3 | ✅ Shell injection in generated commands | M | URL, paths and metadata values are wrapped in plain `"..."`. A value containing `"`, `$()`, backticks or `%VAR%` runs arbitrary code when pasted. `TerminalOutput` does no escaping; the ffmpeg command only escapes `"`. Write per-shell quoting helpers (POSIX, cmd, PowerShell) and unit test them. |
+| 4 | ✅ Commit history contains a real name and email | M | All 48 existing commits carry a personal author identity and are already on `origin/master`. Rewriting needs a force push, so decide first (see "Decisions"). |
+| 5 | ✅ `tsc` fails (18 errors) | M | Missing `stripUrlParams` and `hasConfirmedInstall` in `CommandConfig`/`AppConfig` types; `@types/react` and `@types/react-dom` not installed (all `className` errors on icons); no `vite/client` types for `import.meta.env`. |
+| 6 | ✅ Retired Gemini model | S | `gemini-1.5-flash` is hard-coded. Make the model a constant or setting and move to a current model. |
 
 ## P1: robustness and structure
 
 | # | Item | Size | Notes |
 |---|------|------|-------|
-| 7 | Remove duplicate Vite config | S | Both `vite.config.js` and `vite.config.ts` exist. The `.js` one (with Tailwind) wins over `.ts`, so the alias and dev-server settings in `.ts` are dead. Merge into one `.ts` file. |
+| 7 | ✅ Remove duplicate Vite config | S | Both `vite.config.js` and `vite.config.ts` exist. The `.js` one (with Tailwind) wins over `.ts`, so the alias and dev-server settings in `.ts` are dead. Merge into one `.ts` file. |
 | 8 | Remove CDN import map from `index.html` | S | Import map points to esm.sh for React while Vite bundles React anyway. It is dead weight and a supply-chain risk. Also the `<link href="/index.css">` is redundant with the import in `index.tsx`. |
 | 9 | Split `App.tsx` (845 lines) | L | Extract views (Help, Settings, Metadata, Generator), a `useConfig` hook (localStorage), a Gemini client module and command builders into `src/`. |
-| 10 | Move command building out of the component | M | `generateCommand` lives inside `TerminalOutput`. Make it a pure function in a `lib/` module so it can be tested (also needed for #3). |
+| 10 | ✅ Move command building out of the component | M | `generateCommand` lives inside `TerminalOutput`. Make it a pure function in a `lib/` module so it can be tested (also needed for #3). |
 | 11 | `components/CommandForm.tsx` is empty; `components/Icons.tsx` is unused | S | Delete both (dead code). |
 | 12 | Config effects fight each other | M | The effect on `[targetOS, winTerminal]` runs on mount and overwrites saved binary, ffmpeg and output paths with env defaults. Only apply defaults when the user changes OS or terminal, and keep per-OS paths. |
 | 13 | Persist config safely | S | Validate parsed localStorage JSON against a schema or defaults; handle storage-disabled browsers. Do not persist the API key unless the user opts in. |
@@ -36,9 +36,9 @@ Size: S (under 1h), M (half a day), L (a day or more).
 
 | # | Item | Size | Notes |
 |---|------|------|-------|
-| 19 | Add unit tests (Vitest) | M | Start with the command builder, URL cleanup and quoting. |
+| 19 | Add unit tests (Vitest) | M | Started: `tests/shell.test.ts` covers quoting and command builders. Still to cover: the command builder, URL cleanup and quoting. |
 | 20 | Add ESLint and Prettier | S | Match `.editorconfig`; add `lint`, `typecheck`, `format` scripts. |
-| 21 | Run typecheck and tests in CI | S | CI currently only builds (`.github/workflows/ci.yml`); add steps once #5 and #19 land. |
+| 21 | ✅ Run typecheck and tests in CI | S | Done in `.github/workflows/ci.yml`; add lint when #20 lands. |
 | 22 | Add `tsc --noEmit` script and enable `strict` | M | `tsconfig.json` is not strict; also drop unneeded `experimentalDecorators`, `allowJs`, and the `@types/node` dependency if unused. |
 | 23 | Accessibility pass | M | Buttons lack labels in places, form labels not tied to inputs, colour contrast of slate-500 text, keyboard shortcut `/` ignores `textarea`/`select`. |
 | 24 | Fix README | S | Broken Deno install line (`<https://...>` inside a code block), license section pastes the full text while a `LICENSE` file now exists, copyright year line, roadmap is listed in the table of contents as missing. |
