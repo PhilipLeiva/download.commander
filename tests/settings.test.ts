@@ -21,7 +21,12 @@ const store = (init: Record<string, string> = {}): KeyValueStore & { data: Map<s
 
 describe('loadSettings', () => {
   it('falls back to defaults for empty or corrupt storage', () => {
-    for (const init of [{}, { [STORAGE_KEY]: '{not json' }, { [STORAGE_KEY]: '"str"' }, { [STORAGE_KEY]: '[1]' }]) {
+    for (const init of [
+      {} as Record<string, string>,
+      { [STORAGE_KEY]: '{not json' },
+      { [STORAGE_KEY]: '"str"' },
+      { [STORAGE_KEY]: '[1]' },
+    ]) {
       const s = loadSettings(store(init), store(), 'linux');
       expect(s.os).toBe('linux');
       expect(s.config).toEqual(defaultConfig('linux', 'native'));
