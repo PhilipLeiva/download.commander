@@ -9,6 +9,8 @@ export interface CommandConfig {
   outputPath: string;
   outputTemplate: string;
   cookiesBrowser: string;
+  stripUrlParams: boolean;
+  hasConfirmedInstall: boolean;
   useQuickJS: boolean;
   enableRemoteSolvers: boolean;
 }
