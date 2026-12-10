@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { HiCog6Tooth, HiCommandLine, HiMusicalNote, HiMagnifyingGlass, HiShieldCheck, HiSparkles, HiQuestionMarkCircle, HiMoon, HiVideoCamera } from 'react-icons/hi2';
 import TerminalOutput from './components/TerminalOutput';
+import RunPanel from './components/RunPanel';
 import { DEFAULT_OUTPUT_TEMPLATE, GEMINI_MODEL, BROWSERS, getOS, getDefaultsForOS, OS, WindowsTerminal } from './constants';
 import { CommandConfig } from './types';
 import { buildFfmpegTokens, type TokenKind } from './lib/commands';
@@ -838,6 +839,7 @@ const App = () => {
                        </div>
                      </div>
                    </div>
+                <RunPanel config={config} />
                 </section>
               </div>
             </div>

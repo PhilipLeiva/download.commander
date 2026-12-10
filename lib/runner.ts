@@ -1,0 +1,41 @@
+// Browser-side client for the container API (server/index.ts).
+import type { CommandConfig } from '../types';
+
+export interface Health {
+  ok: boolean;
+  ytDlp: string | null;
+  downloadDir: string;
+}
+
+export type JobStatus = 'running' | 'done' | 'failed' | 'cancelled';
+
+export const fetchHealth = async (signal?: AbortSignal): Promise<Health | null> => {
+  try {
+    const res = await fetch('/api/health', { signal });
+    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return null;
+    return (await res.json()) as Health;
+  } catch {
+    return null;
+  }
+};
+
+/** Only these fields are sent: paths and binaries are fixed by the container. */
+export const startJob = async (config: CommandConfig): Promise<{ id: string }> => {
+  const body = {
+    url: config.url,
+    isAudioOnly: config.isAudioOnly,
+    embedMetadata: config.embedMetadata,
+    embedThumbnail: config.embedThumbnail,
+    stripUrlParams: config.stripUrlParams,
+    listFormats: config.listFormats,
+    useQuickJS: config.useQuickJS,
+    enableRemoteSolvers: config.enableRemoteSolvers,
+    outputTemplate: config.outputTemplate,
+  };
+  const res = await fetch('/api/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
+};
+
+export const cancelJob = (id: string) => fetch(`/api/jobs/${id}`, { method: 'DELETE' });
