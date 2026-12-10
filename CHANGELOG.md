@@ -12,6 +12,10 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Docker support: `Dockerfile` and `compose.yaml` with yt-dlp, ffmpeg and deno; a small Node server and a "Run here" panel that runs downloads in the container and streams the log, shows which host folder files are saved to, and lists finished files with download links. `DOWNLOADS_DIR` chooses the host folder.
 
 ### Changed
+- Strict TypeScript, ESLint and Prettier added and enforced in CI.
+- The Dark Mode checkbox became a Theme setting (Match system, Vivid, Dark); old settings are migrated.
+- Accessibility: labelled fields, keyboard-reachable tooltips and menus, higher text contrast, reduced-motion support.
+- Page title, description, theme colour and favicon added; screenshot moved to `docs/`; package metadata filled in; removed the AI Studio `metadata.json`.
 - `App.tsx` split into views, a header, a `Checkbox` and a settings hook/module; settings are validated on load and migrated from the old format.
 - Paths are remembered per target OS/terminal instead of being overwritten when you switch.
 - The Gemini API key is no longer written to the settings blob: it lives for the tab by default, or on the device if "Remember" is ticked.
@@ -25,6 +29,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Single `vite.config.ts` (the duplicate `.js` config was removed).
 
 ### Fixed
+- README Deno install command had stray angle brackets.
 - Page went blank when pasting a URL without a `.env.local` (undefined default paths); defaults now fall back to PATH and the current directory, and an error boundary shows errors instead of a blank page.
 - Type errors; added `typecheck` and `test` scripts and run them in CI.
 
