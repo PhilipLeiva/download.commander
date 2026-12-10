@@ -51,8 +51,11 @@ const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-2">Target Operating System</label>
+            <label htmlFor="os-select" className="block text-xs font-semibold text-slate-400 mb-2">
+              Target Operating System
+            </label>
             <select
+              id="os-select"
               value={os}
               onChange={(e) => setTarget(e.target.value as OS, terminal)}
               className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-cyan-500 focus:outline-none"
@@ -64,8 +67,11 @@ const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
           {os === 'windows' && (
             <div className="animate-in fade-in duration-300">
-              <label className="block text-xs font-semibold text-slate-400 mb-2">Windows Terminal</label>
+              <label htmlFor="terminal-select" className="block text-xs font-semibold text-slate-400 mb-2">
+                Windows Terminal
+              </label>
               <select
+                id="terminal-select"
                 value={terminal}
                 onChange={(e) => setTarget(os, e.target.value as WindowsTerminal)}
                 className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-cyan-500 focus:outline-none"
@@ -100,7 +106,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             <option value="vivid">Vivid</option>
             <option value="dark">Dark (dimmed background)</option>
           </select>
-          <p className="text-[11px] text-slate-400 mt-1">Match system follows your operating system's light or dark setting.</p>
+          <p className="text-xs text-slate-400 mt-1">Match system follows your operating system's light or dark setting.</p>
         </div>
       </div>
 
@@ -111,15 +117,18 @@ const SettingsView: React.FC<SettingsViewProps> = ({
           <h3 className="font-semibold text-sm uppercase tracking-wider">AI Configuration</h3>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-400 mb-2">Gemini API Key</label>
+          <label htmlFor="api-key" className="block text-xs font-semibold text-slate-400 mb-2">
+            Gemini API Key
+          </label>
           <input
+            id="api-key"
             type="password"
             value={config.apiKey}
             onChange={(e) => updateConfig('apiKey', e.target.value)}
             placeholder="Enter your Gemini API Key"
             className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-purple-500 focus:outline-none"
           />
-          <p className="text-[10px] text-slate-500 mt-1">
+          <p className="text-xs text-slate-400 mt-1">
             Required for AI Metadata features. The key is sent only to Google's API from your browser.
           </p>
           <div className="mt-2">
@@ -149,8 +158,11 @@ const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Cookies Selection */}
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-2">SOLVE: "Sign in to confirm you’re not a bot"</label>
+            <label htmlFor="cookies-select" className="block text-xs font-semibold text-slate-400 mb-2">
+              SOLVE: "Sign in to confirm you’re not a bot"
+            </label>
             <select
+              id="cookies-select"
               value={config.cookiesBrowser}
               onChange={(e) => updateConfig('cookiesBrowser', e.target.value)}
               className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-orange-500 focus:outline-none"
@@ -161,13 +173,15 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                 </option>
               ))}
             </select>
-            <p className="text-[10px] text-slate-500 mt-1">Select the browser where you are logged into YouTube.</p>
+            <p className="text-xs text-slate-400 mt-1">Select the browser where you are logged into YouTube.</p>
           </div>
 
           {/* Javascript Engines */}
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-2">SOLVE: Javascript & Signature Errors</label>
-            <div className="space-y-2">
+            <p id="js-fixes-label" className="block text-xs font-semibold text-slate-400 mb-2">
+              SOLVE: Javascript & Signature Errors
+            </p>
+            <div className="space-y-2" role="group" aria-labelledby="js-fixes-label">
               {/* QuickJS Toggle */}
               <Checkbox
                 panel
@@ -215,8 +229,11 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 
         <div className="space-y-4">
           <div className="space-y-1">
-            <label className="text-xs uppercase text-slate-500 font-bold tracking-wider">yt-dlp Binary</label>
+            <label htmlFor="binary-path" className="text-xs uppercase text-slate-400 font-bold tracking-wider">
+              yt-dlp Binary
+            </label>
             <input
+              id="binary-path"
               type="text"
               value={config.binaryPath}
               onChange={(e) => updateConfig('binaryPath', e.target.value)}
@@ -224,8 +241,11 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs uppercase text-slate-500 font-bold tracking-wider">FFmpeg Path</label>
+            <label htmlFor="ffmpeg-path" className="text-xs uppercase text-slate-400 font-bold tracking-wider">
+              FFmpeg Path
+            </label>
             <input
+              id="ffmpeg-path"
               type="text"
               value={config.ffmpegPath}
               onChange={(e) => updateConfig('ffmpegPath', e.target.value)}
@@ -233,8 +253,11 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs uppercase text-slate-500 font-bold tracking-wider">Output Path</label>
+            <label htmlFor="output-path" className="text-xs uppercase text-slate-400 font-bold tracking-wider">
+              Output Path
+            </label>
             <input
+              id="output-path"
               type="text"
               value={config.outputPath}
               onChange={(e) => updateConfig('outputPath', e.target.value)}
@@ -243,12 +266,14 @@ const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
           <div className="space-y-1">
             <div className="flex justify-between items-center">
-              <label className="text-xs uppercase text-slate-500 font-bold tracking-wider">Output Template</label>
+              <label htmlFor="output-template" className="text-xs uppercase text-slate-400 font-bold tracking-wider">
+                Output Template
+              </label>
               <div className="relative group cursor-pointer">
-                <button className="text-[10px] text-blue-400 hover:text-blue-300 cursor-pointer underline decoration-dotted transition-colors">
+                <button className="text-xs text-blue-400 hover:text-blue-300 cursor-pointer underline decoration-dotted transition-colors">
                   Presets
                 </button>
-                <div className="absolute right-0 bottom-full mb-2 w-64 bg-slate-800 border border-slate-700 rounded-lg shadow-xl p-1 hidden group-hover:block z-10">
+                <div className="absolute right-0 bottom-full mb-2 w-64 bg-slate-800 border border-slate-700 rounded-lg shadow-xl p-1 hidden group-hover:block group-focus-within:block z-10">
                   {TEMPLATE_PRESETS.map((p) => (
                     <button
                       key={p.label}
@@ -256,13 +281,14 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                       className="block w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-slate-700 hover:text-white rounded transition-colors"
                     >
                       <span className="font-semibold block text-blue-400">{p.label}</span>
-                      <span className="text-[10px] text-slate-500 truncate block font-mono">{p.value}</span>
+                      <span className="text-xs text-slate-400 truncate block font-mono">{p.value}</span>
                     </button>
                   ))}
                 </div>
               </div>
             </div>
             <input
+              id="output-template"
               type="text"
               value={config.outputTemplate}
               onChange={(e) => updateConfig('outputTemplate', e.target.value)}
@@ -273,7 +299,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   key={v.label}
                   onClick={() => updateConfig('outputTemplate', config.outputTemplate + v.value)}
-                  className="px-2 py-1 text-[10px] bg-slate-700/50 hover:bg-slate-700 border border-slate-600 rounded text-slate-400 hover:text-slate-200 transition-colors"
+                  className="px-2 py-1 text-xs bg-slate-700/50 hover:bg-slate-700 border border-slate-600 rounded text-slate-400 hover:text-slate-200 transition-colors"
                   title={`Append ${v.value}`}
                 >
                   {v.label}

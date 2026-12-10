@@ -88,7 +88,7 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
             />
             {!config.url && (
               <div
-                className="absolute inset-y-0 left-4 py-3 flex items-center pointer-events-none text-base md:text-lg text-slate-500"
+                className="absolute inset-y-0 left-4 py-3 flex items-center pointer-events-none text-base md:text-lg text-slate-400"
                 aria-hidden="true"
               >
                 <span>Paste a&nbsp;</span>
@@ -116,7 +116,7 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
                 <button
                   onClick={() => updateConfig('url', '')}
                   aria-label="Clear URL"
-                  className="p-2 text-slate-500 hover:text-slate-300 transition-colors rounded-lg hover:bg-slate-800 cursor-pointer"
+                  className="p-2 text-slate-400 hover:text-slate-300 transition-colors rounded-lg hover:bg-slate-800 cursor-pointer"
                   title="Clear URL"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
@@ -195,10 +195,15 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
         <section>
           <div className="relative group">
             <TerminalOutput config={config} os={os} winTerminal={terminal} />
-            <div className="absolute top-2 right-2 text-slate-500 opacity-50 group-hover:opacity-100 transition-opacity">
-              <div className="relative group/tooltip">
+            <div className="absolute top-2 right-2 text-slate-400 opacity-50 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+              <div
+                className="relative group/tooltip rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                tabIndex={0}
+                role="note"
+                aria-label="Web browsers cannot run terminal commands. Copy and paste this command into your terminal app."
+              >
                 <HiQuestionMarkCircle className="w-4 h-4" />
-                <span className="absolute bottom-full right-0 mb-2 w-48 bg-slate-900 text-slate-300 text-xs text-center rounded-md p-2 opacity-0 group-hover/tooltip:opacity-100 transition-opacity pointer-events-none shadow-lg border border-slate-700">
+                <span className="absolute bottom-full right-0 mb-2 w-48 bg-slate-900 text-slate-300 text-xs text-center rounded-md p-2 opacity-0 group-hover/tooltip:opacity-100 group-focus-within/tooltip:opacity-100 transition-opacity pointer-events-none shadow-lg border border-slate-700">
                   Web browsers cannot run terminal commands. Copy and paste this command into your terminal app.
                 </span>
               </div>

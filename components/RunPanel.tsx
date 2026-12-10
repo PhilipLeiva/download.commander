@@ -95,7 +95,7 @@ const RunPanel: React.FC<{ config: CommandConfig }> = ({ config }) => {
           </button>
         )}
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">
+      <p className="mt-2 text-xs text-slate-400">
         {health.hostDownloadDir?.startsWith('.')
           ? 'That folder is next to compose.yaml on your computer. '
           : 'That folder is on your computer. '}
@@ -104,6 +104,8 @@ const RunPanel: React.FC<{ config: CommandConfig }> = ({ config }) => {
       {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
       {lines.length > 0 && (
         <pre
+          role="log"
+          aria-live="polite"
           ref={logRef}
           className="mt-3 max-h-72 overflow-auto bg-slate-950 rounded-lg p-3 text-xs font-mono text-slate-300 whitespace-pre-wrap break-all"
         >
@@ -119,7 +121,7 @@ const RunPanel: React.FC<{ config: CommandConfig }> = ({ config }) => {
                 <span className="truncate text-slate-300" title={f.path}>
                   {f.path}
                 </span>
-                <span className="shrink-0 flex items-center gap-3 text-slate-500">
+                <span className="shrink-0 flex items-center gap-3 text-slate-400">
                   {(f.size / 1_048_576).toFixed(1)} MB
                   <a href={fileUrl(f.path)} download className="text-emerald-400 hover:underline">
                     Download

@@ -57,7 +57,7 @@ const TerminalOutput: React.FC<TerminalOutputProps> = ({ config, os, winTerminal
           `}
         >
           {copied ? <HiCheck className="w-3 h-3" /> : <HiClipboard className="w-3 h-3" />}
-          <span>{copied ? 'Copied' : 'Copy Command'}</span>
+          <span aria-live="polite">{copied ? 'Copied' : 'Copy Command'}</span>
         </button>
       </div>
 

@@ -60,6 +60,7 @@ const MetadataView: React.FC<MetadataViewProps> = ({
           <div className="flex gap-2">
             <input
               type="password"
+              aria-label="Gemini API key"
               placeholder="Gemini API Key"
               value={config.apiKey}
               onChange={(e) => updateConfig('apiKey', e.target.value)}
@@ -84,15 +85,19 @@ const MetadataView: React.FC<MetadataViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
           {Object.keys(metadata).map((key) => (
             <div key={key} className={key === 'description' ? 'md:col-span-2' : ''}>
-              <label className="block text-xs uppercase text-slate-500 font-bold tracking-wider mb-1">{key.replace(/_/g, ' ')}</label>
+              <label htmlFor={`meta-${key}`} className="block text-xs uppercase text-slate-400 font-bold tracking-wider mb-1">
+                {key.replace(/_/g, ' ')}
+              </label>
               {key === 'description' ? (
                 <textarea
+                  id={`meta-${key}`}
                   value={metadata[key as keyof MetadataFields]}
                   onChange={(e) => setMetadata((prev) => ({ ...prev, [key]: e.target.value }))}
                   className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200 focus:border-purple-500 focus:outline-none h-24 resize-none"
                 />
               ) : (
                 <input
+                  id={`meta-${key}`}
                   type="text"
                   value={metadata[key as keyof MetadataFields]}
                   onChange={(e) => setMetadata((prev) => ({ ...prev, [key]: e.target.value }))}
@@ -107,8 +112,11 @@ const MetadataView: React.FC<MetadataViewProps> = ({
           <h4 className="text-sm font-semibold text-slate-300 mb-3">Generated FFmpeg Command</h4>
           <div className="space-y-3">
             <div>
-              <label className="block text-xs text-slate-500 mb-1">Input Filename (Downloaded File)</label>
+              <label htmlFor="ffmpeg-input" className="block text-xs text-slate-400 mb-1">
+                Input Filename (Downloaded File)
+              </label>
               <input
+                id="ffmpeg-input"
                 type="text"
                 value={inputFilename}
                 onChange={(e) => setInputFilename(e.target.value)}

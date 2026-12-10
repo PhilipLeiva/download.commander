@@ -1,0 +1,119 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import App from '../App';
+import Checkbox from '../components/Checkbox';
+import ErrorBoundary from '../components/ErrorBoundary';
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  // No container server in tests: the run panel's health check fails and the panel stays hidden.
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('Checkbox', () => {
+  it('toggles with the keyboard and by clicking its label', async () => {
+    const onChange = vi.fn();
+    render(<Checkbox checked={false} onChange={onChange} label="Add Metadata" />);
+    const box = screen.getByRole('checkbox', { name: 'Add Metadata' });
+    box.focus();
+    await userEvent.keyboard(' ');
+    await userEvent.click(screen.getByText('Add Metadata'));
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenLastCalledWith(true);
+  });
+  it('does not fire when disabled', async () => {
+    const onChange = vi.fn();
+    render(<Checkbox checked={false} onChange={onChange} label="X" disabled />);
+    await userEvent.click(screen.getByText('X'));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('ErrorBoundary', () => {
+  it('shows the error instead of a blank page', () => {
+    const Boom = () => {
+      throw new Error('kaboom');
+    };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <ErrorBoundary>
+        <Boom />
+      </ErrorBoundary>,
+    );
+    expect(screen.getByText('kaboom')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /reset saved settings/i })).toBeTruthy();
+  });
+});
+
+describe('App', () => {
+  it('builds a command when a URL is pasted without any .env defaults', async () => {
+    render(<App />);
+    await userEvent.type(screen.getByLabelText('Media URL'), 'https://www.youtube.com/watch?v=abc&list=x');
+    const code = document.querySelector('code')!;
+    expect(code.textContent).toContain('yt-dlp -x --audio-format mp3');
+    expect(code.textContent).toContain('watch?v=abc');
+    expect(code.textContent).not.toContain('list=x');
+  });
+
+  it('keeps paths per target and labels every settings field', async () => {
+    render(<App />);
+    await userEvent.click(screen.getByRole('button', { name: /settings/i }));
+    for (const label of [
+      'Target Operating System',
+      'Theme',
+      'Gemini API Key',
+      'yt-dlp Binary',
+      'FFmpeg Path',
+      'Output Path',
+      'Output Template',
+    ]) {
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    }
+    await userEvent.selectOptions(screen.getByLabelText('Target Operating System'), 'linux');
+    const binary = screen.getByLabelText('yt-dlp Binary');
+    await userEvent.clear(binary);
+    await userEvent.type(binary, '/my/yt-dlp');
+    await userEvent.selectOptions(screen.getByLabelText('Target Operating System'), 'mac');
+    expect((screen.getByLabelText('yt-dlp Binary') as HTMLInputElement).value).not.toBe('/my/yt-dlp');
+    await userEvent.selectOptions(screen.getByLabelText('Target Operating System'), 'linux');
+    expect((screen.getByLabelText('yt-dlp Binary') as HTMLInputElement).value).toBe('/my/yt-dlp');
+  });
+
+  it('keeps the API key out of localStorage unless remembered', async () => {
+    render(<App />);
+    await userEvent.click(screen.getByRole('button', { name: /settings/i }));
+    await userEvent.type(screen.getByLabelText('Gemini API Key'), 'k-secret');
+    expect(JSON.stringify(localStorage)).not.toContain('k-secret');
+    expect(sessionStorage.getItem('dl-commander-api-key')).toBe('k-secret');
+    await userEvent.click(screen.getByRole('checkbox', { name: /remember the key/i }));
+    expect(localStorage.getItem('dl-commander-api-key')).toBe('k-secret');
+  });
+
+  it('asks twice before resetting settings', async () => {
+    render(<App />);
+    await userEvent.click(screen.getByRole('button', { name: /settings/i }));
+    await userEvent.selectOptions(screen.getByLabelText('Target Operating System'), 'linux');
+    const reset = screen.getByRole('button', { name: 'Reset Defaults' });
+    await userEvent.click(reset);
+    expect(within(document.body).getByRole('button', { name: /click again to confirm/i })).toBeTruthy();
+  });
+
+  it('shows an inline error instead of an alert when the AI key is missing', async () => {
+    const alert = vi.fn();
+    vi.stubGlobal('alert', alert);
+    render(<App />);
+    await userEvent.type(screen.getByLabelText('Media URL'), 'https://vimeo.com/1');
+    await userEvent.click(screen.getByRole('button', { name: /ai metadata/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Analyze URL' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/api key/i);
+    expect(alert).not.toHaveBeenCalled();
+  });
+});
