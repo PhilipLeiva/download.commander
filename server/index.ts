@@ -130,7 +130,7 @@ const startJob = (body: unknown): Job => {
 
 const summary = (j: Job) => ({ id: j.id, url: j.url, status: j.status, startedAt: j.startedAt, exitCode: j.exitCode });
 
-let versionCache: { ytDlp?: string } = {};
+const versionCache: { ytDlp?: string } = {};
 const probeVersion = () =>
   new Promise<string | undefined>((ok) => execFile(YTDLP_BIN, ['--version'], { timeout: 10_000 }, (e, out) => ok(e ? undefined : out.trim())));
 
