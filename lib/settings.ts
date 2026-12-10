@@ -1,7 +1,7 @@
 // Pure settings logic: defaults, validation of stored data, per-target path profiles, (de)serialisation.
 // No React and no direct browser globals, so it can be unit tested.
 import { BROWSERS, DEFAULT_OUTPUT_TEMPLATE, getDefaultsForOS, type OS, type WindowsTerminal } from '../constants';
-import type { AppConfig, PathSettings } from '../types';
+import { THEMES, type AppConfig, type PathSettings, type Theme } from '../types';
 
 export const STORAGE_KEY = 'dl-commander-config';
 export const API_KEY_STORAGE_KEY = 'dl-commander-api-key';
@@ -45,7 +45,7 @@ export const defaultConfig = (os: OS, terminal: WindowsTerminal): AppConfig => (
   enableRemoteSolvers: false,
   hasConfirmedInstall: false,
   apiKey: '',
-  darkMode: false,
+  theme: 'system',
 });
 
 const pathsOf = (c: PathSettings): PathSettings => ({ binaryPath: c.binaryPath, ffmpegPath: c.ffmpegPath, outputPath: c.outputPath });
@@ -59,6 +59,9 @@ export const sanitizeConfig = (raw: unknown, defaults: AppConfig): AppConfig => 
   for (const key of Object.keys(defaults)) {
     if (typeof raw[key] === typeof (defaults as unknown as Record<string, unknown>)[key]) out[key] = raw[key];
   }
+  // Older versions stored a boolean darkMode: keep the look the user had.
+  if (typeof raw.theme !== 'string' && typeof raw.darkMode === 'boolean') out.theme = raw.darkMode ? 'dark' : 'vivid';
+  if (!THEMES.includes(out.theme as Theme)) out.theme = 'system';
   if (!BROWSERS.some((b) => b.value === out.cookiesBrowser)) out.cookiesBrowser = 'none';
   return out as unknown as AppConfig;
 };
