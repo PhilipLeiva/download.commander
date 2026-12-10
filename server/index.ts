@@ -266,7 +266,7 @@ const sendFile = async (res: ServerResponse, rel: string) => {
   createReadStream(real).pipe(res);
 };
 
-const serveStatic = (req: IncomingMessage, res: ServerResponse, path: string) => {
+const serveStatic = (res: ServerResponse, path: string) => {
   let rel: string;
   try {
     rel = decodeURIComponent(path);
@@ -294,7 +294,7 @@ const server = createServer(async (req, res) => {
     const path = new URL(req.url ?? '/', 'http://x').pathname;
     if (path.startsWith('/api/')) return await handleApi(req, res, path);
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed' });
-    serveStatic(req, res, path);
+    serveStatic(res, path);
   } catch (e) {
     console.error(e);
     if (!res.headersSent) send(res, 500, { error: 'Internal error' });

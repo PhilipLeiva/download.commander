@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import Header, { type View } from './components/Header';
 import GeneratorView from './components/views/GeneratorView';
 import HelpView from './components/views/HelpView';
