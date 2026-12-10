@@ -20,17 +20,17 @@ Size: S (under 1h), M (half a day), L (a day or more).
 | # | Item | Size | Notes |
 |---|------|------|-------|
 | 7 | ✅ Remove duplicate Vite config | S | Both `vite.config.js` and `vite.config.ts` exist. The `.js` one (with Tailwind) wins over `.ts`, so the alias and dev-server settings in `.ts` are dead. Merge into one `.ts` file. |
-| 8 | Remove CDN import map from `index.html` | S | Import map points to esm.sh for React while Vite bundles React anyway. It is dead weight and a supply-chain risk. Also the `<link href="/index.css">` is redundant with the import in `index.tsx`. |
-| 9 | Split `App.tsx` (845 lines) | L | Extract views (Help, Settings, Metadata, Generator), a `useConfig` hook (localStorage), a Gemini client module and command builders into `src/`. |
+| 8 | ✅ Remove CDN import map from `index.html` | S | Import map points to esm.sh for React while Vite bundles React anyway. It is dead weight and a supply-chain risk. Also the `<link href="/index.css">` is redundant with the import in `index.tsx`. |
+| 9 | ✅ Split `App.tsx` (845 lines) | L | Extract views (Help, Settings, Metadata, Generator), a `useConfig` hook (localStorage), a Gemini client module and command builders into `src/`. |
 | 10 | ✅ Move command building out of the component | M | `generateCommand` lives inside `TerminalOutput`. Make it a pure function in a `lib/` module so it can be tested (also needed for #3). |
-| 11 | `components/CommandForm.tsx` is empty; `components/Icons.tsx` is unused | S | Delete both (dead code). |
-| 12 | Config effects fight each other | M | The effect on `[targetOS, winTerminal]` runs on mount and overwrites saved binary, ffmpeg and output paths with env defaults. Only apply defaults when the user changes OS or terminal, and keep per-OS paths. |
-| 13 | Persist config safely | S | Validate parsed localStorage JSON against a schema or defaults; handle storage-disabled browsers. Do not persist the API key unless the user opts in. |
-| 14 | `stripUrlParams` splits on `&` | S | Breaks URLs where the video id is not the first param (e.g. `?feature=share&v=ID`) and playlist URLs. Use `URL` and keep only needed params. |
+| 11 | ✅ `components/CommandForm.tsx` is empty; `components/Icons.tsx` is unused | S | Delete both (dead code). |
+| 12 | ✅ Config effects fight each other | M | The effect on `[targetOS, winTerminal]` runs on mount and overwrites saved binary, ffmpeg and output paths with env defaults. Only apply defaults when the user changes OS or terminal, and keep per-OS paths. |
+| 13 | ✅ Persist config safely | S | Validate parsed localStorage JSON against a schema or defaults; handle storage-disabled browsers. Do not persist the API key unless the user opts in. |
+| 14 | ✅ `stripUrlParams` splits on `&` | S | Breaks URLs where the video id is not the first param (e.g. `?feature=share&v=ID`) and playlist URLs. Use `URL` and keep only needed params. |
 | 15 | ✅ Defaults can be `undefined` | S | Fixed: generic fallbacks in `constants.ts`, defensive builder, and an error boundary. Was: `constants.ts` reads `import.meta.env.VITE_*` with no fallback, so without `.env.local` paths render as `undefined`. Provide sane generic fallbacks. |
-| 16 | `alert()`/`confirm()` for errors | S | Replace with inline error and confirmation UI. |
-| 17 | Linux support is half-present | S | OS type includes `linux` but the settings select only offers macOS and Windows; Linux falls back to macOS paths. Add Linux defaults and the select option. |
-| 18 | `.env.example` leaks local style | S | Example path includes a specific conda env name (`tartube`). Use generic placeholders. |
+| 16 | ✅ `alert()`/`confirm()` for errors | S | Replace with inline error and confirmation UI. |
+| 17 | ✅ Linux support is half-present | S | OS type includes `linux` but the settings select only offers macOS and Windows; Linux falls back to macOS paths. Add Linux defaults and the select option. |
+| 18 | ✅ `.env.example` leaks local style | S | Example path includes a specific conda env name (`tartube`). Use generic placeholders. |
 
 ## P2: quality, tooling and docs
 
