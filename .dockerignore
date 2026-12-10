@@ -1,0 +1,14 @@
+node_modules
+dist
+downloads
+.git
+.github
+.env*
+!.env.example
+*.log
+*.png
+*.zip
+docs
+tests
+.vscode
+.idea
