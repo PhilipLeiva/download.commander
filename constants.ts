@@ -4,6 +4,10 @@ export const MACOS_DEFAULT_BINARY_PATH: string = import.meta.env.VITE_MACOS_DEFA
 export const MACOS_DEFAULT_FFMPEG_PATH: string = import.meta.env.VITE_MACOS_DEFAULT_FFMPEG_PATH || '';
 export const MACOS_DEFAULT_OUTPUT_FOLDER: string = import.meta.env.VITE_MACOS_DEFAULT_OUTPUT_FOLDER || '';
 
+export const LINUX_DEFAULT_BINARY_PATH: string = import.meta.env.VITE_LINUX_DEFAULT_BINARY_PATH || 'yt-dlp';
+export const LINUX_DEFAULT_FFMPEG_PATH: string = import.meta.env.VITE_LINUX_DEFAULT_FFMPEG_PATH || '';
+export const LINUX_DEFAULT_OUTPUT_FOLDER: string = import.meta.env.VITE_LINUX_DEFAULT_OUTPUT_FOLDER || '';
+
 export const WINDOWS_NATIVE_BINARY_PATH: string = import.meta.env.VITE_WINDOWS_NATIVE_BINARY_PATH || 'yt-dlp';
 export const WINDOWS_GITBASH_BINARY_PATH: string = import.meta.env.VITE_WINDOWS_GITBASH_BINARY_PATH || 'yt-dlp';
 export const WINDOWS_FFMPEG_PATH: string = import.meta.env.VITE_WINDOWS_FFMPEG_PATH || '';
@@ -44,7 +48,10 @@ export const getDefaultsForOS = (os: OS, terminal: WindowsTerminal = 'native') =
     }
     return { binaryPath, ffmpegPath: WINDOWS_FFMPEG_PATH, outputPath: WINDOWS_OUTPUT_FOLDER };
   }
-  // Default to macOS/Linux paths
+  if (os === 'linux') {
+    return { binaryPath: LINUX_DEFAULT_BINARY_PATH, ffmpegPath: LINUX_DEFAULT_FFMPEG_PATH, outputPath: LINUX_DEFAULT_OUTPUT_FOLDER };
+  }
+  // macOS (and unknown platforms)
   return { binaryPath: MACOS_DEFAULT_BINARY_PATH, ffmpegPath: MACOS_DEFAULT_FFMPEG_PATH, outputPath: MACOS_DEFAULT_OUTPUT_FOLDER };
 };
 
