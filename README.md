@@ -153,7 +153,7 @@ curl -fsSL <https://deno.land/install.sh> | sh
     cp .env.example .env.local
     ```
 
-    Next, open the `.env.local` file and pre-configure default paths for your operating system to streamline your workflow. The Gemini API key is not read from the environment (build-time values would be public); enter it in the app's Settings or AI Metadata tab, where it is stored only in your browser.
+    Next, open the `.env.local` file and pre-configure default paths for your operating system to streamline your workflow. The Gemini API key is not read from the environment (build-time values would be public); enter it in the app's Settings or AI Metadata tab. It is kept for the browser tab only unless you tick "Remember the key on this device".
 
 3. **Run the app:**
 
