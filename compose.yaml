@@ -1,5 +1,6 @@
 # Run:   docker compose up --build
-# Open:  http://localhost:8080   (downloads appear in ./downloads)
+# Open:  http://localhost:8080
+# Files are saved to ./downloads next to this file (change with DOWNLOADS_DIR=/some/folder).
 services:
   app:
     image: dl-commander
@@ -12,8 +13,10 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
-      - ./downloads:/downloads
+      - ${DOWNLOADS_DIR:-./downloads}:/downloads
     environment:
+      # Display only: tells the UI which folder on your computer /downloads is mapped to.
+      HOST_DOWNLOAD_HINT: ${DOWNLOADS_DIR:-./downloads}
       MAX_RUNNING_JOBS: ${MAX_RUNNING_JOBS:-2}
     restart: unless-stopped
     read_only: true

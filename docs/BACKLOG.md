@@ -64,7 +64,7 @@ Size: S (under 1h), M (half a day), L (a day or more).
 | 39 | Replace AI metadata guesswork | M | The prompt only sends the URL, so the model cannot know the title. Fetch real metadata (`yt-dlp --dump-json` output pasted by the user) and ask the model to clean it up. |
 | 40 | ✅ Docker/compose with in-container yt-dlp and run panel | L | Done: `Dockerfile`, `compose.yaml`, `server/`, `components/RunPanel.tsx`. |
 | 41 | Container: job history and persistence | M | Jobs live in memory; persist to a volume and list past downloads and files. |
-| 42 | Container: serve or list finished files | M | Let the UI show and download files from `/downloads`. |
+| 42 | ✅ Container: serve or list finished files | M | Done: `/api/files`, `/api/file`, file list in the run panel. Still open: delete files, preview. |
 | 43 | Container: cookies file support | M | Browser cookies are unavailable; allow mounting a `cookies.txt` read-only and a `--cookies` option. |
 | 44 | Container: playlist guard and progress parsing | M | Warn before running a playlist URL; parse `[download] x%` into a progress bar. |
 | 45 | Container: optional authentication | M | Needed before anyone binds it beyond localhost. |
