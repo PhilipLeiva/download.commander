@@ -8,6 +8,17 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - LICENSE, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, CHANGELOG, CI workflow, issue and PR templates.
 - Developer docs: `docs/ARCHITECTURE.md` and `docs/BACKLOG.md`.
 
+### Changed
+- Generated `yt-dlp` and `ffmpeg` commands are now shell-quoted per terminal (POSIX, cmd, PowerShell); unsafe input is refused with a message. URLs are preceded by `--`.
+- The AI Metadata request sends the key in a header and uses a configurable, current model (`gemini-2.5-flash` by default).
+- Single `vite.config.ts` (the duplicate `.js` config was removed).
+
+### Fixed
+- Type errors; added `typecheck` and `test` scripts and run them in CI.
+
+### Security
+- The Gemini API key is no longer inlined into the bundle or read from `VITE_GEMINI_API_KEY`.
+
 ## [0.1.1]
 
 - Initial public version: command generator, Windows/macOS targets, AI metadata assistant, help and settings views.
