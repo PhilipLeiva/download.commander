@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getOS, type OS, type WindowsTerminal } from '../constants';
-import { changeTarget, loadSettings, resetSettings, saveSettings, type KeyValueStore, type Settings } from '../lib/settings';
+import {
+  changeTarget,
+  exportSettings,
+  importSettings,
+  loadSettings,
+  resetSettings,
+  saveSettings,
+  type KeyValueStore,
+  type Settings,
+} from '../lib/settings';
 import type { AppConfig } from '../types';
 
 const memoryStore = (): KeyValueStore => {
@@ -32,5 +41,19 @@ export const useSettings = () => {
   const reset = useCallback(() => setSettings((s) => resetSettings(s)), []);
   const setRememberApiKey = useCallback((remember: boolean) => setSettings((s) => ({ ...s, rememberApiKey: remember })), []);
 
-  return { settings, config: settings.config, updateConfig, setTarget, reset, setRememberApiKey };
+  /** Returns an error message, or null on success. */
+  const importFrom = useCallback(
+    (text: string): string | null => {
+      try {
+        setSettings(importSettings(text, settings));
+        return null;
+      } catch (e) {
+        return e instanceof Error ? e.message : 'Could not read that file.';
+      }
+    },
+    [settings],
+  );
+  const exportText = useCallback(() => exportSettings(settings), [settings]);
+
+  return { importFrom, exportText, settings, config: settings.config, updateConfig, setTarget, reset, setRememberApiKey };
 };

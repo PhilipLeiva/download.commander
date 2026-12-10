@@ -28,6 +28,8 @@ interface SettingsViewProps {
   rememberApiKey: boolean;
   setRememberApiKey: (remember: boolean) => void;
   onReset: () => void;
+  exportText: () => string;
+  importFrom: (text: string) => string | null;
 }
 
 const SettingsView: React.FC<SettingsViewProps> = ({
@@ -39,8 +41,28 @@ const SettingsView: React.FC<SettingsViewProps> = ({
   rememberApiKey,
   setRememberApiKey,
   onReset,
+  exportText,
+  importFrom,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
+  const [shareMessage, setShareMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([exportText()], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'download-commander-settings.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    setShareMessage({ ok: true, text: 'Saved. The file has your options and paths, but not your API key or the current link.' });
+  };
+
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 100_000) return setShareMessage({ ok: false, text: 'That file is too large to be a settings file.' });
+    const error = importFrom(await file.text());
+    setShareMessage(error ? { ok: false, text: error } : { ok: true, text: 'Settings imported.' });
+  };
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
       {/* Target Environment */}
@@ -204,6 +226,40 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
+        <h3 className="font-semibold text-slate-200 mb-1">Share or back up settings</h3>
+        <p className="text-xs text-slate-400 mb-4">Export your options and paths to a file, or load one from another computer.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={download}
+            className="px-3 py-1.5 rounded text-xs font-medium bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer"
+          >
+            Export settings
+          </button>
+          <label
+            htmlFor="import-settings"
+            className="px-3 py-1.5 rounded text-xs font-medium bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer focus-within:ring-2 focus-within:ring-blue-400"
+          >
+            Import settings
+            <input
+              id="import-settings"
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              onChange={(e) => {
+                void upload(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+          </label>
+        </div>
+        {shareMessage && (
+          <p role={shareMessage.ok ? 'status' : 'alert'} className={`mt-3 text-xs ${shareMessage.ok ? 'text-green-400' : 'text-red-400'}`}>
+            {shareMessage.text}
+          </p>
+        )}
       </div>
 
       {/* Environment Config (Moved) */}

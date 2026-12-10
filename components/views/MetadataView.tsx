@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { HiSparkles } from 'react-icons/hi2';
 import { GEMINI_MODEL, type OS, type WindowsTerminal } from '../../constants';
 import { buildFfmpegTokens, type TokenKind } from '../../lib/commands';
-import { fetchMetadataSuggestions } from '../../lib/gemini';
-import { getShellKind } from '../../lib/shell';
+import { fetchMetadataSuggestions, summariseInfo } from '../../lib/gemini';
+import { cleanUrl } from '../../lib/args';
+import { ShellQuoteError, getShellKind, quoteArg } from '../../lib/shell';
 import type { AppConfig, MetadataFields } from '../../types';
 
 const TOKEN_COLORS: Record<TokenKind, string> = { program: 'text-yellow-400', flag: 'text-blue-400', value: 'text-green-400' };
@@ -31,6 +32,17 @@ const MetadataView: React.FC<MetadataViewProps> = ({
 }) => {
   const [isFetching, setIsFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState('');
+
+  const infoCommand = (() => {
+    if (!config.url.trim()) return 'yt-dlp --skip-download --dump-single-json --no-playlist <URL>';
+    try {
+      return `yt-dlp --skip-download --dump-single-json --no-playlist ${quoteArg(cleanUrl(config.url, true), getShellKind(os, terminal))}`;
+    } catch (e) {
+      if (e instanceof ShellQuoteError) return 'yt-dlp --skip-download --dump-single-json --no-playlist <URL>';
+      throw e;
+    }
+  })();
 
   const ffmpegResult = buildFfmpegTokens(inputFilename, metadata as unknown as Record<string, string>, getShellKind(os, terminal));
 
@@ -40,7 +52,7 @@ const MetadataView: React.FC<MetadataViewProps> = ({
     if (!config.url) return setError('Enter a URL in the main tab first.');
     setIsFetching(true);
     try {
-      const suggestions = await fetchMetadataSuggestions(config.apiKey, config.url, GEMINI_MODEL);
+      const suggestions = await fetchMetadataSuggestions(config.apiKey, config.url, GEMINI_MODEL, summariseInfo(info));
       setMetadata((prev) => ({ ...prev, ...suggestions }));
     } catch (e) {
       setError(`Failed to fetch metadata: ${e instanceof Error ? e.message : 'Unknown error'}`);
@@ -81,6 +93,24 @@ const MetadataView: React.FC<MetadataViewProps> = ({
             {error}
           </p>
         )}
+
+        <div className="mb-6">
+          <label htmlFor="source-info" className="block text-xs uppercase text-slate-400 font-bold tracking-wider mb-1">
+            What the site says (optional, makes the guess much better)
+          </label>
+          <textarea
+            id="source-info"
+            value={info}
+            onChange={(e) => setInfo(e.target.value)}
+            rows={3}
+            placeholder="Paste the output of the command below, or just the title and channel"
+            className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-xs font-mono text-slate-300 focus:border-purple-500 focus:outline-none"
+          />
+          <p className="mt-1 text-xs text-slate-400">
+            Without this the model only sees the link and cannot know the title. Get it by running:{' '}
+            <code className="font-mono text-slate-300 break-all">{infoCommand}</code>
+          </p>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
           {Object.keys(metadata).map((key) => (
