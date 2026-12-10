@@ -44,7 +44,7 @@ Size: S (under 1h), M (half a day), L (a day or more).
 | 24 | Fix README | S | Broken Deno install line (`<https://...>` inside a code block), license section pastes the full text while a `LICENSE` file now exists, copyright year line, roadmap is listed in the table of contents as missing. |
 | 25 | Rename package/metadata consistently | S | Name appears as `dl-commander`, `DL-Commander`, `Download Commander`. `metadata.json` is an AI Studio leftover and says macOS/Conda only. |
 | 26 | Remove stray files | S | `.idea` (a text note, ignored but present), `favicon_io.zip` (ignored), `.DS_Store`; move `user-interface.png` and `favicon.ico` into `public/` and `docs/`. Tracked `favicon.ico` is not linked from `index.html`. |
-| 27 | Refresh dependencies | S | Minor updates available for React, Vite, Tailwind, plugin-react. `npm audit` is clean. Consider Dependabot. |
+| 27 | ✅ Refresh dependencies | S | Done: Vite 8, plugin-react 6, Tailwind 4.3.5, Vitest 5 together; Dependabot now groups build tooling and React so peer-dependent bumps arrive in one PR. |
 | 28 | Add `<meta>` description, theme colour, favicon link | S | `index.html` is minimal. |
 | 29 | Dark mode toggle naming | S | `darkMode: true` actually dims the gradient; make behaviour match the label or follow `prefers-color-scheme`. |
 
