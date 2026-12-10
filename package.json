@@ -2,6 +2,12 @@
   "name": "dl-commander",
   "private": true,
   "version": "0.1.1",
+  "description": "Generate precise yt-dlp and ffmpeg commands with a visual interface, or run them in a container.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PhilipLeiva/download.commander.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

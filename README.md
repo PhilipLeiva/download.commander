@@ -7,7 +7,7 @@
   <br />
 </div>
 <p align="center">
-  <img src="user-interface.png" alt="Download Commander Screenshot" width="700">
+  <img src="docs/screenshot.png" alt="Download Commander Screenshot" width="700">
 </p>
 
 ## 📋 Table of Contents
@@ -135,7 +135,7 @@ winget install --id=DenoLand.Deno
 sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
 sudo chmod a+rx /usr/local/bin/yt-dlp
 sudo apt-get install ffmpeg
-curl -fsSL <https://deno.land/install.sh> | sh
+curl -fsSL https://deno.land/install.sh | sh
 ```
 
 ### Install and Run the App
