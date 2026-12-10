@@ -3,6 +3,8 @@ import { HiCog6Tooth, HiCommandLine, HiMusicalNote, HiMagnifyingGlass, HiShieldC
 import TerminalOutput from './components/TerminalOutput';
 import { DEFAULT_OUTPUT_TEMPLATE, GEMINI_MODEL, BROWSERS, getOS, getDefaultsForOS, OS, WindowsTerminal } from './constants';
 import { CommandConfig } from './types';
+import { buildFfmpegCommand } from './lib/commands';
+import { getShellKind } from './lib/shell';
 
 const TEMPLATE_VARIABLES = [
   { label: 'Title', value: '%(title)s' },
@@ -226,6 +228,8 @@ const App = () => {
     // Cleanup on hover or unmount
     return () => clearInterval(intervalId);
   }, [isHovering]);
+
+  const ffmpegCommand = buildFfmpegCommand(inputFilename, metadata as unknown as Record<string, string>, getShellKind(targetOS, winTerminal));
 
   const shimmerClasses = 'bg-[length:200%_100%] animate-[shimmer_2s_ease-in-out_1]';
 
@@ -678,11 +682,7 @@ const App = () => {
                     <div className="relative group">
                       <div className="absolute -inset-0.5 bg-gradient-to-r from-purple-500 to-blue-500 rounded-xl opacity-20 group-hover:opacity-40 transition duration-500 blur"></div>
                       <div className="relative bg-slate-950 rounded-xl border border-slate-800 p-4 font-mono text-sm text-slate-300 break-all whitespace-pre-wrap">
-                        <span className="text-yellow-400">ffmpeg</span> -i <span className="text-green-400">"{inputFilename}"</span>
-                        {Object.entries(metadata).filter(([_, v]) => v).map(([k, v]) => (
-                          <span key={k}> -metadata {k}=<span className="text-green-400">"{(v as string).replace(/"/g, '\\"')}"</span></span>
-                        ))}
-                        <span className="text-blue-400"> -c copy</span> <span className="text-green-400">"tagged_{inputFilename}"</span>
+                        {ffmpegCommand}
                       </div>
                     </div>
                   </div>
