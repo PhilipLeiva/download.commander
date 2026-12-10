@@ -40,7 +40,7 @@ Size: S (under 1h), M (half a day), L (a day or more).
 | 20 | Add ESLint and Prettier | S | Match `.editorconfig`; add `lint`, `typecheck`, `format` scripts. |
 | 21 | ✅ Run typecheck and tests in CI | S | Done in `.github/workflows/ci.yml`; add lint when #20 lands. |
 | 22 | Add `tsc --noEmit` script and enable `strict` | M | `tsconfig.json` is not strict; also drop unneeded `experimentalDecorators`, `allowJs`, and the `@types/node` dependency if unused. |
-| 23 | Accessibility pass | M | Buttons lack labels in places, form labels not tied to inputs, colour contrast of slate-500 text, keyboard shortcut `/` ignores `textarea`/`select`. |
+| 23 | Accessibility pass | M | Partly done: checkboxes keyboard-focusable (`components/Checkbox.tsx`), labelled URL/paste/clear buttons, `/` shortcut ignores textareas and selects. Still: form labels tied to inputs, contrast, focus order. Was: Buttons lack labels in places, form labels not tied to inputs, colour contrast of slate-500 text, keyboard shortcut `/` ignores `textarea`/`select`. |
 | 24 | Fix README | S | Broken Deno install line (`<https://...>` inside a code block), license section pastes the full text while a `LICENSE` file now exists, copyright year line, roadmap is listed in the table of contents as missing. |
 | 25 | Rename package/metadata consistently | S | Name appears as `dl-commander`, `DL-Commander`, `Download Commander`. `metadata.json` is an AI Studio leftover and says macOS/Conda only. |
 | 26 | Remove stray files | S | `.idea` (a text note, ignored but present), `favicon_io.zip` (ignored), `.DS_Store`; move `user-interface.png` and `favicon.ico` into `public/` and `docs/`. Tracked `favicon.ico` is not linked from `index.html`. |

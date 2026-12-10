@@ -7,7 +7,12 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 | Path | Purpose |
 |------|---------|
 | `index.html`, `index.tsx` | Entry point; mounts `<App />`. |
-| `App.tsx` | Almost all UI and state: header, Help, Settings, AI Metadata and Generator views. |
+| `App.tsx` | Thin shell: tab state, `useSettings`, renders the header and the active view. |
+| `components/views/*` | `GeneratorView`, `SettingsView`, `MetadataView`, `HelpView`: one file per tab. |
+| `components/Header.tsx`, `Checkbox.tsx`, `ErrorBoundary.tsx` | Shared UI. `Checkbox` keeps a real, keyboard-focusable input. |
+| `hooks/useSettings.ts` | React wrapper around `lib/settings.ts`; picks localStorage/sessionStorage or an in-memory fallback. |
+| `lib/settings.ts` | Pure settings logic: defaults, validation of stored data, per-target path profiles, legacy migration, key storage. |
+| `lib/gemini.ts` | Gemini request and reply parsing. |
 | `lib/args.ts` | Pure `yt-dlp` argument builder shared by the browser (quoted text) and the server (spawn argv). Must stay free of DOM and `import.meta.env`. |
 | `lib/runner.ts` | Browser client for the container API. |
 | `components/RunPanel.tsx` | "Run here" button and live log; renders only if `GET /api/health` succeeds. |
@@ -26,10 +31,14 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 
 ## Data flow
 
-1. `App` holds a single `config` state object, initialised from env defaults and then overlaid with `localStorage["dl-commander-config"]`.
-2. Target OS and Windows terminal live in `localStorage["dl-commander-os"]` and `["dl-commander-terminal"]`.
+1. `useSettings` holds one `Settings` object (config, target OS and terminal, per-target path profiles, key preference). It is loaded through `loadSettings`, which validates every stored value by type and falls back to defaults, and saved through `saveSettings` as one versioned JSON blob (`dl-commander-config`, version 2). Pre-profile data is migrated on load.
+2. Paths (binary, ffmpeg, output) are remembered per target (`mac`, `linux`, `windows:<terminal>`): changing the target saves the current paths and loads that target's own. The Gemini API key is stored apart from the blob: in `sessionStorage` (this tab only) by default, in `localStorage` only if the user ticks "Remember".
 3. `buildYtDlpCommand` (pure) turns `config`, OS and terminal into the command text; `TerminalOutput` only displays it. If a value cannot be quoted safely (e.g. a `"` for cmd.exe) it returns a `# Cannot generate...` message instead of a command.
 4. The AI Metadata tab calls the Gemini REST API directly from the browser with the user's key (sent in the `x-goog-api-key` header; model set by `GEMINI_MODEL` in `constants.ts`), parses a JSON object from the reply, and renders an `ffmpeg -metadata` command.
+
+## URL cleaning
+
+`cleanUrl` (`lib/args.ts`) is used for both the copyable command and container runs. YouTube hosts keep only `v` (or only `list` on `/playlist`); other sites lose known tracking parameters (`utm_*`, `fbclid`, `si`, ...) and keep the rest.
 
 ## Container server
 
