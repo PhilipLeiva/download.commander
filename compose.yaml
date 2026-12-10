@@ -1,0 +1,24 @@
+# Run:   docker compose up --build
+# Open:  http://localhost:8080   (downloads appear in ./downloads)
+services:
+  app:
+    image: dl-commander
+    build:
+      context: .
+      args:
+        # Pin a yt-dlp release (e.g. 2025.01.15) for reproducible builds.
+        YTDLP_VERSION: ${YTDLP_VERSION:-latest}
+    # Bound to localhost only: the server can start downloads, so do not expose it to your network.
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./downloads:/downloads
+    environment:
+      MAX_RUNNING_JOBS: ${MAX_RUNNING_JOBS:-2}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:exec,mode=1777  # yt-dlp unpacks itself here, so it must be executable
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
