@@ -19,7 +19,16 @@ interface MetadataViewProps {
   setInputFilename: (name: string) => void;
 }
 
-const MetadataView: React.FC<MetadataViewProps> = ({ config, updateConfig, os, terminal, metadata, setMetadata, inputFilename, setInputFilename }) => {
+const MetadataView: React.FC<MetadataViewProps> = ({
+  config,
+  updateConfig,
+  os,
+  terminal,
+  metadata,
+  setMetadata,
+  inputFilename,
+  setInputFilename,
+}) => {
   const [isFetching, setIsFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,81 +50,90 @@ const MetadataView: React.FC<MetadataViewProps> = ({ config, updateConfig, os, t
   };
 
   return (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
-          <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-2 text-purple-400">
-                <HiSparkles className="w-5 h-5" />
-                <h3 className="font-semibold text-sm uppercase tracking-wider">AI Metadata Assistant</h3>
-              </div>
-              <div className="flex gap-2">
-                <input 
-                  type="password" 
-                  placeholder="Gemini API Key"
-                  value={config.apiKey}
-                  onChange={(e) => updateConfig('apiKey', e.target.value)}
-                  className="bg-slate-900 border border-slate-700 rounded px-3 py-1 text-xs text-slate-300 w-40 focus:w-64 transition-all focus:border-purple-500 focus:outline-none"
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+      <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-2 text-purple-400">
+            <HiSparkles className="w-5 h-5" />
+            <h3 className="font-semibold text-sm uppercase tracking-wider">AI Metadata Assistant</h3>
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="password"
+              placeholder="Gemini API Key"
+              value={config.apiKey}
+              onChange={(e) => updateConfig('apiKey', e.target.value)}
+              className="bg-slate-900 border border-slate-700 rounded px-3 py-1 text-xs text-slate-300 w-40 focus:w-64 transition-all focus:border-purple-500 focus:outline-none"
+            />
+            <button
+              onClick={analyze}
+              disabled={isFetching || !config.url}
+              className="px-4 py-1 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isFetching ? 'Analyzing...' : 'Analyze URL'}
+            </button>
+          </div>
+        </div>
+
+        {error && (
+          <p role="alert" className="mb-4 text-sm text-red-400">
+            {error}
+          </p>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          {Object.keys(metadata).map((key) => (
+            <div key={key} className={key === 'description' ? 'md:col-span-2' : ''}>
+              <label className="block text-xs uppercase text-slate-500 font-bold tracking-wider mb-1">{key.replace(/_/g, ' ')}</label>
+              {key === 'description' ? (
+                <textarea
+                  value={metadata[key as keyof MetadataFields]}
+                  onChange={(e) => setMetadata((prev) => ({ ...prev, [key]: e.target.value }))}
+                  className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200 focus:border-purple-500 focus:outline-none h-24 resize-none"
                 />
-                <button
-                  onClick={analyze}
-                  disabled={isFetching || !config.url}
-                  className="px-4 py-1 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isFetching ? 'Analyzing...' : 'Analyze URL'}
-                </button>
-              </div>
+              ) : (
+                <input
+                  type="text"
+                  value={metadata[key as keyof MetadataFields]}
+                  onChange={(e) => setMetadata((prev) => ({ ...prev, [key]: e.target.value }))}
+                  className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200 focus:border-purple-500 focus:outline-none"
+                />
+              )}
             </div>
+          ))}
+        </div>
 
-            {error && <p role="alert" className="mb-4 text-sm text-red-400">{error}</p>}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-              {Object.keys(metadata).map((key) => (
-                <div key={key} className={key === 'description' ? 'md:col-span-2' : ''}>
-                  <label className="block text-xs uppercase text-slate-500 font-bold tracking-wider mb-1">{key.replace(/_/g, ' ')}</label>
-                  {key === 'description' ? (
-                    <textarea
-                      value={metadata[key as keyof MetadataFields]}
-                      onChange={(e) => setMetadata(prev => ({ ...prev, [key]: e.target.value }))}
-                      className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200 focus:border-purple-500 focus:outline-none h-24 resize-none"
-                    />
-                  ) : (
-                    <input
-                      type="text"
-                      value={metadata[key as keyof MetadataFields]}
-                      onChange={(e) => setMetadata(prev => ({ ...prev, [key]: e.target.value }))}
-                      className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200 focus:border-purple-500 focus:outline-none"
-                    />
-                  )}
-                </div>
-              ))}
+        <div className="border-t border-slate-700/50 pt-6">
+          <h4 className="text-sm font-semibold text-slate-300 mb-3">Generated FFmpeg Command</h4>
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs text-slate-500 mb-1">Input Filename (Downloaded File)</label>
+              <input
+                type="text"
+                value={inputFilename}
+                onChange={(e) => setInputFilename(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm font-mono text-slate-300 focus:border-purple-500 focus:outline-none"
+              />
             </div>
-
-            <div className="border-t border-slate-700/50 pt-6">
-              <h4 className="text-sm font-semibold text-slate-300 mb-3">Generated FFmpeg Command</h4>
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs text-slate-500 mb-1">Input Filename (Downloaded File)</label>
-                  <input 
-                    type="text" 
-                    value={inputFilename}
-                    onChange={(e) => setInputFilename(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm font-mono text-slate-300 focus:border-purple-500 focus:outline-none"
-                  />
-                </div>
-                <div className="relative group">
-                  <div className="absolute -inset-0.5 bg-gradient-to-r from-purple-500 to-blue-500 rounded-xl opacity-20 group-hover:opacity-40 transition duration-500 blur"></div>
-                  <div className="relative bg-slate-950 rounded-xl border border-slate-800 p-4 font-mono text-sm text-slate-300 break-all whitespace-pre-wrap">
-                    {'error' in ffmpegResult
-                      ? <span className="text-red-400">{ffmpegResult.error}</span>
-                      : ffmpegResult.tokens.map((t, i) => (
-                          <React.Fragment key={i}>{i > 0 && ' '}<span className={TOKEN_COLORS[t.kind]}>{t.text}</span></React.Fragment>
-                        ))}
-                  </div>
-                </div>
+            <div className="relative group">
+              <div className="absolute -inset-0.5 bg-gradient-to-r from-purple-500 to-blue-500 rounded-xl opacity-20 group-hover:opacity-40 transition duration-500 blur"></div>
+              <div className="relative bg-slate-950 rounded-xl border border-slate-800 p-4 font-mono text-sm text-slate-300 break-all whitespace-pre-wrap">
+                {'error' in ffmpegResult ? (
+                  <span className="text-red-400">{ffmpegResult.error}</span>
+                ) : (
+                  ffmpegResult.tokens.map((t, i) => (
+                    <React.Fragment key={i}>
+                      {i > 0 && ' '}
+                      <span className={TOKEN_COLORS[t.kind]}>{t.text}</span>
+                    </React.Fragment>
+                  ))
+                )}
               </div>
             </div>
           </div>
         </div>
+      </div>
+    </div>
   );
 };
 

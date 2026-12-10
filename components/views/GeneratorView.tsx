@@ -55,23 +55,25 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
       setIsShimmering(true);
       timeout = setTimeout(() => setIsShimmering(false), 2000); // animation lasts 2s
     }, 13000);
-    return () => { clearInterval(id); clearTimeout(timeout); };
+    return () => {
+      clearInterval(id);
+      clearTimeout(timeout);
+    };
   }, [isHovering]);
 
   return (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
-          {/* Main Controls */}
-          <div 
-            className="lg:col-span-12 space-y-6 text-center md:text-left"
-            onMouseEnter={() => setIsHovering(true)}
-            onMouseLeave={() => setIsHovering(false)}
-          >
-            {/* URL Input */}
-            <div className="relative group">
-          <div 
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+      {/* Main Controls */}
+      <div
+        className="lg:col-span-12 space-y-6 text-center md:text-left"
+        onMouseEnter={() => setIsHovering(true)}
+        onMouseLeave={() => setIsHovering(false)}
+      >
+        {/* URL Input */}
+        <div className="relative group">
+          <div
             className={`absolute -inset-0.5 bg-gradient-to-r from-blue-500 to-indigo-500 rounded-xl opacity-20 group-hover:opacity-75 transition duration-500 blur-lg
-              ${isShimmering ? shimmerClasses : 'group-hover:bg-[length:200%_100%] group-hover:animate-[shimmer_2s_ease-in-out_infinite]'}`
-            }
+              ${isShimmering ? shimmerClasses : 'group-hover:bg-[length:200%_100%] group-hover:animate-[shimmer_2s_ease-in-out_infinite]'}`}
           ></div>
           <div className="relative bg-slate-900 rounded-xl border border-slate-700 p-0 flex items-center">
             <input
@@ -85,14 +87,20 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
               autoFocus
             />
             {!config.url && (
-              <div className="absolute inset-y-0 left-4 py-3 flex items-center pointer-events-none text-base md:text-lg text-slate-500" aria-hidden="true">
+              <div
+                className="absolute inset-y-0 left-4 py-3 flex items-center pointer-events-none text-base md:text-lg text-slate-500"
+                aria-hidden="true"
+              >
                 <span>Paste a&nbsp;</span>
                 <div className="relative">
                   {/* Sizer: This is invisible but sets the width of the container */}
                   <span className="opacity-0 invisible">{PLACEHOLDER_EXAMPLES[placeholderIndex]}</span>
                   {/* Animated examples */}
                   {PLACEHOLDER_EXAMPLES.map((example, index) => (
-                    <span key={example} className={`absolute left-0 top-0 transition-opacity duration-200 ${index === placeholderIndex ? 'opacity-100' : 'opacity-0'}`}>
+                    <span
+                      key={example}
+                      className={`absolute left-0 top-0 transition-opacity duration-200 ${index === placeholderIndex ? 'opacity-100' : 'opacity-0'}`}
+                    >
                       {example}
                     </span>
                   ))}
@@ -112,7 +120,11 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
                   title="Clear URL"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                    <path
+                      fillRule="evenodd"
+                      d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                      clipRule="evenodd"
+                    />
                   </svg>
                 </button>
               ) : (
@@ -129,60 +141,73 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
           </div>
         </div>
 
-            {/* Mode Toggles */}
-            <div className="grid grid-cols-1 gap-4">
-              <div className={`bg-slate-800/50 border border-slate-700 rounded-xl p-1 flex transition-opacity ${config.listFormats ? 'opacity-40' : ''}`}>
-                <button
-                  onClick={() => updateConfig('isAudioOnly', false)}
-                  disabled={config.listFormats}
-                  className={`w-1/2 p-3 rounded-lg flex flex-col items-center justify-center transition-all duration-200 cursor-pointer disabled:cursor-not-allowed ${!config.isAudioOnly ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10' : 'text-slate-400 hover:bg-slate-800'}`}
-                >
-                  <div className="flex items-center gap-2">
-                    <HiVideoCamera className="w-5 h-5" />
-                    <span className="font-semibold">Video</span>
-                  </div>
-                  <span className="block text-xs opacity-70">Best Quality Available</span>
-                </button>
-                <button
-                  onClick={() => updateConfig('isAudioOnly', true)}
-                  disabled={config.listFormats}
-                  className={`w-1/2 p-3 rounded-lg flex flex-col items-center justify-center transition-all duration-200 cursor-pointer disabled:cursor-not-allowed ${config.isAudioOnly ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/10' : 'text-slate-400 hover:bg-slate-800'}`}
-                >
-                  <div className="flex items-center gap-2">
-                    <HiMusicalNote className="w-5 h-5" />
-                    <span className="font-semibold">Audio</span>
-                  </div>
-                  <span className="block text-xs opacity-70">MP3 High Quality</span>
-                </button>
+        {/* Mode Toggles */}
+        <div className="grid grid-cols-1 gap-4">
+          <div
+            className={`bg-slate-800/50 border border-slate-700 rounded-xl p-1 flex transition-opacity ${config.listFormats ? 'opacity-40' : ''}`}
+          >
+            <button
+              onClick={() => updateConfig('isAudioOnly', false)}
+              disabled={config.listFormats}
+              className={`w-1/2 p-3 rounded-lg flex flex-col items-center justify-center transition-all duration-200 cursor-pointer disabled:cursor-not-allowed ${!config.isAudioOnly ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10' : 'text-slate-400 hover:bg-slate-800'}`}
+            >
+              <div className="flex items-center gap-2">
+                <HiVideoCamera className="w-5 h-5" />
+                <span className="font-semibold">Video</span>
               </div>
-            </div>
-
-            {/* Checkbox Options */}
-            <div className="flex flex-wrap gap-4 pt-2 select-none">
-              <Checkbox checked={config.embedMetadata} onChange={(v) => updateConfig('embedMetadata', v)} label="Add Metadata" disabled={config.listFormats} />
-              <Checkbox checked={config.embedThumbnail} onChange={(v) => updateConfig('embedThumbnail', v)} label="Embed Thumbnail" disabled={config.listFormats} />
-              <Checkbox checked={config.stripUrlParams} onChange={(v) => updateConfig('stripUrlParams', v)} label="Strip URL Parameters" />
-              <Checkbox checked={config.listFormats} onChange={(v) => updateConfig('listFormats', v)} label="List All Formats" />
-            </div>
-
-          </div>
-
-          {/* Output Section */}
-          <div className="lg:col-span-12">
-            <section>
-               <div className="relative group">
-                 <TerminalOutput config={config} os={os} winTerminal={terminal} />
-                 <div className="absolute top-2 right-2 text-slate-500 opacity-50 group-hover:opacity-100 transition-opacity">
-                   <div className="relative group/tooltip">
-                     <HiQuestionMarkCircle className="w-4 h-4" />
-                     <span className="absolute bottom-full right-0 mb-2 w-48 bg-slate-900 text-slate-300 text-xs text-center rounded-md p-2 opacity-0 group-hover/tooltip:opacity-100 transition-opacity pointer-events-none shadow-lg border border-slate-700">Web browsers cannot run terminal commands. Copy and paste this command into your terminal app.</span>
-                   </div>
-                 </div>
-               </div>
-            <RunPanel config={config} />
-            </section>
+              <span className="block text-xs opacity-70">Best Quality Available</span>
+            </button>
+            <button
+              onClick={() => updateConfig('isAudioOnly', true)}
+              disabled={config.listFormats}
+              className={`w-1/2 p-3 rounded-lg flex flex-col items-center justify-center transition-all duration-200 cursor-pointer disabled:cursor-not-allowed ${config.isAudioOnly ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/10' : 'text-slate-400 hover:bg-slate-800'}`}
+            >
+              <div className="flex items-center gap-2">
+                <HiMusicalNote className="w-5 h-5" />
+                <span className="font-semibold">Audio</span>
+              </div>
+              <span className="block text-xs opacity-70">MP3 High Quality</span>
+            </button>
           </div>
         </div>
+
+        {/* Checkbox Options */}
+        <div className="flex flex-wrap gap-4 pt-2 select-none">
+          <Checkbox
+            checked={config.embedMetadata}
+            onChange={(v) => updateConfig('embedMetadata', v)}
+            label="Add Metadata"
+            disabled={config.listFormats}
+          />
+          <Checkbox
+            checked={config.embedThumbnail}
+            onChange={(v) => updateConfig('embedThumbnail', v)}
+            label="Embed Thumbnail"
+            disabled={config.listFormats}
+          />
+          <Checkbox checked={config.stripUrlParams} onChange={(v) => updateConfig('stripUrlParams', v)} label="Strip URL Parameters" />
+          <Checkbox checked={config.listFormats} onChange={(v) => updateConfig('listFormats', v)} label="List All Formats" />
+        </div>
+      </div>
+
+      {/* Output Section */}
+      <div className="lg:col-span-12">
+        <section>
+          <div className="relative group">
+            <TerminalOutput config={config} os={os} winTerminal={terminal} />
+            <div className="absolute top-2 right-2 text-slate-500 opacity-50 group-hover:opacity-100 transition-opacity">
+              <div className="relative group/tooltip">
+                <HiQuestionMarkCircle className="w-4 h-4" />
+                <span className="absolute bottom-full right-0 mb-2 w-48 bg-slate-900 text-slate-300 text-xs text-center rounded-md p-2 opacity-0 group-hover/tooltip:opacity-100 transition-opacity pointer-events-none shadow-lg border border-slate-700">
+                  Web browsers cannot run terminal commands. Copy and paste this command into your terminal app.
+                </span>
+              </div>
+            </div>
+          </div>
+          <RunPanel config={config} />
+        </section>
+      </div>
+    </div>
   );
 };
 

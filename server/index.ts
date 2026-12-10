@@ -36,8 +36,14 @@ interface Job {
 const jobs = new Map<string, Job>();
 
 const MIME: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.map': 'application/json',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json',
+  '.map': 'application/json',
 };
 
 const send = (res: ServerResponse, code: number, body: unknown) => {
@@ -67,10 +73,20 @@ const readJson = (req: IncomingMessage): Promise<unknown> =>
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => {
       size += c.length;
-      if (size > 16_384) { fail(new Error('Request too large')); req.destroy(); return; }
+      if (size > 16_384) {
+        fail(new Error('Request too large'));
+        req.destroy();
+        return;
+      }
       chunks.push(c);
     });
-    req.on('end', () => { try { ok(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { fail(new Error('Invalid JSON')); } });
+    req.on('end', () => {
+      try {
+        ok(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        fail(new Error('Invalid JSON'));
+      }
+    });
     req.on('error', fail);
   });
 
@@ -102,10 +118,20 @@ const finish = (job: Job, status: Status, code: number | null) => {
 const startJob = (body: unknown): Job => {
   const opts = parseRunRequest(body); // throws on invalid input
   const argv = [
-    '--newline', '--color', 'never',
+    '--newline',
+    '--color',
+    'never',
     ...argValues(buildYtDlpArgs({ ...opts, ffmpegPath: undefined, outputPath: DOWNLOAD_DIR, separator: '/' })),
   ];
-  const job: Job = { id: randomUUID(), url: opts.url, status: 'running', startedAt: Date.now(), exitCode: null, lines: [], listeners: new Set() };
+  const job: Job = {
+    id: randomUUID(),
+    url: opts.url,
+    status: 'running',
+    startedAt: Date.now(),
+    exitCode: null,
+    lines: [],
+    listeners: new Set(),
+  };
   jobs.set(job.id, job);
   addLine(job, `$ ${YTDLP_BIN} ${argv.join(' ')}`);
   const child = spawn(YTDLP_BIN, argv, { cwd: DOWNLOAD_DIR, stdio: ['ignore', 'pipe', 'pipe'], shell: false });
@@ -120,7 +146,10 @@ const startJob = (body: unknown): Job => {
     });
     stream.on('end', () => addLine(job, tail));
   }
-  child.on('error', (err) => { addLine(job, `Failed to start: ${err.message}`); finish(job, 'failed', null); });
+  child.on('error', (err) => {
+    addLine(job, `Failed to start: ${err.message}`);
+    finish(job, 'failed', null);
+  });
   child.on('close', (code, signal) => {
     if (signal) finish(job, 'cancelled', null);
     else finish(job, code === 0 ? 'done' : 'failed', code);
@@ -132,22 +161,35 @@ const summary = (j: Job) => ({ id: j.id, url: j.url, status: j.status, startedAt
 
 const versionCache: { ytDlp?: string } = {};
 const probeVersion = () =>
-  new Promise<string | undefined>((ok) => execFile(YTDLP_BIN, ['--version'], { timeout: 10_000 }, (e, out) => ok(e ? undefined : out.trim())));
+  new Promise<string | undefined>((ok) =>
+    execFile(YTDLP_BIN, ['--version'], { timeout: 10_000 }, (e, out) => ok(e ? undefined : out.trim())),
+  );
 
 const handleApi = async (req: IncomingMessage, res: ServerResponse, path: string) => {
   const method = req.method ?? 'GET';
   if (path === '/api/health' && method === 'GET') {
     versionCache.ytDlp ??= await probeVersion(); // retried on the next call while undefined
-    return send(res, 200, { ok: true, ytDlp: versionCache.ytDlp ?? null, downloadDir: DOWNLOAD_DIR, hostDownloadDir: HOST_DOWNLOAD_HINT || null });
+    return send(res, 200, {
+      ok: true,
+      ytDlp: versionCache.ytDlp ?? null,
+      downloadDir: DOWNLOAD_DIR,
+      hostDownloadDir: HOST_DOWNLOAD_HINT || null,
+    });
   }
   if (path === '/api/jobs' && method === 'GET') {
     return send(res, 200, [...jobs.values()].map(summary).reverse());
   }
   if (path === '/api/jobs' && method === 'POST') {
-    if (!(req.headers['content-type'] ?? '').startsWith('application/json')) return send(res, 415, { error: 'Content-Type must be application/json' });
-    if ([...jobs.values()].filter((j) => j.status === 'running').length >= MAX_RUNNING) return send(res, 429, { error: 'Too many running jobs' });
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
+      return send(res, 415, { error: 'Content-Type must be application/json' });
+    if ([...jobs.values()].filter((j) => j.status === 'running').length >= MAX_RUNNING)
+      return send(res, 429, { error: 'Too many running jobs' });
     let body: unknown;
-    try { body = await readJson(req); } catch (e) { return send(res, 400, { error: (e as Error).message }); }
+    try {
+      body = await readJson(req);
+    } catch (e) {
+      return send(res, 400, { error: (e as Error).message });
+    }
     try {
       return send(res, 201, summary(startJob(body)));
     } catch (e) {
@@ -181,7 +223,11 @@ const handleApi = async (req: IncomingMessage, res: ServerResponse, path: string
   return send(res, 404, { error: 'Not found' });
 };
 
-interface FileInfo { path: string; size: number; modified: number }
+interface FileInfo {
+  path: string;
+  size: number;
+  modified: number;
+}
 
 /** Files under DOWNLOAD_DIR, newest first (bounded depth and count). */
 const listFiles = async (): Promise<FileInfo[]> => {
@@ -204,7 +250,11 @@ const listFiles = async (): Promise<FileInfo[]> => {
 const sendFile = async (res: ServerResponse, rel: string) => {
   const target = resolve(DOWNLOAD_DIR, rel);
   let real: string;
-  try { real = await realpath(target); } catch { return send(res, 404, { error: 'Not found' }); }
+  try {
+    real = await realpath(target);
+  } catch {
+    return send(res, 404, { error: 'Not found' });
+  }
   const root = await realpath(DOWNLOAD_DIR);
   if (!rel || !real.startsWith(root + sep) || !(await stat(real)).isFile()) return send(res, 404, { error: 'Not found' });
   res.writeHead(200, {
@@ -218,11 +268,22 @@ const sendFile = async (res: ServerResponse, rel: string) => {
 
 const serveStatic = (req: IncomingMessage, res: ServerResponse, path: string) => {
   let rel: string;
-  try { rel = decodeURIComponent(path); } catch { res.writeHead(400).end(); return; }
+  try {
+    rel = decodeURIComponent(path);
+  } catch {
+    res.writeHead(400).end();
+    return;
+  }
   let file = normalize(join(STATIC_DIR, rel));
-  if (file !== STATIC_DIR && !file.startsWith(STATIC_DIR + sep)) { res.writeHead(403).end(); return; }
+  if (file !== STATIC_DIR && !file.startsWith(STATIC_DIR + sep)) {
+    res.writeHead(403).end();
+    return;
+  }
   if (!existsSync(file) || statSync(file).isDirectory()) file = join(STATIC_DIR, 'index.html'); // SPA fallback
-  if (!existsSync(file)) { res.writeHead(404).end('Frontend not built. Run `npm run build`.'); return; }
+  if (!existsSync(file)) {
+    res.writeHead(404).end('Frontend not built. Run `npm run build`.');
+    return;
+  }
   res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream' });
   createReadStream(file).pipe(res);
 };

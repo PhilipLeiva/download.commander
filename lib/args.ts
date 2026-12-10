@@ -24,7 +24,19 @@ export interface YtDlpOptions {
 }
 
 const TRACKING_PARAMS = new Set([
-  'fbclid', 'gclid', 'dclid', 'msclkid', 'igshid', 'igsh', 'si', 'feature', 'pp', 'ref_src', 'ref_url', 'mc_cid', 'mc_eid',
+  'fbclid',
+  'gclid',
+  'dclid',
+  'msclkid',
+  'igshid',
+  'igsh',
+  'si',
+  'feature',
+  'pp',
+  'ref_src',
+  'ref_url',
+  'mc_cid',
+  'mc_eid',
 ]);
 const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be']);
 

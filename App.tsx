@@ -16,7 +16,9 @@ const App = () => {
   const [inputFilename, setInputFilename] = useState('input.mp4');
 
   return (
-    <div className={`min-h-screen ${config.darkMode ? 'bg-gradient-to-br from-violet-950/25 via-violet-950/25 to-violet-600/25' : 'bg-gradient-to-br from-violet-950 via-violet-950 to-violet-600'} text-violet-100 font-sans selection:bg-blue-500/30`}>
+    <div
+      className={`min-h-screen ${config.darkMode ? 'bg-gradient-to-br from-violet-950/25 via-violet-950/25 to-violet-600/25' : 'bg-gradient-to-br from-violet-950 via-violet-950 to-violet-600'} text-violet-100 font-sans selection:bg-blue-500/30`}
+    >
       <div className="max-w-4xl mx-auto px-4 py-12 md:py-20">
         <Header view={view} setView={setView} hasConfirmedInstall={config.hasConfirmedInstall} />
         <main>
