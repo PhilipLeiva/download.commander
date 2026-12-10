@@ -36,17 +36,17 @@ Size: S (under 1h), M (half a day), L (a day or more).
 
 | # | Item | Size | Notes |
 |---|------|------|-------|
-| 19 | Add unit tests (Vitest) | M | Started: `tests/shell.test.ts` covers quoting and command builders. Still to cover: the command builder, URL cleanup and quoting. |
-| 20 | Add ESLint and Prettier | S | Match `.editorconfig`; add `lint`, `typecheck`, `format` scripts. |
+| 19 | ✅ Add unit tests (Vitest) | M | Done: 43 tests across quoting, command builders, server validation, settings, URL cleaning, Gemini reply parsing and the UI (jsdom + Testing Library). Server HTTP behaviour is still covered only by manual checks (see #47). |
+| 20 | ✅ Add ESLint and Prettier | S | Match `.editorconfig`; add `lint`, `typecheck`, `format` scripts. |
 | 21 | ✅ Run typecheck and tests in CI | S | Done in `.github/workflows/ci.yml`; add lint when #20 lands. |
-| 22 | Add `tsc --noEmit` script and enable `strict` | M | `tsconfig.json` is not strict; also drop unneeded `experimentalDecorators`, `allowJs`, and the `@types/node` dependency if unused. |
-| 23 | Accessibility pass | M | Partly done: checkboxes keyboard-focusable (`components/Checkbox.tsx`), labelled URL/paste/clear buttons, `/` shortcut ignores textareas and selects. Still: form labels tied to inputs, contrast, focus order. Was: Buttons lack labels in places, form labels not tied to inputs, colour contrast of slate-500 text, keyboard shortcut `/` ignores `textarea`/`select`. |
-| 24 | Fix README | S | Broken Deno install line (`<https://...>` inside a code block), license section pastes the full text while a `LICENSE` file now exists, copyright year line, roadmap is listed in the table of contents as missing. |
-| 25 | Rename package/metadata consistently | S | Name appears as `dl-commander`, `DL-Commander`, `Download Commander`. `metadata.json` is an AI Studio leftover and says macOS/Conda only. |
-| 26 | Remove stray files | S | `.idea` (a text note, ignored but present), `favicon_io.zip` (ignored), `.DS_Store`; move `user-interface.png` and `favicon.ico` into `public/` and `docs/`. Tracked `favicon.ico` is not linked from `index.html`. |
+| 22 | ✅ Add `tsc --noEmit` script and enable `strict` | M | `tsconfig.json` is not strict; also drop unneeded `experimentalDecorators`, `allowJs`, and the `@types/node` dependency if unused. |
+| 23 | ✅ Accessibility pass | M | Done: labelled form fields, keyboard-focusable checkboxes, keyboard-reachable tooltip and presets menu, `aria-pressed` tabs, live regions for copy and log, text contrast and minimum size raised, `prefers-reduced-motion` respected. Not done: a manual screen-reader run. |
+| 24 | ✅ Fix README | S | Broken Deno install line (`<https://...>` inside a code block), license section pastes the full text while a `LICENSE` file now exists, copyright year line, roadmap is listed in the table of contents as missing. |
+| 25 | ✅ Rename package/metadata consistently | S | Name appears as `dl-commander`, `DL-Commander`, `Download Commander`. `metadata.json` is an AI Studio leftover and says macOS/Conda only. |
+| 26 | ✅ Remove stray files | S | Done: screenshot moved to `docs/`, favicon to `public/` and linked. `.idea`, `favicon_io.zip` and `.DS_Store` are git-ignored local files and were left alone. |
 | 27 | ✅ Refresh dependencies | S | Done: Vite 8, plugin-react 6, Tailwind 4.3.5, Vitest 5 together; Dependabot now groups build tooling and React so peer-dependent bumps arrive in one PR. |
-| 28 | Add `<meta>` description, theme colour, favicon link | S | `index.html` is minimal. |
-| 29 | Dark mode toggle naming | S | `darkMode: true` actually dims the gradient; make behaviour match the label or follow `prefers-color-scheme`. |
+| 28 | ✅ Add `<meta>` description, theme colour, favicon link | S | `index.html` is minimal. |
+| 29 | ✅ Dark mode toggle naming | S | `darkMode: true` actually dims the gradient; make behaviour match the label or follow `prefers-color-scheme`. |
 
 ## P3: features (from README roadmap and audit)
 

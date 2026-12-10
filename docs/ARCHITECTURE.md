@@ -12,6 +12,7 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 | `components/Header.tsx`, `Checkbox.tsx`, `ErrorBoundary.tsx` | Shared UI. `Checkbox` keeps a real, keyboard-focusable input. |
 | `hooks/useSettings.ts` | React wrapper around `lib/settings.ts`; picks localStorage/sessionStorage or an in-memory fallback. |
 | `lib/settings.ts` | Pure settings logic: defaults, validation of stored data, per-target path profiles, legacy migration, key storage. |
+| `hooks/useTheme.ts` | Resolves the Theme setting (Match system / Vivid / Dark) to what to draw and follows OS changes. |
 | `lib/gemini.ts` | Gemini request and reply parsing. |
 | `lib/args.ts` | Pure `yt-dlp` argument builder shared by the browser (quoted text) and the server (spawn argv). Must stay free of DOM and `import.meta.env`. |
 | `lib/runner.ts` | Browser client for the container API. |
@@ -21,7 +22,9 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 | `Dockerfile`, `compose.yaml` | Image (Node + yt-dlp binary with checksum check + ffmpeg + deno) and compose service. |
 | `lib/shell.ts` | Per-shell quoting (`posix`, `cmd`, `powershell`). All user-controlled values must go through `quoteArg`/`quoteProgram`. |
 | `lib/commands.ts` | Pure builders for the `yt-dlp` and `ffmpeg` command lines. |
-| `tests/` | Vitest unit tests (`npm test`). |
+| `tests/` | Vitest tests: `*.test.ts` (logic, node) and `ui.test.tsx` (jsdom, Testing Library). |
+| `eslint.config.js`, `.prettierrc.json` | Lint (typescript-eslint, react-hooks) and format rules; both run in CI. |
+| `public/` | Static files served as-is (favicon). |
 | `components/TerminalOutput.tsx` | Renders the fake terminal and copy button for the generated command. |
 | `components/Icons.tsx`, `components/CommandForm.tsx` | Unused / empty (see backlog #11). |
 | `constants.ts` | OS detection, per-OS default paths read from `VITE_*` env vars, browser list. |
@@ -76,7 +79,9 @@ npm run preview
 npm start         # API + built frontend on :8080 (needs yt-dlp on PATH)
 docker compose up --build
 npm run typecheck
-npm test
+npm run lint
+npm run format       # Prettier (format:check in CI)
+npm test             # Vitest: unit tests plus jsdom UI tests (tests/ui.test.tsx)
 ```
 
 ## Known issues
