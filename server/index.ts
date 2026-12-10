@@ -4,7 +4,8 @@ import { spawn, execFile, type ChildProcess } from 'node:child_process';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import { readdir, realpath, stat } from 'node:fs/promises';
+import { basename, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { parseRunRequest } from './validate.ts';
 
@@ -13,6 +14,8 @@ const HOST = process.env.HOST ?? '0.0.0.0';
 const DOWNLOAD_DIR = resolve(process.env.DOWNLOAD_DIR ?? './downloads');
 const STATIC_DIR = resolve(process.env.STATIC_DIR ?? './dist');
 const YTDLP_BIN = process.env.YTDLP_BIN ?? 'yt-dlp';
+// Shown in the UI: where DOWNLOAD_DIR lives on the user's machine (compose sets it from DOWNLOADS_DIR).
+const HOST_DOWNLOAD_HINT = process.env.HOST_DOWNLOAD_HINT ?? '';
 const MAX_RUNNING = Number(process.env.MAX_RUNNING_JOBS ?? 2);
 const MAX_LOG_LINES = 5000;
 const MAX_JOBS_KEPT = 50;
@@ -135,7 +138,7 @@ const handleApi = async (req: IncomingMessage, res: ServerResponse, path: string
   const method = req.method ?? 'GET';
   if (path === '/api/health' && method === 'GET') {
     versionCache.ytDlp ??= await probeVersion(); // retried on the next call while undefined
-    return send(res, 200, { ok: true, ytDlp: versionCache.ytDlp ?? null, downloadDir: DOWNLOAD_DIR });
+    return send(res, 200, { ok: true, ytDlp: versionCache.ytDlp ?? null, downloadDir: DOWNLOAD_DIR, hostDownloadDir: HOST_DOWNLOAD_HINT || null });
   }
   if (path === '/api/jobs' && method === 'GET') {
     return send(res, 200, [...jobs.values()].map(summary).reverse());
@@ -150,6 +153,11 @@ const handleApi = async (req: IncomingMessage, res: ServerResponse, path: string
     } catch (e) {
       return send(res, 400, { error: (e as Error).message });
     }
+  }
+  if (path === '/api/files' && method === 'GET') return send(res, 200, await listFiles());
+  if (path === '/api/file' && method === 'GET') {
+    const rel = new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '';
+    return await sendFile(res, rel);
   }
   const m = path.match(/^\/api\/jobs\/([0-9a-f-]{36})(\/events)?$/);
   const job = m ? jobs.get(m[1]) : undefined;
@@ -171,6 +179,41 @@ const handleApi = async (req: IncomingMessage, res: ServerResponse, path: string
     return send(res, 202, summary(job));
   }
   return send(res, 404, { error: 'Not found' });
+};
+
+interface FileInfo { path: string; size: number; modified: number }
+
+/** Files under DOWNLOAD_DIR, newest first (bounded depth and count). */
+const listFiles = async (): Promise<FileInfo[]> => {
+  const out: FileInfo[] = [];
+  const walk = async (dir: string, depth: number) => {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      if (out.length >= 500) return;
+      const full = join(dir, e.name);
+      if (e.isDirectory() && depth < 4) await walk(full, depth + 1);
+      else if (e.isFile() && !e.name.endsWith('.part') && !e.name.endsWith('.ytdl')) {
+        const st = await stat(full);
+        out.push({ path: relative(DOWNLOAD_DIR, full).split(sep).join('/'), size: st.size, modified: st.mtimeMs });
+      }
+    }
+  };
+  await walk(DOWNLOAD_DIR, 0).catch(() => undefined);
+  return out.sort((a, b) => b.modified - a.modified);
+};
+
+const sendFile = async (res: ServerResponse, rel: string) => {
+  const target = resolve(DOWNLOAD_DIR, rel);
+  let real: string;
+  try { real = await realpath(target); } catch { return send(res, 404, { error: 'Not found' }); }
+  const root = await realpath(DOWNLOAD_DIR);
+  if (!rel || !real.startsWith(root + sep) || !(await stat(real)).isFile()) return send(res, 404, { error: 'Not found' });
+  res.writeHead(200, {
+    'Content-Type': 'application/octet-stream',
+    'Content-Length': (await stat(real)).size,
+    'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(basename(real))}`,
+    'X-Content-Type-Options': 'nosniff',
+  });
+  createReadStream(real).pipe(res);
 };
 
 const serveStatic = (req: IncomingMessage, res: ServerResponse, path: string) => {

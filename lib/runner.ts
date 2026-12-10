@@ -5,6 +5,14 @@ export interface Health {
   ok: boolean;
   ytDlp: string | null;
   downloadDir: string;
+  /** Folder on the user's machine that is mounted at downloadDir, if the compose file says so. */
+  hostDownloadDir: string | null;
+}
+
+export interface FileInfo {
+  path: string;
+  size: number;
+  modified: number;
 }
 
 export type JobStatus = 'running' | 'done' | 'failed' | 'cancelled';
@@ -39,3 +47,10 @@ export const startJob = async (config: CommandConfig): Promise<{ id: string }> =
 };
 
 export const cancelJob = (id: string) => fetch(`/api/jobs/${id}`, { method: 'DELETE' });
+
+export const listFiles = async (): Promise<FileInfo[]> => {
+  const res = await fetch('/api/files');
+  return res.ok ? ((await res.json()) as FileInfo[]) : [];
+};
+
+export const fileUrl = (path: string) => `/api/file?path=${encodeURIComponent(path)}`;

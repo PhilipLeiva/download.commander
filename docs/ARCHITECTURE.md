@@ -37,17 +37,21 @@ API (all JSON except the event stream):
 
 | Method and path | Purpose |
 |-----------------|---------|
-| `GET /api/health` | `{ ok, ytDlp, downloadDir }`; the UI uses it to decide whether to show the run panel. |
+| `GET /api/health` | `{ ok, ytDlp, downloadDir, hostDownloadDir }`; the UI uses it to decide whether to show the run panel. |
 | `POST /api/jobs` | Start a job from a whitelisted set of options. Returns the job summary. |
 | `GET /api/jobs`, `GET /api/jobs/:id` | List jobs / one job with its log. |
 | `GET /api/jobs/:id/events` | Server-sent events: `line` and a final `end`. |
 | `DELETE /api/jobs/:id` | Cancel (SIGTERM). |
+| `GET /api/files` | Files under the download directory, newest first (max 500, depth 4, partial files hidden). |
+| `GET /api/file?path=<relative path>` | Download one file as an attachment. The path is resolved with `realpath` and must stay inside the download directory. |
 
 Security model: `yt-dlp` is started with `spawn` and an argv array (never a shell); the client cannot choose the binary, paths or arbitrary flags; the output template must be relative without `..`; requests need a `Host` in `ALLOWED_HOSTS` (default localhost) and a matching `Origin` if present, and POSTs must be `application/json`. The compose file publishes the port on 127.0.0.1 only, runs the container read-only with all capabilities dropped, and mounts `./downloads`. There is no authentication: do not expose it.
 
 Gotchas: the yt-dlp standalone binary unpacks itself into `/tmp`, so the tmpfs must be mounted `exec` (default tmpfs is `noexec` and yt-dlp fails with "failed to map segment"). Jobs and logs are in memory and are lost on restart.
 
-Env vars: `PORT` (8080), `HOST`, `DOWNLOAD_DIR`, `STATIC_DIR`, `YTDLP_BIN`, `MAX_RUNNING_JOBS` (2), `ALLOWED_HOSTS`. Local development: `npm run dev:server` (API on 8080, needs yt-dlp on PATH) next to `npm run dev` (Vite proxies `/api`).
+Downloads live in a bind mount (`${DOWNLOADS_DIR:-./downloads}:/downloads`), not a named volume, so files are visible on the host. `HOST_DOWNLOAD_HINT` is display-only text for the UI.
+
+Env vars: `PORT` (8080), `HOST`, `DOWNLOAD_DIR`, `STATIC_DIR`, `YTDLP_BIN`, `MAX_RUNNING_JOBS` (2), `HOST_DOWNLOAD_HINT`, `ALLOWED_HOSTS`. Local development: `npm run dev:server` (API on 8080, needs yt-dlp on PATH) next to `npm run dev` (Vite proxies `/api`).
 
 ## Configuration
 

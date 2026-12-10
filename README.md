@@ -89,7 +89,7 @@ The container bundles the app, `yt-dlp`, `ffmpeg` and `deno`, so nothing else ne
 docker compose up --build
 ```
 
-Open <http://localhost:8080>. Finished files appear in `./downloads`.
+Open <http://localhost:8080>. Files are saved to the `downloads` folder next to `compose.yaml` (a bind mount of `./downloads` onto `/downloads` in the container), and the page lists them with a **Download** link, so you never have to look for them. To save somewhere else, set `DOWNLOADS_DIR`, for example `DOWNLOADS_DIR=D:/Music docker compose up`. In PowerShell: `$env:DOWNLOADS_DIR='D:/Music'; docker compose up`.
 
 * The port is published on `127.0.0.1` only. The server can start downloads, so do not expose it to your network without adding authentication.
 * The target OS, binary and output path settings only affect the copyable command; the container always uses its own `yt-dlp` and `/downloads`.
