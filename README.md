@@ -72,6 +72,7 @@ Here are some of the planned features and improvements for future versions of Do
 2. **Configure Download:**
     * Toggle **Audio Extraction** to get a high-quality MP3.
     * Enable **Add Metadata** and **Embed Thumbnail** to include tags and cover art.
+    * Open **More options** for video quality and container, playlist handling, subtitles, SponsorBlock, speed limit, proxy and a download archive.
     * The `yt-dlp` command is generated for you in real-time.
 3. **(Optional) Fetch AI Metadata:**
     * Navigate to the **AI Metadata** tab.

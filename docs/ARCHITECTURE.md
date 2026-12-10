@@ -15,6 +15,8 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 | `hooks/useTheme.ts` | Resolves the Theme setting (Match system / Vivid / Dark) to what to draw and follows OS changes. |
 | `lib/gemini.ts` | Gemini request and reply parsing. |
 | `lib/args.ts` | Pure `yt-dlp` argument builder shared by the browser (quoted text) and the server (spawn argv). Must stay free of DOM and `import.meta.env`. |
+| `components/AdvancedOptions.tsx` | "More options" panel (quality, container, playlist, subtitles, SponsorBlock, limit, proxy, archive). Text fields show an inline hint and `aria-invalid` when a value would be left out. |
+| `lib/history.ts`, `hooks/useHistory.ts`, `components/HistoryPanel.tsx` | Recent links (max 25) in `localStorage` key `dl-commander-history`; recorded on copy and on run. Stores URL and command text only. |
 | `lib/runner.ts` | Browser client for the container API. |
 | `components/RunPanel.tsx` | "Run here" button and live log; renders only if `GET /api/health` succeeds. |
 | `server/index.ts` | Dependency-free `node:http` server: JSON API, SSE log stream, static files. Runs directly under Node >= 22.18 (type stripping). |
@@ -37,7 +39,15 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 1. `useSettings` holds one `Settings` object (config, target OS and terminal, per-target path profiles, key preference). It is loaded through `loadSettings`, which validates every stored value by type and falls back to defaults, and saved through `saveSettings` as one versioned JSON blob (`dl-commander-config`, version 2). Pre-profile data is migrated on load.
 2. Paths (binary, ffmpeg, output) are remembered per target (`mac`, `linux`, `windows:<terminal>`): changing the target saves the current paths and loads that target's own. The Gemini API key is stored apart from the blob: in `sessionStorage` (this tab only) by default, in `localStorage` only if the user ticks "Remember".
 3. `buildYtDlpCommand` (pure) turns `config`, OS and terminal into the command text; `TerminalOutput` only displays it. If a value cannot be quoted safely (e.g. a `"` for cmd.exe) it returns a `# Cannot generate...` message instead of a command.
-4. The AI Metadata tab calls the Gemini REST API directly from the browser with the user's key (sent in the `x-goog-api-key` header; model set by `GEMINI_MODEL` in `constants.ts`), parses a JSON object from the reply, and renders an `ffmpeg -metadata` command.
+4. The AI Metadata tab calls the Gemini REST API directly from the browser with the user's key (sent in the `x-goog-api-key` header; model set by `GEMINI_MODEL` in `constants.ts`), parses a JSON object from the reply, and renders an `ffmpeg -metadata` command. The user can paste what the site reports (output of `yt-dlp --dump-single-json`, or plain text); `summariseInfo` keeps only a few known fields (max 3000 chars) and the prompt tells the model to use those facts instead of guessing from the URL.
+
+## Command options
+
+`buildYtDlpArgs` (`lib/args.ts`) owns every flag. Fixed flags are plain strings; anything user-supplied is `{ value }` so shells quote it. Free-text options go through `isValid*` checks (playlist items, speed limit, proxy, subtitle languages): the browser builder silently omits invalid ones (the UI shows why), and the server (`server/validate.ts`) rejects them with 400. Enum options (quality, container, playlist mode) are checked against the lists in `types.ts`, which the server also imports, so the Docker runtime stage copies `types.ts`. Video-only options (quality, container, subtitles) are ignored in audio mode. The archive file is `archive.txt` inside the output folder.
+
+## Settings export
+
+`exportSettings` / `importSettings` (`lib/settings.ts`) write and read a JSON file (`format: dl-commander-settings`). The API key and the current URL are never exported, and an import is passed through the same type checks as stored settings, so a hand-edited file cannot inject unknown values.
 
 ## URL cleaning
 

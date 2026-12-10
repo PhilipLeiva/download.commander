@@ -52,16 +52,16 @@ Size: S (under 1h), M (half a day), L (a day or more).
 
 | # | Item | Size | Notes |
 |---|------|------|-------|
-| 30 | Video preset: format and quality selector | M | `PresetType` exists in `types.ts` but is unused; only MP3 or raw video today. Add `-f`, resolution cap, container. |
-| 31 | Download queue and history | L | Roadmap. Store past commands locally. |
+| 30 | ✅ Video preset: format and quality selector | M | `PresetType` exists in `types.ts` but is unused; only MP3 or raw video today. Add `-f`, resolution cap, container. |
+| 31 | ✅ Download queue and history | L | Roadmap. Store past commands locally. Done: the last 25 copied or run links are kept in this browser ("Recent"). A multi-URL queue is not built; see #32. |
 | 32 | Batch metadata fetching | M | Roadmap. |
-| 33 | Playlist handling options | M | `--yes-playlist`/`--no-playlist`, `--playlist-items`. |
-| 34 | More yt-dlp options | M | Subtitles, SponsorBlock, rate limit, `--download-archive`, proxy. |
-| 35 | Shareable config | S | Import/export settings as JSON. |
-| 36 | Tauri desktop app with in-app execution | L | Roadmap. Quoting (#3) is done; the container already provides in-app execution (#40), so reassess whether a desktop app is still wanted. |
+| 33 | ✅ Playlist handling options | M | `--yes-playlist`/`--no-playlist`, `--playlist-items`. |
+| 34 | ✅ More yt-dlp options | M | Subtitles, SponsorBlock, rate limit, `--download-archive`, proxy. |
+| 35 | ✅ Shareable config | S | Import/export settings as JSON. |
+| 36 | Tauri desktop app with in-app execution | L | Roadmap. Quoting (#3) is done; the container already provides in-app execution (#40), so reassess whether a desktop app is still wanted. Reassessed: the container covers in-app execution, so recommend dropping this unless native file access or an installer is needed. Awaiting a decision. |
 | 37 | "Add to Apple Music" post-download move (macOS) | M | Roadmap. |
-| 38 | Hosted demo (static) | S | Only after #1; Pages/Workers static deploy. |
-| 39 | Replace AI metadata guesswork | M | The prompt only sends the URL, so the model cannot know the title. Fetch real metadata (`yt-dlp --dump-json` output pasted by the user) and ask the model to clean it up. |
+| 38 | Hosted demo (static) | S | Only after #1; Pages/Workers static deploy. Not done: publishing is an outward-facing step that needs an explicit go-ahead and a choice of host. |
+| 39 | ✅ Replace AI metadata guesswork | M | The prompt only sends the URL, so the model cannot know the title. Fetch real metadata (`yt-dlp --dump-json` output pasted by the user) and ask the model to clean it up. |
 | 40 | ✅ Docker/compose with in-container yt-dlp and run panel | L | Done: `Dockerfile`, `compose.yaml`, `server/`, `components/RunPanel.tsx`. |
 | 41 | Container: job history and persistence | M | Jobs live in memory; persist to a volume and list past downloads and files. |
 | 42 | ✅ Container: serve or list finished files | M | Done: `/api/files`, `/api/file`, file list in the run panel. Still open: delete files, preview. |

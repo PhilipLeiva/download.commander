@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   API_KEY_STORAGE_KEY,
+  EXPORT_FORMAT,
   STORAGE_KEY,
   changeTarget,
   defaultConfig,
+  exportSettings,
+  importSettings,
   loadSettings,
   profileKey,
   resetSettings,
@@ -12,7 +15,8 @@ import {
   type KeyValueStore,
 } from '../lib/settings';
 import { cleanUrl } from '../lib/args';
-import { parseMetadataReply } from '../lib/gemini';
+import { parseMetadataReply, summariseInfo } from '../lib/gemini';
+import { HISTORY_LIMIT, addEntry, parseHistory, type HistoryEntry } from '../lib/history';
 
 const store = (init: Record<string, string> = {}): KeyValueStore & { data: Map<string, string> } => {
   const data = new Map(Object.entries(init));
@@ -162,5 +166,68 @@ describe('parseMetadataReply', () => {
   it('throws on replies without JSON', () => {
     expect(() => parseMetadataReply('no json here')).toThrow();
     expect(() => parseMetadataReply('{broken')).toThrow();
+  });
+});
+
+describe('export and import', () => {
+  it('round-trips options and paths but never the API key or the URL', () => {
+    const s = loadSettings(store(), store(), 'linux');
+    const edited = {
+      ...s,
+      config: { ...s.config, url: 'https://example.com/v', apiKey: 'secret-key', videoQuality: '720' as const, rateLimit: '1M' },
+    };
+    const text = exportSettings(edited);
+    expect(text).not.toContain('secret-key');
+    expect(text).not.toContain('example.com');
+    const current = { ...s, config: { ...s.config, url: 'https://keep.me/', apiKey: 'mine' } };
+    const imported = importSettings(text, current);
+    expect(imported.config.videoQuality).toBe('720');
+    expect(imported.config.rateLimit).toBe('1M');
+    expect(imported.config.url).toBe('https://keep.me/');
+    expect(imported.config.apiKey).toBe('mine');
+  });
+  it('rejects foreign files and sanitises bad values', () => {
+    const s = loadSettings(store(), store(), 'linux');
+    expect(() => importSettings('{"a":1}', s)).toThrow(/not a Download Commander/);
+    expect(() => importSettings('nope', s)).toThrow();
+    const bad = JSON.stringify({
+      format: EXPORT_FORMAT,
+      version: 1,
+      os: 'linux',
+      config: { videoQuality: '9999', playlistMode: 'x', cookiesBrowser: 'evil' },
+    });
+    const c = importSettings(bad, s).config;
+    expect([c.videoQuality, c.playlistMode, c.cookiesBrowser]).toEqual(['best', 'default', 'none']);
+  });
+});
+
+describe('history', () => {
+  const e = (url: string, command = 'c'): HistoryEntry => ({ at: 1, url, command, via: 'copy' });
+  it('puts repeats on top, caps the length and ignores bad storage', () => {
+    let list: HistoryEntry[] = [];
+    list = addEntry(list, e('a'));
+    list = addEntry(list, e('b'));
+    list = addEntry(list, e('a'));
+    expect(list.map((x) => x.url)).toEqual(['a', 'b']);
+    for (let i = 0; i < 40; i++) list = addEntry(list, e(`u${i}`));
+    expect(list).toHaveLength(HISTORY_LIMIT);
+    expect(parseHistory('{bad')).toEqual([]);
+    expect(parseHistory(JSON.stringify([{ at: 1 }, e('ok')]))).toEqual([e('ok')]);
+  });
+});
+
+describe('summariseInfo', () => {
+  it('keeps only known fields from yt-dlp JSON and passes plain text through', () => {
+    const json = JSON.stringify({
+      title: 'Song (Official Video)',
+      uploader: 'Band',
+      formats: [{ big: 'x'.repeat(5000) }],
+      webpage_url: 'https://x',
+    });
+    const out = summariseInfo(json);
+    expect(out).toContain('Song (Official Video)');
+    expect(out).not.toContain('formats');
+    expect(summariseInfo('Title - Artist')).toBe('Title - Artist');
+    expect(summariseInfo('   ')).toBe('');
   });
 });
