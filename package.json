@@ -8,6 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "start": "node server/index.ts",
+    "dev:server": "node server/index.ts",
     "test": "vitest run"
   },
   "dependencies": {
