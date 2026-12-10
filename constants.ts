@@ -15,7 +15,8 @@ export const WINDOWS_OUTPUT_FOLDER: string = import.meta.env.VITE_WINDOWS_OUTPUT
 // ./c/downloads/yt-dlp.exe -x --audio-format mp3 --embed-thumbnail --embed-metadata --ffmpeg-location "C:\ffmpeg\bin\ffmpeg.exe" --output "C:\Users\yourname\Music\%(title)s.%(ext)s" "URL"
 export const DEFAULT_OUTPUT_TEMPLATE = '%(title)s.%(ext)s';
 
-export const TOOLTIP_CLASSES = "absolute -top-10 left-1/2 transform -translate-x-1/2 px-2 py-1 bg-black text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none";
+export const TOOLTIP_CLASSES =
+  'absolute -top-10 left-1/2 transform -translate-x-1/2 px-2 py-1 bg-black text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none';
 
 export const BROWSERS = [
   { value: 'none', label: 'No Cookies (Default)' },

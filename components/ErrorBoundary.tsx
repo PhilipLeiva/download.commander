@@ -20,9 +20,17 @@ export default class ErrorBoundary extends React.Component<{ children: React.Rea
           <h1 className="text-xl font-bold text-red-400">Something went wrong</h1>
           <pre className="text-xs text-slate-300 whitespace-pre-wrap break-words">{this.state.error.message}</pre>
           <div className="flex gap-2">
-            <button onClick={() => this.setState({ error: null })} className="px-3 py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-sm cursor-pointer">Try again</button>
             <button
-              onClick={() => { localStorage.removeItem('dl-commander-config'); location.reload(); }}
+              onClick={() => this.setState({ error: null })}
+              className="px-3 py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-sm cursor-pointer"
+            >
+              Try again
+            </button>
+            <button
+              onClick={() => {
+                localStorage.removeItem('dl-commander-config');
+                location.reload();
+              }}
               className="px-3 py-1.5 rounded bg-red-700 hover:bg-red-600 text-sm cursor-pointer"
             >
               Reset saved settings and reload

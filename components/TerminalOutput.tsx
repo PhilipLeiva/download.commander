@@ -52,10 +52,7 @@ const TerminalOutput: React.FC<TerminalOutputProps> = ({ config, os, winTerminal
           disabled={isPlaceholder(command)}
           className={`
             flex items-center space-x-2 px-3 py-1 rounded text-xs font-medium transition-colors
-            ${copied 
-              ? 'bg-green-500/20 text-green-400' 
-              : 'bg-slate-700 text-slate-300 hover:bg-slate-600 hover:text-white'
-            }
+            ${copied ? 'bg-green-500/20 text-green-400' : 'bg-slate-700 text-slate-300 hover:bg-slate-600 hover:text-white'}
             ${isPlaceholder(command) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
           `}
         >
@@ -69,9 +66,7 @@ const TerminalOutput: React.FC<TerminalOutputProps> = ({ config, os, winTerminal
         <div className="flex">
           <span className="text-green-400 mr-2">➜</span>
           <span className="text-blue-400 mr-2">~</span>
-          <code className="text-slate-100 whitespace-pre-wrap break-all selection:bg-blue-500/30">
-            {command}
-          </code>
+          <code className="text-slate-100 whitespace-pre-wrap break-all selection:bg-blue-500/30">{command}</code>
         </div>
       </div>
     </div>

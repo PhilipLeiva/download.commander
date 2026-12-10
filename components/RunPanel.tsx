@@ -23,8 +23,14 @@ const RunPanel: React.FC<{ config: CommandConfig }> = ({ config }) => {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    fetchHealth(ctrl.signal).then((h) => { setHealth(h); if (h) listFiles().then(setFiles); });
-    return () => { ctrl.abort(); sourceRef.current?.close(); };
+    fetchHealth(ctrl.signal).then((h) => {
+      setHealth(h);
+      if (h) listFiles().then(setFiles);
+    });
+    return () => {
+      ctrl.abort();
+      sourceRef.current?.close();
+    };
   }, []);
 
   useEffect(() => {
@@ -49,7 +55,10 @@ const RunPanel: React.FC<{ config: CommandConfig }> = ({ config }) => {
         es.close();
         listFiles().then(setFiles);
       });
-      es.onerror = () => { es.close(); setStatus((s) => (s === 'running' ? 'failed' : s)); };
+      es.onerror = () => {
+        es.close();
+        setStatus((s) => (s === 'running' ? 'failed' : s));
+      };
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to start');
     }
@@ -60,27 +69,46 @@ const RunPanel: React.FC<{ config: CommandConfig }> = ({ config }) => {
     <div className="mt-6 bg-slate-800/50 rounded-xl border border-slate-700 p-4 text-left">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs text-slate-400">
-          <span className="font-semibold text-slate-200">Run in container</span>
-          {' '}· yt-dlp {health.ytDlp ?? 'not found'} · files are saved to <code className="font-mono">{health.hostDownloadDir ?? health.downloadDir}</code>
-          {status && <> · <span className={STATUS_STYLE[status]}>{status}</span></>}
+          <span className="font-semibold text-slate-200">Run in container</span> · yt-dlp {health.ytDlp ?? 'not found'} · files are saved to{' '}
+          <code className="font-mono">{health.hostDownloadDir ?? health.downloadDir}</code>
+          {status && (
+            <>
+              {' '}
+              · <span className={STATUS_STYLE[status]}>{status}</span>
+            </>
+          )}
         </div>
         {running ? (
-          <button onClick={() => jobId && cancelJob(jobId)} className="flex items-center gap-2 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold cursor-pointer">
+          <button
+            onClick={() => jobId && cancelJob(jobId)}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold cursor-pointer"
+          >
             <HiStop className="w-4 h-4" /> Cancel
           </button>
         ) : (
-          <button onClick={run} disabled={!config.url.trim()} className="flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
+          <button
+            onClick={run}
+            disabled={!config.url.trim()}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          >
             <HiPlay className="w-4 h-4" /> Run here
           </button>
         )}
       </div>
       <p className="mt-2 text-[11px] text-slate-500">
-        {health.hostDownloadDir?.startsWith('.') ? 'That folder is next to compose.yaml on your computer. ' : 'That folder is on your computer. '}
+        {health.hostDownloadDir?.startsWith('.')
+          ? 'That folder is next to compose.yaml on your computer. '
+          : 'That folder is on your computer. '}
         You can also save any file from the list below.
       </p>
       {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
       {lines.length > 0 && (
-        <pre ref={logRef} className="mt-3 max-h-72 overflow-auto bg-slate-950 rounded-lg p-3 text-xs font-mono text-slate-300 whitespace-pre-wrap break-all">{lines.join('\n')}</pre>
+        <pre
+          ref={logRef}
+          className="mt-3 max-h-72 overflow-auto bg-slate-950 rounded-lg p-3 text-xs font-mono text-slate-300 whitespace-pre-wrap break-all"
+        >
+          {lines.join('\n')}
+        </pre>
       )}
       {files.length > 0 && (
         <div className="mt-4">
@@ -88,10 +116,14 @@ const RunPanel: React.FC<{ config: CommandConfig }> = ({ config }) => {
           <ul className="space-y-1 max-h-48 overflow-auto">
             {files.map((f) => (
               <li key={f.path} className="flex items-center justify-between gap-3 text-xs bg-slate-900/60 rounded px-3 py-1.5">
-                <span className="truncate text-slate-300" title={f.path}>{f.path}</span>
+                <span className="truncate text-slate-300" title={f.path}>
+                  {f.path}
+                </span>
                 <span className="shrink-0 flex items-center gap-3 text-slate-500">
                   {(f.size / 1_048_576).toFixed(1)} MB
-                  <a href={fileUrl(f.path)} download className="text-emerald-400 hover:underline">Download</a>
+                  <a href={fileUrl(f.path)} download className="text-emerald-400 hover:underline">
+                    Download
+                  </a>
                 </span>
               </li>
             ))}

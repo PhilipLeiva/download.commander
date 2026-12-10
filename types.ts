@@ -46,6 +46,17 @@ export interface MetadataFields {
 }
 
 export const EMPTY_METADATA: MetadataFields = {
-  title: '', artist: '', album_artist: '', album: '', track: '', disc: '', year: '',
-  genre: '', bpm: '', grouping: '', composer: '', copyright: '', description: '',
+  title: '',
+  artist: '',
+  album_artist: '',
+  album: '',
+  track: '',
+  disc: '',
+  year: '',
+  genre: '',
+  bpm: '',
+  grouping: '',
+  composer: '',
+  copyright: '',
+  description: '',
 };

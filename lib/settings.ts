@@ -74,8 +74,7 @@ const sanitizeProfiles = (raw: unknown): PathProfiles => {
   return out;
 };
 
-const pickOS = (v: unknown, detected: OS): OS =>
-  OSES.includes(v as OS) ? (v as OS) : OSES.includes(detected) ? detected : 'mac';
+const pickOS = (v: unknown, detected: OS): OS => (OSES.includes(v as OS) ? (v as OS) : OSES.includes(detected) ? detected : 'mac');
 const pickTerminal = (v: unknown): WindowsTerminal => (TERMINALS.includes(v as WindowsTerminal) ? (v as WindowsTerminal) : 'native');
 
 const safeParse = (text: string | null): unknown => {
@@ -125,7 +124,10 @@ export const saveSettings = (s: Settings, local: KeyValueStore, session: KeyValu
   const { apiKey, ...config } = s.config;
   const profiles = { ...s.profiles, [profileKey(s.os, s.terminal)]: pathsOf(s.config) };
   try {
-    local.setItem(STORAGE_KEY, JSON.stringify({ version: 2, os: s.os, terminal: s.terminal, config, profiles, rememberApiKey: s.rememberApiKey }));
+    local.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ version: 2, os: s.os, terminal: s.terminal, config, profiles, rememberApiKey: s.rememberApiKey }),
+    );
     local.removeItem(LEGACY_OS_KEY);
     local.removeItem(LEGACY_TERMINAL_KEY);
     if (s.rememberApiKey) {

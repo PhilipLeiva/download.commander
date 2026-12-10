@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { API_KEY_STORAGE_KEY, STORAGE_KEY, changeTarget, defaultConfig, loadSettings, profileKey, resetSettings, saveSettings, sanitizeConfig, type KeyValueStore } from '../lib/settings';
+import {
+  API_KEY_STORAGE_KEY,
+  STORAGE_KEY,
+  changeTarget,
+  defaultConfig,
+  loadSettings,
+  profileKey,
+  resetSettings,
+  saveSettings,
+  sanitizeConfig,
+  type KeyValueStore,
+} from '../lib/settings';
 import { cleanUrl } from '../lib/args';
 import { parseMetadataReply } from '../lib/gemini';
 
@@ -17,7 +28,10 @@ describe('loadSettings', () => {
     }
   });
   it('ignores values of the wrong type and unknown browsers', () => {
-    const c = sanitizeConfig({ binaryPath: 5, isAudioOnly: 'yes', cookiesBrowser: 'netscape; calc', embedMetadata: false, evil: 1 }, defaultConfig('mac', 'native'));
+    const c = sanitizeConfig(
+      { binaryPath: 5, isAudioOnly: 'yes', cookiesBrowser: 'netscape; calc', embedMetadata: false, evil: 1 },
+      defaultConfig('mac', 'native'),
+    );
     expect(c.binaryPath).toBe(defaultConfig('mac', 'native').binaryPath);
     expect(c.isAudioOnly).toBe(true);
     expect(c.cookiesBrowser).toBe('none');
@@ -63,7 +77,17 @@ describe('saveSettings', () => {
     expect(loadSettings(local, store(), 'mac').config.apiKey).toBe('secret');
   });
   it('does not throw when storage is unavailable', () => {
-    const broken: KeyValueStore = { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); }, removeItem: () => { throw new Error('x'); } };
+    const broken: KeyValueStore = {
+      getItem: () => {
+        throw new Error('x');
+      },
+      setItem: () => {
+        throw new Error('x');
+      },
+      removeItem: () => {
+        throw new Error('x');
+      },
+    };
     expect(() => saveSettings(loadSettings(broken, broken, 'mac'), broken, broken)).not.toThrow();
   });
 });

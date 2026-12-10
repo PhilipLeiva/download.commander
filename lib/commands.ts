@@ -13,7 +13,12 @@ export const buildYtDlpCommand = (config: CommandConfig, os: OS, winTerminal: Wi
     if (config.cookiesBrowser !== 'none' && !BROWSERS.some((b) => b.value === config.cookiesBrowser)) {
       throw new ShellQuoteError('Unknown browser selected for cookies.');
     }
-    const args = buildYtDlpArgs({ ...config, ffmpegPath: config.ffmpegPath ?? '', outputPath: config.outputPath ?? '', separator: shell === 'cmd' || shell === 'powershell' ? '\\' : '/' });
+    const args = buildYtDlpArgs({
+      ...config,
+      ffmpegPath: config.ffmpegPath ?? '',
+      outputPath: config.outputPath ?? '',
+      separator: shell === 'cmd' || shell === 'powershell' ? '\\' : '/',
+    });
     const words = args.map((a) => (typeof a === 'string' ? a : quoteArg(a.value, shell)));
     return [quoteProgram((config.binaryPath ?? '').trim() || 'yt-dlp', shell), ...words].join(' ');
   } catch (e) {
@@ -60,11 +65,7 @@ export const buildFfmpegTokens = (
 };
 
 /** Plain-text form, used for copying and tests. */
-export const buildFfmpegCommand = (
-  inputFilename: string,
-  metadata: Record<string, string>,
-  shell: ShellKind,
-): string => {
+export const buildFfmpegCommand = (inputFilename: string, metadata: Record<string, string>, shell: ShellKind): string => {
   const result = buildFfmpegTokens(inputFilename, metadata, shell);
   return 'error' in result ? result.error : result.tokens.map((t) => t.text).join(' ');
 };
