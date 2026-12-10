@@ -17,10 +17,13 @@ export interface CommandConfig {
 
 export type PresetType = 'mp3' | 'video' | 'custom';
 
+export type Theme = 'system' | 'vivid' | 'dark';
+export const THEMES: Theme[] = ['system', 'vivid', 'dark'];
+
 /** Everything the user can configure in the UI (persisted in the browser). */
 export interface AppConfig extends CommandConfig {
   apiKey: string;
-  darkMode: boolean;
+  theme: Theme;
 }
 
 export interface PathSettings {

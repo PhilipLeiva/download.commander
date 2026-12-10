@@ -59,6 +59,17 @@ describe('loadSettings', () => {
   });
 });
 
+describe('theme migration', () => {
+  it('maps the old darkMode boolean to a theme', () => {
+    const d = defaultConfig('mac', 'native');
+    expect(sanitizeConfig({ darkMode: true }, d).theme).toBe('dark');
+    expect(sanitizeConfig({ darkMode: false }, d).theme).toBe('vivid');
+    expect(sanitizeConfig({}, d).theme).toBe('system');
+    expect(sanitizeConfig({ theme: 'dark', darkMode: false }, d).theme).toBe('dark');
+    expect(sanitizeConfig({ theme: 'neon' }, d).theme).toBe('system');
+  });
+});
+
 describe('saveSettings', () => {
   it('keeps the API key out of the settings blob and in session storage by default', () => {
     const local = store();

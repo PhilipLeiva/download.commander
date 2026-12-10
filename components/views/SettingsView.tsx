@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { HiCog6Tooth, HiCommandLine, HiMoon, HiShieldCheck, HiSparkles } from 'react-icons/hi2';
 import { BROWSERS, type OS, type WindowsTerminal } from '../../constants';
-import type { AppConfig } from '../../types';
+import type { AppConfig, Theme } from '../../types';
 import Checkbox from '../Checkbox';
 
 const TEMPLATE_VARIABLES = [
@@ -86,15 +86,21 @@ const SettingsView: React.FC<SettingsViewProps> = ({
           <HiMoon className="w-5 h-5" />
           <h3 className="font-semibold text-sm uppercase tracking-wider">Appearance</h3>
         </div>
-        <div className="space-y-2">
-          <Checkbox
-            panel
-            accent="blue"
-            checked={config.darkMode}
-            onChange={(v) => updateConfig('darkMode', v)}
-            label="Dark Mode"
-            description="Dims the background for a more focused, darker experience."
-          />
+        <div>
+          <label htmlFor="theme-select" className="block text-xs font-semibold text-slate-400 mb-2">
+            Theme
+          </label>
+          <select
+            id="theme-select"
+            value={config.theme}
+            onChange={(e) => updateConfig('theme', e.target.value as Theme)}
+            className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-blue-500 focus:outline-none"
+          >
+            <option value="system">Match system</option>
+            <option value="vivid">Vivid</option>
+            <option value="dark">Dark (dimmed background)</option>
+          </select>
+          <p className="text-[11px] text-slate-400 mt-1">Match system follows your operating system's light or dark setting.</p>
         </div>
       </div>
 
