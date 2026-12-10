@@ -1,7 +1,8 @@
 // Pure settings logic: defaults, validation of stored data, per-target path profiles, (de)serialisation.
 // No React and no direct browser globals, so it can be unit tested.
 import { BROWSERS, DEFAULT_OUTPUT_TEMPLATE, getDefaultsForOS, type OS, type WindowsTerminal } from '../constants';
-import { THEMES, type AppConfig, type PathSettings, type Theme } from '../types';
+import { DEFAULT_EXTRAS } from './args';
+import { PLAYLIST_MODES, THEMES, VIDEO_CONTAINERS, VIDEO_QUALITIES, type AppConfig, type PathSettings, type Theme } from '../types';
 
 export const STORAGE_KEY = 'dl-commander-config';
 export const API_KEY_STORAGE_KEY = 'dl-commander-api-key';
@@ -43,6 +44,7 @@ export const defaultConfig = (os: OS, terminal: WindowsTerminal): AppConfig => (
   cookiesBrowser: 'none',
   useQuickJS: false,
   enableRemoteSolvers: false,
+  ...DEFAULT_EXTRAS,
   hasConfirmedInstall: false,
   apiKey: '',
   theme: 'system',
@@ -63,6 +65,9 @@ export const sanitizeConfig = (raw: unknown, defaults: AppConfig): AppConfig => 
   if (typeof raw.theme !== 'string' && typeof raw.darkMode === 'boolean') out.theme = raw.darkMode ? 'dark' : 'vivid';
   if (!THEMES.includes(out.theme as Theme)) out.theme = 'system';
   if (!BROWSERS.some((b) => b.value === out.cookiesBrowser)) out.cookiesBrowser = 'none';
+  if (!(VIDEO_QUALITIES as readonly unknown[]).includes(out.videoQuality)) out.videoQuality = 'best';
+  if (!(VIDEO_CONTAINERS as readonly unknown[]).includes(out.videoContainer)) out.videoContainer = 'auto';
+  if (!(PLAYLIST_MODES as readonly unknown[]).includes(out.playlistMode)) out.playlistMode = 'default';
   return out as unknown as AppConfig;
 };
 
@@ -158,4 +163,28 @@ export const changeTarget = (s: Settings, os: OS, terminal: WindowsTerminal): Se
 export const resetSettings = (s: Settings): Settings => {
   const { [profileKey(s.os, s.terminal)]: _dropped, ...profiles } = s.profiles;
   return { ...s, profiles, config: { ...defaultConfig(s.os, s.terminal), url: s.config.url, apiKey: s.config.apiKey } };
+};
+
+export const EXPORT_FORMAT = 'dl-commander-settings';
+
+/** Settings as a shareable JSON string. Never includes the API key or the current URL. */
+export const exportSettings = (s: Settings): string => {
+  const { apiKey: _key, url: _url, ...config } = s.config;
+  const profiles = { ...s.profiles, [profileKey(s.os, s.terminal)]: pathsOf(s.config) };
+  return JSON.stringify({ format: EXPORT_FORMAT, version: 1, os: s.os, terminal: s.terminal, config, profiles }, null, 2);
+};
+
+/** Apply an exported file on top of the current settings. Throws Error with a readable message on bad input. */
+export const importSettings = (text: string, current: Settings): Settings => {
+  const raw = safeParse(text);
+  if (!isRecord(raw) || raw.format !== EXPORT_FORMAT) throw new Error('This is not a Download Commander settings file.');
+  const os = pickOS(raw.os, current.os);
+  const terminal = pickTerminal(raw.terminal);
+  const defaults = { ...defaultConfig(os, terminal), url: current.config.url, apiKey: current.config.apiKey };
+  const profiles = sanitizeProfiles(raw.profiles);
+  let config = sanitizeConfig(raw.config, defaults);
+  config = { ...config, url: current.config.url, apiKey: current.config.apiKey };
+  const saved = profiles[profileKey(os, terminal)];
+  if (saved) config = { ...config, ...saved };
+  return { ...current, os, terminal, profiles, config };
 };

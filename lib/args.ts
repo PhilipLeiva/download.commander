@@ -1,10 +1,45 @@
 // Pure argument construction shared by the browser (command text) and the server (spawn argv).
 // Must not import anything that touches import.meta.env or the DOM: the Node server imports it too.
+import type { PlaylistMode, VideoContainer, VideoQuality } from '../types.ts';
 
 /** A plain string is a fixed flag; `{ value }` is user-controlled data that must be quoted for a shell. */
 export type Arg = string | { value: string };
 
-export interface YtDlpOptions {
+export interface YtDlpExtras {
+  videoQuality: VideoQuality;
+  videoContainer: VideoContainer;
+  playlistMode: PlaylistMode;
+  playlistItems: string;
+  subtitles: boolean;
+  subtitleLangs: string;
+  embedSubtitles: boolean;
+  sponsorBlock: boolean;
+  rateLimit: string;
+  useArchive: boolean;
+  proxy: string;
+}
+
+export const DEFAULT_EXTRAS: YtDlpExtras = {
+  videoQuality: 'best',
+  videoContainer: 'auto',
+  playlistMode: 'default',
+  playlistItems: '',
+  subtitles: false,
+  subtitleLangs: 'en',
+  embedSubtitles: false,
+  sponsorBlock: false,
+  rateLimit: '',
+  useArchive: false,
+  proxy: '',
+};
+
+// Validators for free-text options. Invalid values are left out of the command (the UI shows why).
+export const isValidPlaylistItems = (v: string) => v === '' || /^\d*(:\d*)?(:\d+)?(-\d+)?(,\d*(:\d*)?(:\d+)?(-\d+)?)*$/.test(v);
+export const isValidSubtitleLangs = (v: string) => /^[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8})*(,[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8})*)*$/.test(v);
+export const isValidRateLimit = (v: string) => v === '' || /^\d+(\.\d+)?[KMGkmg]?$/.test(v);
+export const isValidProxy = (v: string) => v === '' || /^(https?|socks4a?|socks5h?):\/\/[^\s"'`$;&|<>\\]+$/.test(v);
+
+export interface YtDlpOptions extends Partial<YtDlpExtras> {
   url: string;
   isAudioOnly: boolean;
   embedMetadata: boolean;
@@ -79,7 +114,27 @@ export const buildYtDlpArgs = (o: YtDlpOptions): Arg[] => {
   if (o.listFormats) {
     args.push('--list-formats');
   } else {
-    if (o.isAudioOnly) args.push('-x', '--audio-format', 'mp3');
+    if (o.isAudioOnly) {
+      args.push('-x', '--audio-format', 'mp3');
+    } else {
+      const q = o.videoQuality;
+      if (q && q !== 'best') args.push('-f', { value: `bv*[height<=${Number(q)}]+ba/b[height<=${Number(q)}]` });
+      if (o.videoContainer && o.videoContainer !== 'auto') args.push('--merge-output-format', o.videoContainer);
+      if (o.subtitles && o.subtitleLangs && isValidSubtitleLangs(o.subtitleLangs)) {
+        args.push('--write-subs', '--write-auto-subs', '--sub-langs', { value: o.subtitleLangs });
+        if (o.embedSubtitles) args.push('--embed-subs');
+      }
+    }
+    if (o.sponsorBlock) args.push('--sponsorblock-remove', 'sponsor');
+    if (o.playlistMode === 'single') args.push('--no-playlist');
+    else if (o.playlistMode === 'playlist') args.push('--yes-playlist');
+    if (o.playlistItems && isValidPlaylistItems(o.playlistItems)) args.push('--playlist-items', { value: o.playlistItems });
+    if (o.rateLimit && isValidRateLimit(o.rateLimit)) args.push('--limit-rate', { value: o.rateLimit });
+    if (o.proxy && isValidProxy(o.proxy)) args.push('--proxy', { value: o.proxy });
+    if (o.useArchive) {
+      const base = (o.outputPath || '.').replace(/[/\\]$/, '');
+      args.push('--download-archive', { value: `${base}${o.separator ?? '/'}archive.txt` });
+    }
     if (o.embedMetadata) args.push('--embed-metadata');
     if (o.embedThumbnail) args.push('--embed-thumbnail');
     if (o.ffmpegPath) args.push('--ffmpeg-location', { value: o.ffmpegPath });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { quoteArg, quoteProgram, ShellQuoteError, getShellKind } from '../lib/shell';
 import { buildFfmpegCommand, buildYtDlpCommand } from '../lib/commands';
+import { DEFAULT_EXTRAS } from '../lib/args';
 import type { CommandConfig } from '../types';
 
 const base: CommandConfig = {
@@ -18,6 +19,7 @@ const base: CommandConfig = {
   cookiesBrowser: 'none',
   useQuickJS: false,
   enableRemoteSolvers: false,
+  ...DEFAULT_EXTRAS,
 };
 
 describe('quoteArg', () => {
@@ -93,5 +95,50 @@ describe('buildFfmpegCommand', () => {
     expect(buildFfmpegCommand('in.mp3', { title: `It's "x" $(id)`, artist: '' }, 'posix')).toBe(
       `ffmpeg -i 'in.mp3' -metadata 'title=It'\\''s "x" $(id)' -c copy 'tagged_in.mp3'`,
     );
+  });
+});
+
+describe('extra yt-dlp options', () => {
+  const video = { ...base, isAudioOnly: false };
+  it('adds quality, container, playlist, subtitles, rate, proxy and archive', () => {
+    const cmd = buildYtDlpCommand(
+      {
+        ...video,
+        videoQuality: '1080',
+        videoContainer: 'mp4',
+        playlistMode: 'single',
+        playlistItems: '1-3,7',
+        subtitles: true,
+        subtitleLangs: 'en,de',
+        embedSubtitles: true,
+        sponsorBlock: true,
+        rateLimit: '2M',
+        proxy: 'socks5://127.0.0.1:9050',
+        useArchive: true,
+      },
+      'linux',
+      'native',
+    );
+    expect(cmd).toContain(`-f 'bv*[height<=1080]+ba/b[height<=1080]'`);
+    expect(cmd).toContain('--merge-output-format mp4');
+    expect(cmd).toContain('--no-playlist');
+    expect(cmd).toContain(`--playlist-items '1-3,7'`);
+    expect(cmd).toContain(`--write-subs --write-auto-subs --sub-langs 'en,de' --embed-subs`);
+    expect(cmd).toContain('--sponsorblock-remove sponsor');
+    expect(cmd).toContain(`--limit-rate '2M'`);
+    expect(cmd).toContain(`--proxy 'socks5://127.0.0.1:9050'`);
+    expect(cmd).toContain(`--download-archive '/home/u/Music/archive.txt'`);
+  });
+  it('leaves invalid free-text options out of the command', () => {
+    const cmd = buildYtDlpCommand(
+      { ...video, playlistItems: '1; rm -rf /', rateLimit: 'fast', proxy: 'http://a b', subtitles: true, subtitleLangs: 'en;calc' },
+      'linux',
+      'native',
+    );
+    expect(cmd).not.toMatch(/playlist-items|limit-rate|--proxy|sub-langs/);
+  });
+  it('ignores video-only options in audio mode', () => {
+    const cmd = buildYtDlpCommand({ ...base, videoQuality: '720', videoContainer: 'mkv', subtitles: true }, 'linux', 'native');
+    expect(cmd).not.toMatch(/height|merge-output|write-subs/);
   });
 });

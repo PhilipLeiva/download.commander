@@ -39,6 +39,17 @@ export const startJob = async (config: CommandConfig): Promise<{ id: string }> =
     useQuickJS: config.useQuickJS,
     enableRemoteSolvers: config.enableRemoteSolvers,
     outputTemplate: config.outputTemplate,
+    videoQuality: config.videoQuality,
+    videoContainer: config.videoContainer,
+    playlistMode: config.playlistMode,
+    playlistItems: config.playlistItems,
+    subtitles: config.subtitles,
+    subtitleLangs: config.subtitleLangs,
+    embedSubtitles: config.embedSubtitles,
+    sponsorBlock: config.sponsorBlock,
+    rateLimit: config.rateLimit,
+    useArchive: config.useArchive,
+    proxy: config.proxy,
   };
   const res = await fetch('/api/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
