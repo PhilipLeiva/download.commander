@@ -5,6 +5,9 @@ import type { PlaylistMode, VideoContainer, VideoQuality } from '../types.ts';
 /** A plain string is a fixed flag; `{ value }` is user-controlled data that must be quoted for a shell. */
 export type Arg = string | { value: string };
 
+/** Where the Music app watches for new files on macOS. $HOME is expanded by the shell that runs the command. */
+export const APPLE_MUSIC_FOLDER = '$HOME/Music/Music/Media/Automatically Add to Music.localized';
+
 export interface YtDlpExtras {
   videoQuality: VideoQuality;
   videoContainer: VideoContainer;
@@ -17,6 +20,7 @@ export interface YtDlpExtras {
   rateLimit: string;
   useArchive: boolean;
   proxy: string;
+  addToAppleMusic: boolean;
 }
 
 export const DEFAULT_EXTRAS: YtDlpExtras = {
@@ -31,6 +35,7 @@ export const DEFAULT_EXTRAS: YtDlpExtras = {
   rateLimit: '',
   useArchive: false,
   proxy: '',
+  addToAppleMusic: false,
 };
 
 // Validators for free-text options. Invalid values are left out of the command (the UI shows why).
@@ -51,6 +56,8 @@ export interface YtDlpOptions extends Partial<YtDlpExtras> {
   enableRemoteSolvers: boolean;
   /** Already validated against the allowed list; omit or 'none' for no cookies. */
   cookiesBrowser?: string;
+  /** Server-side path of a mounted cookies.txt; takes precedence over cookiesBrowser. */
+  cookiesFile?: string;
   /** Omit to let yt-dlp find ffmpeg on PATH. */
   ffmpegPath?: string;
   outputPath?: string;
@@ -107,7 +114,8 @@ export const cleanUrl = (url: string, strip: boolean): string => {
 
 export const buildYtDlpArgs = (o: YtDlpOptions): Arg[] => {
   const args: Arg[] = [];
-  if (o.cookiesBrowser && o.cookiesBrowser !== 'none') args.push('--cookies-from-browser', o.cookiesBrowser);
+  if (o.cookiesFile) args.push('--cookies', { value: o.cookiesFile });
+  else if (o.cookiesBrowser && o.cookiesBrowser !== 'none') args.push('--cookies-from-browser', o.cookiesBrowser);
   if (o.useQuickJS) args.push('--js-runtimes', 'quickjs');
   if (o.enableRemoteSolvers) args.push('--remote-components', 'ejs:github');
 
@@ -124,6 +132,10 @@ export const buildYtDlpArgs = (o: YtDlpOptions): Arg[] => {
         args.push('--write-subs', '--write-auto-subs', '--sub-langs', { value: o.subtitleLangs });
         if (o.embedSubtitles) args.push('--embed-subs');
       }
+    }
+    if (o.addToAppleMusic && o.isAudioOnly) {
+      // Fixed text on purpose: yt-dlp runs it through a shell, so no user input may go in here.
+      args.push('--exec', { value: `after_move:mv -n -- {} "${APPLE_MUSIC_FOLDER}/"` });
     }
     if (o.sponsorBlock) args.push('--sponsorblock-remove', 'sponsor');
     if (o.playlistMode === 'single') args.push('--no-playlist');
@@ -149,3 +161,22 @@ export const buildYtDlpArgs = (o: YtDlpOptions): Arg[] => {
 };
 
 export const argValues = (args: Arg[]): string[] => args.map((a) => (typeof a === 'string' ? a : a.value));
+
+/**
+ * Would running this URL with these options download a whole playlist? Used to ask before starting.
+ * A YouTube link that still carries `list` is a playlist to yt-dlp unless told otherwise; "Strip URL Parameters" removes `list` from watch links.
+ */
+export const looksLikePlaylist = (url: string, o: Pick<YtDlpOptions, 'stripUrlParams' | 'playlistMode' | 'playlistItems'>): boolean => {
+  if (o.playlistMode === 'single') return false;
+  if (o.playlistItems) return false; // the user already narrowed it
+  let u: URL;
+  try {
+    u = new URL(cleanUrl(url, o.stripUrlParams ?? true));
+  } catch {
+    return false;
+  }
+  if (o.playlistMode === 'playlist') return true;
+  const host = u.hostname.toLowerCase();
+  if (YOUTUBE_HOSTS.has(host)) return u.pathname === '/playlist' || u.searchParams.has('list');
+  return /\/(playlist|sets|album|albums)\//.test(u.pathname) || u.pathname.endsWith('/playlist');
+};

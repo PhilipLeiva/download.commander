@@ -3,10 +3,22 @@ import type { CommandConfig } from '../types';
 
 export interface Health {
   ok: boolean;
-  ytDlp: string | null;
-  downloadDir: string;
+  authRequired: boolean;
+  loggedIn: boolean;
+  ytDlp?: string | null;
+  downloadDir?: string;
   /** Folder on the user's machine that is mounted at downloadDir, if the compose file says so. */
-  hostDownloadDir: string | null;
+  hostDownloadDir?: string | null;
+  /** A cookies.txt is mounted in the container. */
+  cookiesFile?: boolean;
+}
+
+export interface JobSummary {
+  id: string;
+  url: string;
+  status: JobStatus;
+  startedAt: number;
+  exitCode: number | null;
 }
 
 export interface FileInfo {
@@ -28,7 +40,7 @@ export const fetchHealth = async (signal?: AbortSignal): Promise<Health | null> 
 };
 
 /** Only these fields are sent: paths and binaries are fixed by the container. */
-export const startJob = async (config: CommandConfig): Promise<{ id: string }> => {
+export const startJob = async (config: CommandConfig, useCookiesFile = false): Promise<{ id: string }> => {
   const body = {
     url: config.url,
     isAudioOnly: config.isAudioOnly,
@@ -50,6 +62,7 @@ export const startJob = async (config: CommandConfig): Promise<{ id: string }> =
     rateLimit: config.rateLimit,
     useArchive: config.useArchive,
     proxy: config.proxy,
+    useCookiesFile,
   };
   const res = await fetch('/api/jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
@@ -65,3 +78,25 @@ export const listFiles = async (): Promise<FileInfo[]> => {
 };
 
 export const fileUrl = (path: string) => `/api/file?path=${encodeURIComponent(path)}`;
+
+export const login = async (token: string): Promise<string | null> => {
+  const res = await fetch('/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+  if (res.ok) return null;
+  return ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`;
+};
+
+export const logout = () => fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+
+export const listJobs = async (): Promise<JobSummary[]> => {
+  const res = await fetch('/api/jobs');
+  return res.ok ? ((await res.json()) as JobSummary[]) : [];
+};
+
+export const getJobLog = async (id: string): Promise<string[]> => {
+  const res = await fetch(`/api/jobs/${id}`);
+  return res.ok ? (((await res.json()) as { lines: string[] }).lines ?? []) : [];
+};
