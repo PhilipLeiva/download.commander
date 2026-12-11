@@ -107,3 +107,4 @@ See [BACKLOG.md](BACKLOG.md). The API key is still stored in plain localStorage 
 - Quoting is allow-nothing-by-default: cmd.exe cannot escape `"` inside quotes, so such input is refused rather than half-escaped. Newlines and NULs are refused in every shell.
 - No backend: keeps the tool trivially hostable and private. The cost is that any AI key is held in the browser.
 - Command text is generated in the UI rather than executed, so the app has no ability to harm the machine; this changes if a desktop (Tauri) build with execution is added.
+- Distribution is limited to a static command builder and a self-hosted container; no hosted downloader, no prebuilt image or installer containing yt-dlp, no bundled yt-dlp in a desktop app. Full reasoning in [POSITIONING.md](POSITIONING.md).

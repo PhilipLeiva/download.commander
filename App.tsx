@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Footer from './components/Footer';
 import Header, { type View } from './components/Header';
 import GeneratorView from './components/views/GeneratorView';
 import HelpView from './components/views/HelpView';
@@ -61,6 +62,7 @@ const App = () => {
           )}
           {view === 'generator' && <GeneratorView config={config} updateConfig={updateConfig} os={os} terminal={terminal} />}
         </main>
+        <Footer />
       </div>
     </div>
   );

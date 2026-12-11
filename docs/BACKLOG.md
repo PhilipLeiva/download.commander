@@ -58,9 +58,9 @@ Size: S (under 1h), M (half a day), L (a day or more).
 | 33 | ✅ Playlist handling options | M | `--yes-playlist`/`--no-playlist`, `--playlist-items`. |
 | 34 | ✅ More yt-dlp options | M | Subtitles, SponsorBlock, rate limit, `--download-archive`, proxy. |
 | 35 | ✅ Shareable config | S | Import/export settings as JSON. |
-| 36 | Tauri desktop app with in-app execution | L | Roadmap. Quoting (#3) is done; the container already provides in-app execution (#40), so reassess whether a desktop app is still wanted. Reassessed: the container covers in-app execution, so recommend dropping this unless native file access or an installer is needed. Awaiting a decision. |
+| 36 | ✅ Tauri desktop app with in-app execution | L | Roadmap. Quoting (#3) is done; the container already provides in-app execution (#40), so reassess whether a desktop app is still wanted. Reassessed: the container covers in-app execution, so recommend dropping this unless native file access or an installer is needed. Closed: decided not to build it for now (see [POSITIONING.md](POSITIONING.md)); the container covers running downloads, and a desktop build adds signing and support cost for no legal benefit. Never bundle yt-dlp if revisited. |
 | 37 | ✅ "Add to Apple Music" post-download move (macOS) | M | Roadmap. |
-| 38 | Hosted demo (static) | S | Only after #1; Pages/Workers static deploy. Not done: publishing is an outward-facing step that needs an explicit go-ahead and a choice of host. |
+| 38 | Hosted demo (static) | S | Only after #1; Pages/Workers static deploy. Hosting is decided: a static build only, as a private artifact first. Responsible-use copy is in place (footer, README, POSITIONING.md). Not published yet: waiting for an explicit go-ahead. |
 | 39 | ✅ Replace AI metadata guesswork | M | The prompt only sends the URL, so the model cannot know the title. Fetch real metadata (`yt-dlp --dump-json` output pasted by the user) and ask the model to clean it up. |
 | 40 | ✅ Docker/compose with in-container yt-dlp and run panel | L | Done: `Dockerfile`, `compose.yaml`, `server/`, `components/RunPanel.tsx`. |
 | 41 | ✅ Container: job history and persistence | M | Jobs live in memory; persist to a volume and list past downloads and files. |

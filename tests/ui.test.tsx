@@ -142,3 +142,11 @@ describe('more options', () => {
     expect(screen.getByText(/Recent \(1\)/)).toBeTruthy();
   });
 });
+
+describe('responsible-use notice', () => {
+  it('is on the page and the URL hint is not tied to one site', () => {
+    render(<App />);
+    expect(screen.getByText(/only builds/i).textContent).toMatch(/right to download/);
+    expect(document.body.textContent).not.toMatch(/YouTube URL here/);
+  });
+});

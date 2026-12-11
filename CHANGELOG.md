@@ -20,6 +20,10 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - AI Metadata batch mode (up to 10 links).
 - "Add to Apple Music after download" checkbox (macOS, audio).
 
+### Changed (positioning)
+- Added a responsible-use notice (page footer and README) and `docs/POSITIONING.md`; wording is now neutral instead of YouTube/music-first (URL placeholder, cookies help text).
+- Dropped the Tauri desktop app from the roadmap.
+
 ### Fixed
 - Cancelling a container job now stops ffmpeg and other child processes too; compose runs an init process to reap them.
 

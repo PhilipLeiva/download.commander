@@ -14,12 +14,17 @@
 
 * [Why Download Commander?](#why-download-commander)
 * [Key Features](#-key-features)
+* [Responsible use](#️-responsible-use)
 * [Roadmap](#️-roadmap)
 * [Workflow](#️-workflow)
 * [Run with Docker](#-run-with-docker)
 * [Local Setup](#️-local-setup)
 * [Contributing](#-contributing)
 * [License](#license)
+
+## ⚖️ Responsible use
+
+Download Commander is a command builder. It writes a `yt-dlp` command for you to review and run; it does not download anything itself, and this project does not host, store or distribute any media or any copy of `yt-dlp`. Use it only for content you have the right to download: your own uploads, public-domain or Creative Commons material, or material the law and the site's terms allow you to save. What you download and how you use it is your responsibility. This is an independent project, not affiliated with `yt-dlp`, YouTube or any other site, provided as is with no warranty (see [LICENSE](LICENSE)). Why the project is shaped this way, and what it will not become, is in [docs/POSITIONING.md](docs/POSITIONING.md).
 
 ## 🤔 Why Download Commander?
 
@@ -36,7 +41,7 @@ Built with React and Vite, Download Commander is a modern tool designed to strea
   * Automatically fetches rich metadata (title, artist, album, genre, etc.) for any given media URL using the Gemini API.
   * Generates the `ffmpeg` command to embed the fetched metadata directly into your downloaded files.
 * **Advanced Troubleshooting Solvers:**
-  * Easily solve common "Sign in to confirm you’re not a bot" errors by using cookies from your logged-in browser.
+  * Reuse your browser login for content your account can already access.
   * Fix JavaScript and signature-related errors with one-click toggles for `QuickJS` and remote component solvers.
 * **Cross-Platform Support:** Generate commands tailored for **macOS**, **Windows (CMD, PowerShell, WSL)**, and **Linux**.
 * **Flexible Output Configuration:**
@@ -48,7 +53,7 @@ Built with React and Vite, Download Commander is a modern tool designed to strea
 
 Here are some of the planned features and improvements for future versions of Download Commander:
 
-*   **Cross-Platform Desktop App with Tauri:** (under review: the Docker setup now covers running downloads from the app)
+*   **Cross-Platform Desktop App with Tauri:** (decided against for now; see [docs/POSITIONING.md](docs/POSITIONING.md). The Docker setup covers running downloads locally.)
     *   Package the existing web application into a native desktop app for macOS, Windows, and Linux using Tauri.
     *   This will provide a more integrated, offline-first experience, removing the need to run the app in a local development server.
     *   Benefits include a smaller bundle size, improved performance, and enhanced security.
