@@ -4,6 +4,7 @@ import { GEMINI_MODEL, type OS, type WindowsTerminal } from '../../constants';
 import { buildFfmpegTokens, type TokenKind } from '../../lib/commands';
 import { fetchMetadataSuggestions, summariseInfo } from '../../lib/gemini';
 import { cleanUrl } from '../../lib/args';
+import BatchMetadata from '../BatchMetadata';
 import { ShellQuoteError, getShellKind, quoteArg } from '../../lib/shell';
 import type { AppConfig, MetadataFields } from '../../types';
 
@@ -171,6 +172,7 @@ const MetadataView: React.FC<MetadataViewProps> = ({
           </div>
         </div>
       </div>
+      <BatchMetadata config={config} setMetadata={setMetadata} />
     </div>
   );
 };

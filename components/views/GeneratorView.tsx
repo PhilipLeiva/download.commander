@@ -190,6 +190,14 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
             label="Embed Thumbnail"
             disabled={config.listFormats}
           />
+          {os === 'mac' && (
+            <Checkbox
+              checked={config.addToAppleMusic}
+              onChange={(v) => updateConfig('addToAppleMusic', v)}
+              label="Add to Apple Music after download"
+              disabled={config.listFormats || !config.isAudioOnly}
+            />
+          )}
           <Checkbox checked={config.stripUrlParams} onChange={(v) => updateConfig('stripUrlParams', v)} label="Strip URL Parameters" />
           <Checkbox checked={config.listFormats} onChange={(v) => updateConfig('listFormats', v)} label="List All Formats" />
         </div>

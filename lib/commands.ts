@@ -15,6 +15,7 @@ export const buildYtDlpCommand = (config: CommandConfig, os: OS, winTerminal: Wi
     }
     const args = buildYtDlpArgs({
       ...config,
+      addToAppleMusic: config.addToAppleMusic && os === 'mac',
       ffmpegPath: config.ffmpegPath ?? '',
       outputPath: config.outputPath ?? '',
       separator: shell === 'cmd' || shell === 'powershell' ? '\\' : '/',

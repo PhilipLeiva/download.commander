@@ -142,3 +142,14 @@ describe('extra yt-dlp options', () => {
     expect(cmd).not.toMatch(/height|merge-output|write-subs/);
   });
 });
+
+describe('Apple Music option', () => {
+  const audio = { ...base, addToAppleMusic: true };
+  it('moves the file after download, on macOS audio only', () => {
+    const mac = buildYtDlpCommand(audio, 'mac', 'native');
+    expect(mac).toContain(`--exec 'after_move:mv -n -- {} "$HOME/Music/Music/Media/Automatically Add to Music.localized/"'`);
+    expect(buildYtDlpCommand(audio, 'linux', 'native')).not.toContain('--exec');
+    expect(buildYtDlpCommand(audio, 'windows', 'native')).not.toContain('--exec');
+    expect(buildYtDlpCommand({ ...audio, isAudioOnly: false }, 'mac', 'native')).not.toContain('--exec');
+  });
+});
