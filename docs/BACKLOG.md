@@ -73,7 +73,21 @@ Size: S (under 1h), M (half a day), L (a day or more).
 | 48 | ✅ Container: cancel only kills yt-dlp, not its ffmpeg child | S | Verify process-group cleanup. |
 | 49 | ✅ Container-aware UX | S | The page said nothing about how copying a command and Run here differ, and Settings paths silently did nothing for Run here. Done: header badge, a notice explaining both ways, a Settings banner with "(copied command only)" tags, container-aware Help. |
 
+## P3: media player, playlists, saved history
+
+Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). Not started.
+
+| # | Item | Size | Notes |
+|---|------|------|-------|
+| 50 | Container: inline streaming endpoint and play button | M | Range requests, media-extension allow-list, `nosniff`, CSP sandbox; HTML/SVG never rendered. |
+| 51 | Mini-player, queue, Media Session, resume position | M | Playback continues across tabs; media keys. |
+| 52 | Non-container: play local files (picker, drop, optional folder memory) | M | Same player; works in the static page and demo. |
+| 53 | Playlists with M3U8 export/import | M | Server-side in the container, browser-side otherwise; "playlist from this download". |
+| 54 | Lookups and saved history | M | `--dump-single-json` lookup, titles and thumbnails, pin, option snapshots, "Keep history" setting. |
+| 55 | Player extras (optional) | L | ffmpeg remux for unsupported formats, cover art, delete files, opt-in embed preview. |
+
 ## Decisions needed
 
+- **Media scope (items 50 to 55):** lightweight player versus mini media server; embed preview yes or no; history on server or browser. See the end of [MEDIA_PLAN.md](MEDIA_PLAN.md).
 - **Git history (item 4):** rewrite and force-push `master` to replace the personal author identity, or leave it. Existing clones and forks would need to re-clone.
 - **Gemini integration (items 1, 39):** keep a bring-your-own-key client-side feature, or drop AI metadata entirely.
