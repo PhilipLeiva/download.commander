@@ -10,7 +10,7 @@ import { buildYtDlpCommand } from '../../lib/commands';
 import RunPanel from '../RunPanel';
 import TerminalOutput from '../TerminalOutput';
 
-const PLACEHOLDER_EXAMPLES = ['YouTube', 'TikTok', 'Twitter', 'Instagram', 'Facebook', 'Vimeo', 'Snapchat'];
+const PLACEHOLDER_EXAMPLES = ['video', 'audio', 'lecture', 'podcast', 'talk', 'playlist'];
 const shimmerClasses = 'bg-[length:200%_100%] animate-[shimmer_2s_ease-in-out_1]';
 
 interface GeneratorViewProps {

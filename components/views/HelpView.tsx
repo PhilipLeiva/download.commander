@@ -111,13 +111,13 @@ const HelpView: React.FC<HelpViewProps> = ({ os, onConfirmInstall }) => (
             <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-700/50">
               <h4 className="font-semibold text-slate-200 text-sm mb-2">Authentication Errors</h4>
               <p className="text-xs text-slate-400 mb-2">
-                If you see errors like "Sign in to confirm you’re not a bot" or content is unavailable:
+                If a site asks you to sign in to something your account is allowed to watch, yt-dlp can reuse your browser login:
               </p>
               <ol className="list-decimal list-inside text-xs text-slate-400 space-y-1">
                 <li>
                   Go to <strong>Settings</strong>.
                 </li>
-                <li>Under "Authentication", select the browser where you are logged into YouTube (e.g., Chrome).</li>
+                <li>Under "Authentication", select the browser where you are logged in (e.g., Chrome).</li>
               </ol>
             </div>
             <div className="bg-slate-900/50 p-4 rounded-lg border border-slate-700/50">

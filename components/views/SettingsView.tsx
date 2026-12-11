@@ -181,7 +181,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
           {/* Cookies Selection */}
           <div>
             <label htmlFor="cookies-select" className="block text-xs font-semibold text-slate-400 mb-2">
-              SOLVE: "Sign in to confirm you’re not a bot"
+              Use your browser login (for content you can already access)
             </label>
             <select
               id="cookies-select"
