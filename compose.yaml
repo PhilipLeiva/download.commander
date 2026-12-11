@@ -1,6 +1,8 @@
 # Run:   docker compose up --build
 # Open:  http://localhost:8080
 # Files are saved to ./downloads next to this file (change with DOWNLOADS_DIR=/some/folder).
+# Optional: AUTH_TOKEN=... requires a sign-in; put a cookies.txt in ./cookies (or COOKIES_DIR) for sites that need a login.
+# Update yt-dlp: npm run docker:update
 services:
   app:
     image: dl-commander
@@ -14,14 +16,26 @@ services:
       - '127.0.0.1:8080:8080'
     volumes:
       - ${DOWNLOADS_DIR:-./downloads}:/downloads
+      # Read-only. The app only reads cookies.txt from here when you tick "Use cookies.txt".
+      - ${COOKIES_DIR:-./cookies}:/cookies:ro
+      # Job history survives restarts.
+      - data:/data
     environment:
       # Display only: tells the UI which folder on your computer /downloads is mapped to.
       HOST_DOWNLOAD_HINT: ${DOWNLOADS_DIR:-./downloads}
       MAX_RUNNING_JOBS: ${MAX_RUNNING_JOBS:-2}
+      DATA_DIR: /data
+      COOKIES_FILE: /cookies/cookies.txt
+      # Empty means no sign-in. Set a long random value if anyone else can reach the port.
+      AUTH_TOKEN: ${AUTH_TOKEN:-}
     restart: unless-stopped
+    init: true # reaps ffmpeg and other child processes left behind by a cancelled job
     read_only: true
     tmpfs:
       - /tmp:exec,mode=1777 # yt-dlp unpacks itself here, so it must be executable
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+
+volumes:
+  data:

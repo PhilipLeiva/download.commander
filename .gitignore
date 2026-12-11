@@ -31,3 +31,7 @@ coverage
 
 # Container downloads
 downloads
+
+# Cookie files are credentials
+cookies/*
+!cookies/.gitkeep

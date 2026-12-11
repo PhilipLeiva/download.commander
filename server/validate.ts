@@ -25,7 +25,9 @@ const text = (v: unknown, name: string, valid: (s: string) => boolean): string =
   return v;
 };
 
-export const parseRunRequest = (body: unknown): YtDlpOptions => {
+export type RunRequest = YtDlpOptions & { useCookiesFile: boolean };
+
+export const parseRunRequest = (body: unknown): RunRequest => {
   if (typeof body !== 'object' || body === null) throw new ValidationError('Body must be a JSON object');
   const b = body as Record<string, unknown>;
 
@@ -54,6 +56,7 @@ export const parseRunRequest = (body: unknown): YtDlpOptions => {
     useQuickJS: bool(b.useQuickJS, 'useQuickJS'),
     enableRemoteSolvers: bool(b.enableRemoteSolvers, 'enableRemoteSolvers'),
     outputTemplate: template,
+    useCookiesFile: bool(b.useCookiesFile, 'useCookiesFile'),
     videoQuality: oneOf(b.videoQuality, VIDEO_QUALITIES, 'best', 'videoQuality'),
     videoContainer: oneOf(b.videoContainer, VIDEO_CONTAINERS, 'auto', 'videoContainer'),
     playlistMode: oneOf(b.playlistMode, PLAYLIST_MODES, 'default', 'playlistMode'),
