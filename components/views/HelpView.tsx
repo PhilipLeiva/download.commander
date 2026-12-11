@@ -36,11 +36,12 @@ const InstallList: React.FC<{ os: OS }> = ({ os }) => {
 };
 
 interface HelpViewProps {
+  container: boolean;
   os: OS;
   onConfirmInstall: () => void;
 }
 
-const HelpView: React.FC<HelpViewProps> = ({ os, onConfirmInstall }) => (
+const HelpView: React.FC<HelpViewProps> = ({ container, os, onConfirmInstall }) => (
   <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
     <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-8">
       <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
@@ -50,7 +51,33 @@ const HelpView: React.FC<HelpViewProps> = ({ os, onConfirmInstall }) => (
 
       <div className="space-y-8">
         <section>
-          <h3 className="text-lg font-semibold text-blue-400 mb-3 border-b border-slate-700 pb-2">1. Install Dependencies</h3>
+          <h3 className="text-lg font-semibold text-slate-200 mb-3 border-b border-slate-700 pb-2">Two ways to use Download Commander</h3>
+          <div className="bg-slate-900/50 rounded-lg p-4 border border-slate-700/50 space-y-2 text-sm text-slate-300">
+            <p>
+              <span className="font-semibold">Command builder (this page alone):</span> you copy the command and run it in your own
+              terminal. You install <span className="font-mono">yt-dlp</span> and <span className="font-mono">ffmpeg</span> yourself (steps
+              1 and 2 below).
+            </p>
+            <p>
+              <span className="font-semibold">With the Docker container:</span> the same page also shows a <strong>Run here</strong> button.
+              The container has its own yt-dlp, ffmpeg and deno, runs the download for you, and saves to a folder next to{' '}
+              <span className="font-mono">compose.yaml</span>, so you can skip steps 1 and 2. You can still copy the command to use in your
+              own terminal.
+            </p>
+            {container ? (
+              <p className="text-emerald-400">
+                You are using the container now: nothing needs installing on this computer to use Run here.
+              </p>
+            ) : (
+              <p className="text-slate-400">This page is not connected to a container, so it only builds commands.</p>
+            )}
+          </div>
+        </section>
+
+        <section>
+          <h3 className="text-lg font-semibold text-blue-400 mb-3 border-b border-slate-700 pb-2">
+            1. Install Dependencies{container ? ' (only to run commands in your own terminal)' : ''}
+          </h3>
           <div className="bg-slate-900/50 rounded-lg p-4 border border-slate-700/50">
             <InstallList os={os} />
           </div>

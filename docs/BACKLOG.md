@@ -71,6 +71,7 @@ Size: S (under 1h), M (half a day), L (a day or more).
 | 46 | ✅ Container: yt-dlp update strategy | S | Image pins at build time; document or automate rebuilds (scheduled CI build, or `yt-dlp -U` into a volume). |
 | 47 | ✅ Container: server tests and CI image build | M | Integration test with a fake `YTDLP_BIN`; build the image in CI. |
 | 48 | ✅ Container: cancel only kills yt-dlp, not its ffmpeg child | S | Verify process-group cleanup. |
+| 49 | ✅ Container-aware UX | S | The page said nothing about how copying a command and Run here differ, and Settings paths silently did nothing for Run here. Done: header badge, a notice explaining both ways, a Settings banner with "(copied command only)" tags, container-aware Help. |
 
 ## Decisions needed
 

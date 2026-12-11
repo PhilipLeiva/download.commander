@@ -5,7 +5,6 @@ import { looksLikePlaylist } from '../lib/args';
 import { latestProgress, ytDlpAgeDays } from '../lib/progress';
 import {
   cancelJob,
-  fetchHealth,
   fileUrl,
   getJobLog,
   listFiles,
@@ -30,8 +29,12 @@ const STATUS_STYLE: Record<JobStatus, string> = {
 const OLD_YTDLP_DAYS = 90;
 
 /** Shown only when the app is served by the container server (GET /api/health succeeds). */
-const RunPanel: React.FC<{ config: CommandConfig; onRun?: () => void }> = ({ config, onRun }) => {
-  const [health, setHealth] = useState<Health | null>(null);
+const RunPanel: React.FC<{ config: CommandConfig; health: Health | null | undefined; reload: () => void; onRun?: () => void }> = ({
+  config,
+  health,
+  reload,
+  onRun,
+}) => {
   const [jobId, setJobId] = useState<string | null>(null);
   const [status, setStatus] = useState<JobStatus | null>(null);
   const [lines, setLines] = useState<string[]>([]);
@@ -51,26 +54,12 @@ const RunPanel: React.FC<{ config: CommandConfig; onRun?: () => void }> = ({ con
     listJobs().then(setPast);
   };
 
-  const loadHealth = (signal?: AbortSignal) =>
-    fetchHealth(signal).then((h) => {
-      setHealth(h);
-      if (h?.loggedIn) refresh();
-    });
-
+  // Once signed in (or when no sign-in is needed), load the file list and past runs; close the log stream on unmount.
+  const ready = Boolean(health?.loggedIn);
   useEffect(() => {
-    const ctrl = new AbortController();
-    fetchHealth(ctrl.signal).then((h) => {
-      setHealth(h);
-      if (h?.loggedIn) {
-        listFiles().then(setFiles);
-        listJobs().then(setPast);
-      }
-    });
-    return () => {
-      ctrl.abort();
-      sourceRef.current?.close();
-    };
-  }, []);
+    if (ready) refresh();
+  }, [ready]);
+  useEffect(() => () => sourceRef.current?.close(), []);
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
@@ -88,7 +77,7 @@ const RunPanel: React.FC<{ config: CommandConfig; onRun?: () => void }> = ({ con
       const err = await login(token);
       if (err) return setLoginError(err);
       setToken('');
-      await loadHealth();
+      reload();
     };
     return (
       <form onSubmit={submit} className="mt-6 bg-slate-800/50 rounded-xl border border-slate-700 p-4 text-left">
@@ -174,8 +163,8 @@ const RunPanel: React.FC<{ config: CommandConfig; onRun?: () => void }> = ({ con
     <div className="mt-6 bg-slate-800/50 rounded-xl border border-slate-700 p-4 text-left">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs text-slate-400">
-          <span className="font-semibold text-slate-200">Run in container</span> · yt-dlp {health.ytDlp ?? 'not found'} · files are saved to{' '}
-          <code className="font-mono">{health.hostDownloadDir ?? health.downloadDir}</code>
+          <span className="font-semibold text-slate-200">Run here (in the container)</span> · yt-dlp {health.ytDlp ?? 'not found'} · files
+          are saved to <code className="font-mono">{health.hostDownloadDir ?? health.downloadDir}</code>
           {status && (
             <>
               {' '}
@@ -221,11 +210,12 @@ const RunPanel: React.FC<{ config: CommandConfig; onRun?: () => void }> = ({ con
         {health.hostDownloadDir?.startsWith('.')
           ? 'That folder is next to compose.yaml on your computer. '
           : 'That folder is on your computer. '}
-        You can also save any file from the list below.
+        Run here uses the options above and the output template, but not the Target or path settings, because the container has its own
+        yt-dlp and ffmpeg. You can also save any file from the list below.
         {health.authRequired && (
           <>
             {' '}
-            <button onClick={() => logout().then(() => loadHealth())} className="underline hover:text-slate-200 cursor-pointer">
+            <button onClick={() => logout().then(reload)} className="underline hover:text-slate-200 cursor-pointer">
               Sign out
             </button>
           </>

@@ -20,6 +20,9 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - AI Metadata batch mode (up to 10 links).
 - "Add to Apple Music after download" checkbox (macOS, audio).
 
+### Added (container UX)
+- The page now says whether it is connected to a container (header badge), explains the two ways to use a command (copy to your own terminal, or Run here), tags the Settings that only affect the copied command, and the Help page explains when nothing needs installing.
+
 ### Added (demo)
 - `npm run build:demo`: a static demo build for hosting (relative paths, no env files read, no AI tab or file export), plus a `claude:search` description in `index.html`.
 

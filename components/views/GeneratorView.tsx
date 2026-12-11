@@ -7,7 +7,9 @@ import Checkbox from '../Checkbox';
 import HistoryPanel from '../HistoryPanel';
 import { useHistory } from '../../hooks/useHistory';
 import { buildYtDlpCommand } from '../../lib/commands';
+import ModeNotice from '../ModeNotice';
 import RunPanel from '../RunPanel';
+import type { Health } from '../../lib/runner';
 import TerminalOutput from '../TerminalOutput';
 
 const PLACEHOLDER_EXAMPLES = ['video', 'audio', 'lecture', 'podcast', 'talk', 'playlist'];
@@ -18,9 +20,11 @@ interface GeneratorViewProps {
   updateConfig: <K extends keyof AppConfig>(key: K, value: AppConfig[K]) => void;
   os: OS;
   terminal: WindowsTerminal;
+  health: Health | null | undefined;
+  reloadHealth: () => void;
 }
 
-const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os, terminal }) => {
+const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os, terminal, health, reloadHealth }) => {
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [isShimmering, setIsShimmering] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
@@ -194,7 +198,7 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
             <Checkbox
               checked={config.addToAppleMusic}
               onChange={(v) => updateConfig('addToAppleMusic', v)}
-              label="Add to Apple Music after download"
+              label={health ? 'Add to Apple Music after download (copied command only)' : 'Add to Apple Music after download'}
               disabled={config.listFormats || !config.isAudioOnly}
             />
           )}
@@ -207,6 +211,7 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
       {/* Output Section */}
       <div className="lg:col-span-12">
         <section>
+          <ModeNotice health={health} />
           <div className="relative group">
             <TerminalOutput config={config} os={os} winTerminal={terminal} onCopy={(c) => record(config.url, c, 'copy')} />
             <div className="absolute top-2 right-2 text-slate-400 opacity-50 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
@@ -223,7 +228,12 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
               </div>
             </div>
           </div>
-          <RunPanel config={config} onRun={() => record(config.url, buildYtDlpCommand(config, os, terminal), 'run')} />
+          <RunPanel
+            config={config}
+            health={health}
+            reload={reloadHealth}
+            onRun={() => record(config.url, buildYtDlpCommand(config, os, terminal), 'run')}
+          />
           <HistoryPanel history={history} onUse={(u) => updateConfig('url', u)} onClear={clear} />
         </section>
       </div>

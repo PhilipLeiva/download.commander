@@ -8,9 +8,11 @@ interface HeaderProps {
   view: View;
   setView: (view: View) => void;
   hasConfirmedInstall: boolean;
+  /** Served by the container: nothing to install on this computer. */
+  container: boolean;
 }
 
-const Header: React.FC<HeaderProps> = ({ view, setView, hasConfirmedInstall }) => (
+const Header: React.FC<HeaderProps> = ({ view, setView, hasConfirmedInstall, container }) => (
   <header className="mb-12 text-center md:text-left md:flex md:items-end md:justify-between border-b border-slate-700/50 pb-8">
     <div>
       <h1 className="text-4xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">
@@ -21,7 +23,12 @@ const Header: React.FC<HeaderProps> = ({ view, setView, hasConfirmedInstall }) =
       </p>
     </div>
     <div className="mt-4 md:mt-0 flex flex-col items-end gap-3">
-      {hasConfirmedInstall ? (
+      {container ? (
+        <div className="flex items-center space-x-2 text-xs font-mono text-slate-400 bg-slate-800/50 px-3 py-1 rounded-full border border-slate-700">
+          <span className="w-2 h-2 rounded-full bg-green-500"></span>
+          <span>Container connected</span>
+        </div>
+      ) : hasConfirmedInstall ? (
         <div className="flex items-center space-x-2 text-xs font-mono text-slate-400 bg-slate-800/50 px-3 py-1 rounded-full border border-slate-700">
           <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
           <span>yt-dlp ready</span>
