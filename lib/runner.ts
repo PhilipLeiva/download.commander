@@ -1,4 +1,5 @@
 // Browser-side client for the container API (server/index.ts).
+import { IS_DEMO } from '../constants';
 import type { CommandConfig } from '../types';
 
 export interface Health {
@@ -30,6 +31,7 @@ export interface FileInfo {
 export type JobStatus = 'running' | 'done' | 'failed' | 'cancelled';
 
 export const fetchHealth = async (signal?: AbortSignal): Promise<Health | null> => {
+  if (IS_DEMO) return null; // static demo: there is no server
   try {
     const res = await fetch('/api/health', { signal });
     if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return null;

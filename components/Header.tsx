@@ -1,4 +1,5 @@
 import React from 'react';
+import { IS_DEMO } from '../constants';
 import { HiCog6Tooth, HiQuestionMarkCircle, HiSparkles } from 'react-icons/hi2';
 
 export type View = 'generator' | 'settings' | 'metadata' | 'help';
@@ -43,14 +44,16 @@ const Header: React.FC<HeaderProps> = ({ view, setView, hasConfirmedInstall }) =
           <HiQuestionMarkCircle className="w-4 h-4" />
           <span className="font-medium text-sm">{view === 'help' ? 'Close Help' : 'Help'}</span>
         </button>
-        <button
-          onClick={() => setView(view === 'metadata' ? 'generator' : 'metadata')}
-          aria-pressed={view === 'metadata'}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border cursor-pointer ${view === 'metadata' ? 'bg-purple-600 border-purple-500 text-white shadow-lg shadow-purple-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
-        >
-          <HiSparkles className="w-4 h-4" />
-          <span className="font-medium text-sm">{view === 'metadata' ? 'Close AI Meta' : 'AI Metadata'}</span>
-        </button>
+        {!IS_DEMO && (
+          <button
+            onClick={() => setView(view === 'metadata' ? 'generator' : 'metadata')}
+            aria-pressed={view === 'metadata'}
+            className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border cursor-pointer ${view === 'metadata' ? 'bg-purple-600 border-purple-500 text-white shadow-lg shadow-purple-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
+          >
+            <HiSparkles className="w-4 h-4" />
+            <span className="font-medium text-sm">{view === 'metadata' ? 'Close AI Meta' : 'AI Metadata'}</span>
+          </button>
+        )}
         <button
           onClick={() => setView(view === 'settings' ? 'generator' : 'settings')}
           aria-pressed={view === 'settings'}

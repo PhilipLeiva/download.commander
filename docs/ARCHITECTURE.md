@@ -48,6 +48,10 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 
 `buildYtDlpArgs` (`lib/args.ts`) owns every flag. Fixed flags are plain strings; anything user-supplied is `{ value }` so shells quote it. Free-text options go through `isValid*` checks (playlist items, speed limit, proxy, subtitle languages): the browser builder silently omits invalid ones (the UI shows why), and the server (`server/validate.ts`) rejects them with 400. Enum options (quality, container, playlist mode) are checked against the lists in `types.ts`, which the server also imports, so the Docker runtime stage copies `types.ts`. Video-only options (quality, container, subtitles) are ignored in audio mode. The archive file is `archive.txt` inside the output folder.
 
+## Hosted demo build
+
+`npm run build:demo` (`vite build --mode demo`) writes a static build to `dist-demo/` for the hosted demo. In demo mode `vite.config.ts` sets relative asset paths (`base: './'`), turns `IS_DEMO` on (`constants.ts`), and sets `envDir: false` so **no `.env*` file is read**: `VITE_*` values are inlined into the bundle, and a developer's `.env.local` holds personal paths. The demo hides the AI Metadata tab, the Gemini key and the settings export (the hosting frame blocks outside requests and file downloads), skips the container health check and adds a footer line. Before publishing, scan the bundle for personal strings, for example `grep -c "<your username>" dist-demo/assets/*.js`. The demo is published as a private artifact first; sharing is the owner's choice. Never use a normal `npm run build` output for the demo.
+
 ## Settings export
 
 `exportSettings` / `importSettings` (`lib/settings.ts`) write and read a JSON file (`format: dl-commander-settings`). The API key and the current URL are never exported, and an import is passed through the same type checks as stored settings, so a hand-edited file cannot inject unknown values.
