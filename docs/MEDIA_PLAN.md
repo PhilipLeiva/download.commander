@@ -94,7 +94,7 @@ Order: 50, 51 and 52 can ship independently; 53 needs the player; 54 can run in 
 
 ## Decisions needed
 
-1. **Scope of the container library:** keep it a lightweight player (this plan), or lean toward a mini media server (scanning, tags, cover art)? Recommend lightweight and point heavy users to Jellyfin or Navidrome.
+1. **Scope of the container library: decided 2026-12-11, lightweight player.** No scanning, tag database or artist/album browsing. Heavy users mount the same downloads folder into Jellyfin or Navidrome (add a short docs paragraph with #50). The streaming endpoint and playlist storage are the same either way, so a scanner can be added later without rework.
 2. **Embed preview (B3):** allow an opt-in "preview this link" using the site's own embed, or never? Recommend later and opt-in only.
 3. **Where history lives for container users:** server (shared across devices, recommended) or browser only (simplest, today's behaviour)?
 4. **Audio-only first?** Most use is music; shipping audio (51 without video) first would trim scope. Video comes almost free with native elements, so recommend both.
