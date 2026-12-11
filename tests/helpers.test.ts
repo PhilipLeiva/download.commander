@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { latestProgress, parseProgress, ytDlpAgeDays } from '../lib/progress';
+import { looksLikePlaylist } from '../lib/args';
+import { MAX_BATCH_URLS, parseUrlList } from '../lib/urls';
+
+describe('parseProgress', () => {
+  it('reads percent, speed and ETA', () => {
+    expect(parseProgress('[download]  42.3% of ~ 5.00MiB at 1.20MiB/s ETA 00:03')).toEqual({
+      percent: 42.3,
+      speed: '1.20MiB/s',
+      eta: '00:03',
+    });
+    expect(parseProgress('[download] 100% of 5.00MiB in 00:04 at 1.2MiB/s')).toMatchObject({ percent: 100 });
+  });
+  it('ignores other lines and takes the newest from a log', () => {
+    expect(parseProgress('[youtube] Extracting URL')).toBeNull();
+    expect(parseProgress('[download] 250% of')).toBeNull();
+    expect(latestProgress(['[download]  10.0% of 1MiB', 'noise', '[download]  60.0% of 1MiB', 'tail'])?.percent).toBe(60);
+    expect(latestProgress([])).toBeNull();
+  });
+});
+
+describe('ytDlpAgeDays', () => {
+  it('counts days since the release date in the version', () => {
+    expect(ytDlpAgeDays('2026.12.01', new Date('2026-12-11T12:00:00Z'))).toBe(10);
+    expect(ytDlpAgeDays('nightly', new Date())).toBeNull();
+    expect(ytDlpAgeDays(null)).toBeNull();
+  });
+});
+
+describe('looksLikePlaylist', () => {
+  const o = { stripUrlParams: true, playlistMode: 'default' as const, playlistItems: '' };
+  it('flags playlist pages but not a video that happens to carry a list', () => {
+    expect(looksLikePlaylist('https://www.youtube.com/playlist?list=PL1', o)).toBe(true);
+    expect(looksLikePlaylist('https://www.youtube.com/watch?v=a&list=PL1', o)).toBe(false);
+    expect(looksLikePlaylist('https://www.youtube.com/watch?v=a&list=PL1', { ...o, stripUrlParams: false })).toBe(true); // yt-dlp takes the list
+    expect(looksLikePlaylist('https://soundcloud.com/artist/sets/mix', o)).toBe(true);
+    expect(looksLikePlaylist('https://example.com/video/1', o)).toBe(false);
+  });
+  it('respects the playlist options', () => {
+    const list = 'https://www.youtube.com/playlist?list=PL1';
+    expect(looksLikePlaylist(list, { ...o, playlistMode: 'single' })).toBe(false);
+    expect(looksLikePlaylist(list, { ...o, playlistItems: '1-3' })).toBe(false);
+    expect(looksLikePlaylist('https://example.com/v', { ...o, playlistMode: 'playlist' })).toBe(true);
+    expect(looksLikePlaylist('not a url', o)).toBe(false);
+  });
+});
+
+describe('parseUrlList', () => {
+  it('keeps unique http(s) links, counts the rest, and caps the length', () => {
+    const r = parseUrlList('https://a.b/1\nhttps://a.b/1\nftp://x.y\njunk, https://c.d/2');
+    expect(r.urls).toEqual(['https://a.b/1', 'https://c.d/2']);
+    expect(r.ignored).toBe(3);
+    const many = Array.from({ length: MAX_BATCH_URLS + 3 }, (_, i) => `https://a.b/${i}`).join('\n');
+    const m = parseUrlList(many);
+    expect(m.urls).toHaveLength(MAX_BATCH_URLS);
+    expect(m.truncated).toBe(true);
+  });
+});

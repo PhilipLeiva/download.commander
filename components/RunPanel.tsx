@@ -1,7 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { HiPlay, HiStop } from 'react-icons/hi2';
 import type { CommandConfig } from '../types';
-import { cancelJob, fetchHealth, fileUrl, listFiles, startJob, type FileInfo, type Health, type JobStatus } from '../lib/runner';
+import { looksLikePlaylist } from '../lib/args';
+import { latestProgress, ytDlpAgeDays } from '../lib/progress';
+import {
+  cancelJob,
+  fetchHealth,
+  fileUrl,
+  getJobLog,
+  listFiles,
+  listJobs,
+  login,
+  logout,
+  startJob,
+  type FileInfo,
+  type Health,
+  type JobStatus,
+  type JobSummary,
+} from '../lib/runner';
+import Checkbox from './Checkbox';
 
 const STATUS_STYLE: Record<JobStatus, string> = {
   running: 'text-yellow-400',
@@ -9,6 +26,8 @@ const STATUS_STYLE: Record<JobStatus, string> = {
   failed: 'text-red-400',
   cancelled: 'text-slate-400',
 };
+
+const OLD_YTDLP_DAYS = 90;
 
 /** Shown only when the app is served by the container server (GET /api/health succeeds). */
 const RunPanel: React.FC<{ config: CommandConfig; onRun?: () => void }> = ({ config, onRun }) => {
@@ -18,14 +37,34 @@ const RunPanel: React.FC<{ config: CommandConfig; onRun?: () => void }> = ({ con
   const [lines, setLines] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<FileInfo[]>([]);
+  const [past, setPast] = useState<JobSummary[]>([]);
+  const [useCookies, setUseCookies] = useState(false);
+  // The link and options the user was warned about; a different link or option set is a new question.
+  const [warnedKey, setWarnedKey] = useState<string | null>(null);
+  const [token, setToken] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
   const sourceRef = useRef<EventSource | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
+
+  const refresh = () => {
+    listFiles().then(setFiles);
+    listJobs().then(setPast);
+  };
+
+  const loadHealth = (signal?: AbortSignal) =>
+    fetchHealth(signal).then((h) => {
+      setHealth(h);
+      if (h?.loggedIn) refresh();
+    });
 
   useEffect(() => {
     const ctrl = new AbortController();
     fetchHealth(ctrl.signal).then((h) => {
       setHealth(h);
-      if (h) listFiles().then(setFiles);
+      if (h?.loggedIn) {
+        listFiles().then(setFiles);
+        listJobs().then(setPast);
+      }
     });
     return () => {
       ctrl.abort();
@@ -37,35 +76,100 @@ const RunPanel: React.FC<{ config: CommandConfig; onRun?: () => void }> = ({ con
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
   }, [lines]);
 
+  const requestKey = JSON.stringify([config.url, config.playlistMode, config.playlistItems, config.stripUrlParams]);
+  const confirmPlaylist = warnedKey === requestKey;
+
   if (!health) return null;
+
+  if (health.authRequired && !health.loggedIn) {
+    const submit = async (e: React.FormEvent) => {
+      e.preventDefault();
+      setLoginError(null);
+      const err = await login(token);
+      if (err) return setLoginError(err);
+      setToken('');
+      await loadHealth();
+    };
+    return (
+      <form onSubmit={submit} className="mt-6 bg-slate-800/50 rounded-xl border border-slate-700 p-4 text-left">
+        <label htmlFor="auth-token" className="block text-xs font-semibold text-slate-200 mb-1">
+          Sign in to run downloads in the container
+        </label>
+        <p className="text-xs text-slate-400 mb-2">This is the AUTH_TOKEN set in compose.yaml or your environment.</p>
+        <div className="flex gap-2">
+          <input
+            id="auth-token"
+            type="password"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            autoComplete="current-password"
+            className="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-emerald-500 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!token}
+            className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
+          >
+            Sign in
+          </button>
+        </div>
+        {loginError && (
+          <p role="alert" className="mt-2 text-sm text-red-400">
+            {loginError}
+          </p>
+        )}
+      </form>
+    );
+  }
+
+  const attach = (id: string) => {
+    sourceRef.current?.close();
+    const es = new EventSource(`/api/jobs/${id}/events`);
+    sourceRef.current = es;
+    es.addEventListener('line', (e) => setLines((prev) => [...prev.slice(-1999), JSON.parse((e as MessageEvent).data)]));
+    es.addEventListener('end', (e) => {
+      setStatus(JSON.parse((e as MessageEvent).data).status);
+      es.close();
+      refresh();
+    });
+    es.onerror = () => {
+      es.close();
+      setStatus((s) => (s === 'running' ? 'failed' : s));
+    };
+  };
 
   const run = async () => {
     setError(null);
     setLines([]);
+    setWarnedKey(null);
     try {
-      const { id } = await startJob(config);
+      const { id } = await startJob(config, useCookies && Boolean(health.cookiesFile));
       onRun?.();
       setJobId(id);
       setStatus('running');
-      sourceRef.current?.close();
-      const es = new EventSource(`/api/jobs/${id}/events`);
-      sourceRef.current = es;
-      es.addEventListener('line', (e) => setLines((prev) => [...prev.slice(-1999), JSON.parse((e as MessageEvent).data)]));
-      es.addEventListener('end', (e) => {
-        setStatus(JSON.parse((e as MessageEvent).data).status);
-        es.close();
-        listFiles().then(setFiles);
-      });
-      es.onerror = () => {
-        es.close();
-        setStatus((s) => (s === 'running' ? 'failed' : s));
-      };
+      attach(id);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to start');
     }
   };
 
+  const onRunClick = () => {
+    if (!confirmPlaylist && looksLikePlaylist(config.url, config)) return setWarnedKey(requestKey);
+    void run();
+  };
+
+  const showPast = async (j: JobSummary) => {
+    sourceRef.current?.close();
+    setJobId(j.id);
+    setStatus(j.status);
+    setError(null);
+    setLines(await getJobLog(j.id));
+    if (j.status === 'running') attach(j.id);
+  };
+
   const running = status === 'running';
+  const progress = running ? latestProgress(lines) : null;
+  const age = ytDlpAgeDays(health.ytDlp ?? null);
   return (
     <div className="mt-6 bg-slate-800/50 rounded-xl border border-slate-700 p-4 text-left">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -88,20 +192,59 @@ const RunPanel: React.FC<{ config: CommandConfig; onRun?: () => void }> = ({ con
           </button>
         ) : (
           <button
-            onClick={run}
+            onClick={onRunClick}
             disabled={!config.url.trim()}
             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
-            <HiPlay className="w-4 h-4" /> Run here
+            <HiPlay className="w-4 h-4" /> {confirmPlaylist ? 'Run the whole playlist' : 'Run here'}
           </button>
         )}
       </div>
+      {confirmPlaylist && (
+        <p role="alert" className="mt-2 text-sm text-yellow-400">
+          This link looks like a playlist, so every item in it will be downloaded. Choose "Only this video" or enter playlist items under
+          More options to limit it, or click the green button again to continue.
+        </p>
+      )}
+      {age !== null && age > OLD_YTDLP_DAYS && (
+        <p className="mt-2 text-xs text-yellow-400">
+          This yt-dlp is {age} days old. Sites change often, so downloads may fail. Update it with{' '}
+          <code className="font-mono">npm run docker:update</code>.
+        </p>
+      )}
+      {health.cookiesFile && (
+        <div className="mt-3">
+          <Checkbox checked={useCookies} onChange={setUseCookies} label="Use cookies.txt (for videos that need a login)" />
+        </div>
+      )}
       <p className="mt-2 text-xs text-slate-400">
         {health.hostDownloadDir?.startsWith('.')
           ? 'That folder is next to compose.yaml on your computer. '
           : 'That folder is on your computer. '}
         You can also save any file from the list below.
+        {health.authRequired && (
+          <>
+            {' '}
+            <button onClick={() => logout().then(() => loadHealth())} className="underline hover:text-slate-200 cursor-pointer">
+              Sign out
+            </button>
+          </>
+        )}
       </p>
+      {progress && (
+        <div className="mt-3">
+          <div className="flex justify-between text-xs text-slate-400 mb-1">
+            <span>{progress.percent.toFixed(1)}%</span>
+            <span>{[progress.speed, progress.eta && `ETA ${progress.eta}`].filter(Boolean).join(' · ')}</span>
+          </div>
+          <progress
+            value={progress.percent}
+            max={100}
+            aria-label="Download progress"
+            className="w-full h-2 [&::-webkit-progress-bar]:bg-slate-700 [&::-webkit-progress-value]:bg-emerald-500 [&::-moz-progress-bar]:bg-emerald-500 rounded"
+          />
+        </div>
+      )}
       {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
       {lines.length > 0 && (
         <pre
@@ -132,6 +275,27 @@ const RunPanel: React.FC<{ config: CommandConfig; onRun?: () => void }> = ({ con
             ))}
           </ul>
         </div>
+      )}
+      {past.length > 0 && (
+        <details className="mt-4">
+          <summary className="text-xs font-semibold text-slate-300 cursor-pointer select-none">Past runs ({past.length})</summary>
+          <ul className="mt-2 space-y-1 max-h-48 overflow-auto">
+            {past.map((j) => (
+              <li key={j.id} className="flex items-center justify-between gap-3 text-xs bg-slate-900/60 rounded px-3 py-1.5">
+                <span className="truncate text-slate-300" title={j.url}>
+                  {j.url}
+                </span>
+                <span className="shrink-0 flex items-center gap-3 text-slate-400">
+                  <span className={STATUS_STYLE[j.status]}>{j.status}</span>
+                  {new Date(j.startedAt).toLocaleString()}
+                  <button onClick={() => showPast(j)} className="text-emerald-400 hover:underline cursor-pointer">
+                    View log
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );
