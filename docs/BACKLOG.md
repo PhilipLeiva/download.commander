@@ -88,6 +88,6 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). Not started.
 
 ## Decisions needed
 
-- **Media scope (items 50 to 55):** lightweight player versus mini media server; embed preview yes or no; history on server or browser. See the end of [MEDIA_PLAN.md](MEDIA_PLAN.md).
+- **Media scope (items 50 to 55):** decided: lightweight player, not a media server. Still open: embed preview yes or no; history on server or browser. See the end of [MEDIA_PLAN.md](MEDIA_PLAN.md).
 - **Git history (item 4):** rewrite and force-push `master` to replace the personal author identity, or leave it. Existing clones and forks would need to re-clone.
 - **Gemini integration (items 1, 39):** keep a bring-your-own-key client-side feature, or drop AI metadata entirely.
