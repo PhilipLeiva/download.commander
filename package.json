@@ -19,7 +19,8 @@
     "test": "vitest run",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "docker:update": "docker compose build --no-cache --pull && docker compose up -d"
   },
   "dependencies": {
     "react": "^19.2.3",

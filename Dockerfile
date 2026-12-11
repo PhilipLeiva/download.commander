@@ -45,7 +45,7 @@ COPY lib ./lib
 COPY server ./server
 COPY --from=build /app/dist ./dist
 
-RUN mkdir /downloads && chown node:node /downloads
+RUN mkdir /downloads /data && chown node:node /downloads /data
 USER node
 ENV NODE_ENV=production \
     PORT=8080 \
@@ -55,7 +55,7 @@ ENV NODE_ENV=production \
     XDG_CACHE_HOME=/tmp/cache \
     DENO_DIR=/tmp/deno
 EXPOSE 8080
-VOLUME ["/downloads"]
+VOLUME ["/downloads", "/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 CMD ["node", "server/index.ts"]

@@ -1,0 +1,480 @@
+// API + static file server as a factory, so tests can start it with a fake yt-dlp.
+// Runs yt-dlp with an argv array (never through a shell). Node >= 22.18 runs .ts directly (type stripping).
+import { spawn, execFile, type ChildProcess } from 'node:child_process';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { readdir, realpath, stat } from 'node:fs/promises';
+import { basename, extname, join, normalize, relative, resolve, sep } from 'node:path';
+import { argValues, buildYtDlpArgs } from '../lib/args.ts';
+import { parseRunRequest } from './validate.ts';
+
+export interface ServerConfig {
+  port: number;
+  host: string;
+  downloadDir: string;
+  staticDir: string;
+  ytDlpBin: string;
+  /** Arguments placed before yt-dlp's own (used by tests to run a script through `node`). */
+  ytDlpPrefix: string[];
+  /** Shown in the UI: where downloadDir lives on the user's machine. */
+  hostDownloadHint: string;
+  maxRunning: number;
+  /** Hostnames the browser may use to reach this server (DNS-rebinding / cross-site protection). */
+  allowedHosts: string[];
+  /** If non-empty, the API requires signing in with this token. */
+  authToken: string;
+  /** Path of a mounted Netscape cookies file; used only when the request asks for it. */
+  cookiesFile: string;
+  /** Where job history is kept across restarts; empty disables persistence. */
+  dataDir: string;
+}
+
+export const configFromEnv = (env: NodeJS.ProcessEnv): ServerConfig => ({
+  port: Number(env.PORT ?? 8080),
+  host: env.HOST ?? '0.0.0.0',
+  downloadDir: resolve(env.DOWNLOAD_DIR ?? './downloads'),
+  staticDir: resolve(env.STATIC_DIR ?? './dist'),
+  ytDlpBin: env.YTDLP_BIN ?? 'yt-dlp',
+  ytDlpPrefix: [],
+  hostDownloadHint: env.HOST_DOWNLOAD_HINT ?? '',
+  maxRunning: Number(env.MAX_RUNNING_JOBS ?? 2),
+  allowedHosts: (env.ALLOWED_HOSTS ?? 'localhost,127.0.0.1,[::1]').split(',').map((h) => h.trim()),
+  authToken: env.AUTH_TOKEN ?? '',
+  cookiesFile: env.COOKIES_FILE ?? '',
+  dataDir: env.DATA_DIR ?? '',
+});
+
+const MAX_LOG_LINES = 5000;
+const SAVED_LOG_LINES = 300;
+const MAX_JOBS_KEPT = 50;
+const KILL_GRACE_MS = 5000;
+const COOKIE_NAME = 'dlc_session';
+
+type Status = 'running' | 'done' | 'failed' | 'cancelled';
+interface Job {
+  id: string;
+  url: string;
+  status: Status;
+  startedAt: number;
+  exitCode: number | null;
+  lines: string[];
+  child?: ChildProcess;
+  cancelRequested?: boolean;
+  listeners: Set<ServerResponse>;
+}
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json',
+  '.map': 'application/json',
+};
+
+const send = (res: ServerResponse, code: number, body: unknown, headers: Record<string, string> = {}) => {
+  res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers });
+  res.end(JSON.stringify(body));
+};
+
+const hostnameOf = (hostHeader: string | undefined) => (hostHeader ?? '').replace(/:\d+$/, '').toLowerCase();
+
+const readJson = (req: IncomingMessage): Promise<unknown> =>
+  new Promise((ok, fail) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    req.on('data', (c: Buffer) => {
+      size += c.length;
+      if (size > 16_384) {
+        fail(new Error('Request too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      try {
+        ok(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        fail(new Error('Invalid JSON'));
+      }
+    });
+    req.on('error', fail);
+  });
+
+const digest = (s: string) => createHash('sha256').update(s).digest();
+
+interface FileInfo {
+  path: string;
+  size: number;
+  modified: number;
+}
+
+const isStatus = (v: unknown): v is Status => v === 'running' || v === 'done' || v === 'failed' || v === 'cancelled';
+
+export interface App {
+  server: Server;
+  jobs: Map<string, Job>;
+  /** Stop all jobs (process groups) and close the server. */
+  close: () => Promise<void>;
+}
+
+export const createApp = (cfg: ServerConfig): App => {
+  const jobs = new Map<string, Job>();
+  const failedLogins: number[] = [];
+
+  // ---- persistence ----
+  const jobsFile = cfg.dataDir ? join(cfg.dataDir, 'jobs.json') : '';
+  const persist = () => {
+    if (!jobsFile) return;
+    try {
+      mkdirSync(cfg.dataDir, { recursive: true });
+      const data = [...jobs.values()].map((j) => ({
+        id: j.id,
+        url: j.url,
+        status: j.status,
+        startedAt: j.startedAt,
+        exitCode: j.exitCode,
+        lines: j.lines.slice(-SAVED_LOG_LINES),
+      }));
+      writeFileSync(`${jobsFile}.tmp`, JSON.stringify(data));
+      renameSync(`${jobsFile}.tmp`, jobsFile);
+    } catch (e) {
+      console.error('Could not save job history:', (e as Error).message);
+    }
+  };
+  if (jobsFile && existsSync(jobsFile)) {
+    try {
+      const raw: unknown = JSON.parse(readFileSync(jobsFile, 'utf8'));
+      for (const r of Array.isArray(raw) ? raw.slice(-MAX_JOBS_KEPT) : []) {
+        if (typeof r?.id !== 'string' || typeof r.url !== 'string' || !isStatus(r.status) || !/^[0-9a-f-]{36}$/.test(r.id)) continue;
+        const interrupted = r.status === 'running';
+        const lines: string[] = Array.isArray(r.lines) ? r.lines.filter((l: unknown) => typeof l === 'string') : [];
+        if (interrupted) lines.push('(interrupted: the server restarted while this was running)');
+        jobs.set(r.id, {
+          id: r.id,
+          url: r.url,
+          status: interrupted ? 'failed' : r.status,
+          startedAt: Number(r.startedAt) || 0,
+          exitCode: typeof r.exitCode === 'number' ? r.exitCode : null,
+          lines,
+          listeners: new Set(),
+        });
+      }
+    } catch {
+      // Unreadable history: start empty.
+    }
+  }
+
+  // ---- auth ----
+  const sessionValue = cfg.authToken ? createHmac('sha256', cfg.authToken).update('dl-commander-session').digest('hex') : '';
+  const cookieOf = (req: IncomingMessage): string => {
+    for (const part of (req.headers.cookie ?? '').split(';')) {
+      const [k, ...v] = part.trim().split('=');
+      if (k === COOKIE_NAME) return v.join('=');
+    }
+    return '';
+  };
+  const isAuthed = (req: IncomingMessage) => {
+    if (!cfg.authToken) return true;
+    const got = cookieOf(req);
+    return got.length === sessionValue.length && timingSafeEqual(Buffer.from(got), Buffer.from(sessionValue));
+  };
+  const cookieHeader = (value: string, maxAge: number) => `${COOKIE_NAME}=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
+
+  // ---- jobs ----
+  const originAllowed = (req: IncomingMessage) => {
+    if (!cfg.allowedHosts.includes(hostnameOf(req.headers.host))) return false;
+    const origin = req.headers.origin;
+    if (origin) {
+      try {
+        if (new URL(origin).host.toLowerCase() !== (req.headers.host ?? '').toLowerCase()) return false;
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const emit = (job: Job, event: string, data: unknown) => {
+    const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+    for (const l of job.listeners) l.write(msg);
+  };
+
+  const addLine = (job: Job, line: string) => {
+    if (!line) return;
+    job.lines.push(line);
+    if (job.lines.length > MAX_LOG_LINES) job.lines.shift();
+    emit(job, 'line', line);
+  };
+
+  const finish = (job: Job, status: Status, code: number | null) => {
+    if (job.status !== 'running') return;
+    job.status = status;
+    job.exitCode = code;
+    job.child = undefined;
+    emit(job, 'end', { status, exitCode: code });
+    for (const l of job.listeners) l.end();
+    job.listeners.clear();
+    const finished = [...jobs.values()].filter((j) => j.status !== 'running');
+    for (const j of finished.slice(0, Math.max(0, finished.length - MAX_JOBS_KEPT))) jobs.delete(j.id);
+    persist();
+  };
+
+  /** Signal yt-dlp and everything it started (ffmpeg, the PyInstaller child): they share a process group. */
+  const killGroup = (child: ChildProcess, signal: NodeJS.Signals) => {
+    if (child.pid === undefined) return;
+    try {
+      if (process.platform === 'win32') child.kill(signal);
+      else process.kill(-child.pid, signal);
+    } catch {
+      // Already gone.
+    }
+  };
+
+  const cancel = (job: Job) => {
+    const child = job.child;
+    if (!child) return;
+    job.cancelRequested = true;
+    killGroup(child, 'SIGTERM');
+    setTimeout(() => {
+      if (job.child === child) killGroup(child, 'SIGKILL');
+    }, KILL_GRACE_MS).unref();
+  };
+
+  const startJob = (body: unknown): Job => {
+    const { useCookiesFile, ...opts } = parseRunRequest(body); // throws on invalid input
+    if (useCookiesFile && !(cfg.cookiesFile && existsSync(cfg.cookiesFile))) throw new Error('No cookies file is mounted in the container');
+    const argv = [
+      ...cfg.ytDlpPrefix,
+      '--newline',
+      '--color',
+      'never',
+      ...argValues(
+        buildYtDlpArgs({
+          ...opts,
+          cookiesFile: useCookiesFile ? cfg.cookiesFile : undefined,
+          ffmpegPath: undefined,
+          outputPath: cfg.downloadDir,
+          separator: '/',
+        }),
+      ),
+    ];
+    const job: Job = {
+      id: randomUUID(),
+      url: opts.url,
+      status: 'running',
+      startedAt: Date.now(),
+      exitCode: null,
+      lines: [],
+      listeners: new Set(),
+    };
+    jobs.set(job.id, job);
+    addLine(job, `$ ${cfg.ytDlpBin} ${argv.slice(cfg.ytDlpPrefix.length).join(' ')}`);
+    const child = spawn(cfg.ytDlpBin, argv, {
+      cwd: cfg.downloadDir,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      shell: false,
+      detached: process.platform !== 'win32', // own process group, so cancel can stop ffmpeg too
+    });
+    job.child = child;
+    for (const stream of [child.stdout, child.stderr]) {
+      let tail = '';
+      stream.setEncoding('utf8');
+      stream.on('data', (chunk: string) => {
+        const parts = (tail + chunk).split(/\r?\n|\r/);
+        tail = parts.pop() ?? '';
+        parts.forEach((p) => addLine(job, p));
+      });
+      stream.on('end', () => addLine(job, tail));
+    }
+    child.on('error', (err) => {
+      addLine(job, `Failed to start: ${err.message}`);
+      finish(job, 'failed', null);
+    });
+    child.on('close', (code, signal) => {
+      if (signal || job.cancelRequested) finish(job, 'cancelled', null);
+      else finish(job, code === 0 ? 'done' : 'failed', code);
+    });
+    return job;
+  };
+
+  const summary = (j: Job) => ({ id: j.id, url: j.url, status: j.status, startedAt: j.startedAt, exitCode: j.exitCode });
+
+  // ---- files ----
+  const listFiles = async (): Promise<FileInfo[]> => {
+    const out: FileInfo[] = [];
+    const walk = async (dir: string, depth: number) => {
+      for (const e of await readdir(dir, { withFileTypes: true })) {
+        if (out.length >= 500) return;
+        const full = join(dir, e.name);
+        if (e.isDirectory() && depth < 4) await walk(full, depth + 1);
+        else if (e.isFile() && !e.name.endsWith('.part') && !e.name.endsWith('.ytdl')) {
+          const st = await stat(full);
+          out.push({ path: relative(cfg.downloadDir, full).split(sep).join('/'), size: st.size, modified: st.mtimeMs });
+        }
+      }
+    };
+    await walk(cfg.downloadDir, 0).catch(() => undefined);
+    return out.sort((a, b) => b.modified - a.modified);
+  };
+
+  const sendFile = async (res: ServerResponse, rel: string) => {
+    const target = resolve(cfg.downloadDir, rel);
+    let real: string;
+    try {
+      real = await realpath(target);
+    } catch {
+      return send(res, 404, { error: 'Not found' });
+    }
+    const root = await realpath(cfg.downloadDir);
+    if (!rel || !real.startsWith(root + sep) || !(await stat(real)).isFile()) return send(res, 404, { error: 'Not found' });
+    res.writeHead(200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Length': (await stat(real)).size,
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(basename(real))}`,
+      'X-Content-Type-Options': 'nosniff',
+    });
+    createReadStream(real).pipe(res);
+  };
+
+  // ---- routes ----
+  const versionCache: { ytDlp?: string } = {};
+  const probeVersion = () =>
+    new Promise<string | undefined>((ok) =>
+      execFile(cfg.ytDlpBin, [...cfg.ytDlpPrefix, '--version'], { timeout: 10_000 }, (e, out) => ok(e ? undefined : out.trim())),
+    );
+
+  const handleApi = async (req: IncomingMessage, res: ServerResponse, path: string) => {
+    const method = req.method ?? 'GET';
+    const authed = isAuthed(req);
+
+    if (path === '/api/health' && method === 'GET') {
+      if (!authed) return send(res, 200, { ok: true, authRequired: true, loggedIn: false });
+      versionCache.ytDlp ??= await probeVersion(); // retried on the next call while undefined
+      return send(res, 200, {
+        ok: true,
+        authRequired: Boolean(cfg.authToken),
+        loggedIn: true,
+        ytDlp: versionCache.ytDlp ?? null,
+        downloadDir: cfg.downloadDir,
+        hostDownloadDir: cfg.hostDownloadHint || null,
+        cookiesFile: Boolean(cfg.cookiesFile && existsSync(cfg.cookiesFile)),
+      });
+    }
+    if (path === '/api/login' && method === 'POST') {
+      if (!cfg.authToken) return send(res, 200, { ok: true });
+      if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
+        return send(res, 415, { error: 'Content-Type must be application/json' });
+      const now = Date.now();
+      while (failedLogins.length && now - failedLogins[0] > 60_000) failedLogins.shift();
+      if (failedLogins.length >= 5) return send(res, 429, { error: 'Too many attempts. Wait a minute.' });
+      let body: unknown;
+      try {
+        body = await readJson(req);
+      } catch (e) {
+        return send(res, 400, { error: (e as Error).message });
+      }
+      const token = typeof (body as { token?: unknown })?.token === 'string' ? (body as { token: string }).token : '';
+      if (!timingSafeEqual(digest(token), digest(cfg.authToken))) {
+        failedLogins.push(now);
+        return send(res, 401, { error: 'Wrong token' });
+      }
+      return send(res, 200, { ok: true }, { 'Set-Cookie': cookieHeader(sessionValue, 30 * 24 * 3600) });
+    }
+    if (path === '/api/logout' && method === 'POST') return send(res, 200, { ok: true }, { 'Set-Cookie': cookieHeader('', 0) });
+
+    if (!authed) return send(res, 401, { error: 'Sign in required' });
+
+    if (path === '/api/jobs' && method === 'GET') return send(res, 200, [...jobs.values()].map(summary).reverse());
+    if (path === '/api/jobs' && method === 'POST') {
+      if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
+        return send(res, 415, { error: 'Content-Type must be application/json' });
+      if ([...jobs.values()].filter((j) => j.status === 'running').length >= cfg.maxRunning)
+        return send(res, 429, { error: 'Too many running jobs' });
+      let body: unknown;
+      try {
+        body = await readJson(req);
+      } catch (e) {
+        return send(res, 400, { error: (e as Error).message });
+      }
+      try {
+        return send(res, 201, summary(startJob(body)));
+      } catch (e) {
+        return send(res, 400, { error: (e as Error).message });
+      }
+    }
+    if (path === '/api/files' && method === 'GET') return send(res, 200, await listFiles());
+    if (path === '/api/file' && method === 'GET') {
+      const rel = new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '';
+      return await sendFile(res, rel);
+    }
+    const m = path.match(/^\/api\/jobs\/([0-9a-f-]{36})(\/events)?$/);
+    const job = m ? jobs.get(m[1]) : undefined;
+    if (m && !job) return send(res, 404, { error: 'Unknown job' });
+    if (job && m![2] && method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+      for (const l of job.lines) res.write(`event: line\ndata: ${JSON.stringify(l)}\n\n`);
+      if (job.status !== 'running') {
+        res.write(`event: end\ndata: ${JSON.stringify({ status: job.status, exitCode: job.exitCode })}\n\n`);
+        return res.end();
+      }
+      job.listeners.add(res);
+      req.on('close', () => job.listeners.delete(res));
+      return;
+    }
+    if (job && !m![2] && method === 'GET') return send(res, 200, { ...summary(job), lines: job.lines });
+    if (job && !m![2] && method === 'DELETE') {
+      cancel(job);
+      return send(res, 202, summary(job));
+    }
+    return send(res, 404, { error: 'Not found' });
+  };
+
+  const serveStatic = (res: ServerResponse, path: string) => {
+    let rel: string;
+    try {
+      rel = decodeURIComponent(path);
+    } catch {
+      res.writeHead(400).end();
+      return;
+    }
+    let file = normalize(join(cfg.staticDir, rel));
+    if (file !== cfg.staticDir && !file.startsWith(cfg.staticDir + sep)) {
+      res.writeHead(403).end();
+      return;
+    }
+    if (!existsSync(file) || statSync(file).isDirectory()) file = join(cfg.staticDir, 'index.html'); // SPA fallback
+    if (!existsSync(file)) {
+      res.writeHead(404).end('Frontend not built. Run `npm run build`.');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream' });
+    createReadStream(file).pipe(res);
+  };
+
+  const server = createServer(async (req, res) => {
+    try {
+      if (!originAllowed(req)) return send(res, 403, { error: 'Host or origin not allowed' });
+      const path = new URL(req.url ?? '/', 'http://x').pathname;
+      if (path.startsWith('/api/')) return await handleApi(req, res, path);
+      if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed' });
+      serveStatic(res, path);
+    } catch (e) {
+      console.error(e);
+      if (!res.headersSent) send(res, 500, { error: 'Internal error' });
+    }
+  });
+
+  const close = () =>
+    new Promise<void>((ok) => {
+      for (const j of jobs.values()) if (j.child) killGroup(j.child, 'SIGTERM');
+      server.closeAllConnections();
+      server.close(() => ok());
+    });
+
+  return { server, jobs, close };
+};

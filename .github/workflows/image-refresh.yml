@@ -1,0 +1,16 @@
+name: Image refresh check
+
+# yt-dlp changes often because sites change. This builds the image against the newest yt-dlp release each week
+# (including its checksum check) so a broken upstream asset shows up here before it breaks a local rebuild.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build --no-cache --build-arg YTDLP_VERSION=latest -t dl-commander .
+      - run: docker run --rm --entrypoint yt-dlp dl-commander --version
