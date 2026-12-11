@@ -35,3 +35,4 @@ downloads
 # Cookie files are credentials
 cookies/*
 !cookies/.gitkeep
+dist-demo

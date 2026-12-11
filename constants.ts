@@ -1,3 +1,6 @@
+// True in the hosted demo build (`npm run build:demo`): a static page that only builds commands. It cannot reach other hosts or save files.
+export const IS_DEMO: boolean = import.meta.env.VITE_DEMO === 'true';
+
 // Defaults used when no .env.local is present (e.g. in the Docker image): rely on PATH, no ffmpeg
 // location flag, and the current directory for output.
 export const MACOS_DEFAULT_BINARY_PATH: string = import.meta.env.VITE_MACOS_DEFAULT_BINARY_PATH || 'yt-dlp';

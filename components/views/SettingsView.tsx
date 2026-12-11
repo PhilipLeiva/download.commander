@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { HiCog6Tooth, HiCommandLine, HiMoon, HiShieldCheck, HiSparkles } from 'react-icons/hi2';
-import { BROWSERS, type OS, type WindowsTerminal } from '../../constants';
+import { BROWSERS, IS_DEMO, type OS, type WindowsTerminal } from '../../constants';
 import type { AppConfig, Theme } from '../../types';
 import Checkbox from '../Checkbox';
 
@@ -133,42 +133,44 @@ const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* AI Configuration */}
-      <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
-        <div className="flex items-center gap-2 mb-4 text-purple-400">
-          <HiSparkles className="w-5 h-5" />
-          <h3 className="font-semibold text-sm uppercase tracking-wider">AI Configuration</h3>
-        </div>
-        <div>
-          <label htmlFor="api-key" className="block text-xs font-semibold text-slate-400 mb-2">
-            Gemini API Key
-          </label>
-          <input
-            id="api-key"
-            type="password"
-            value={config.apiKey}
-            onChange={(e) => updateConfig('apiKey', e.target.value)}
-            placeholder="Enter your Gemini API Key"
-            className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-purple-500 focus:outline-none"
-          />
-          <p className="text-xs text-slate-400 mt-1">
-            Required for AI Metadata features. The key is sent only to Google's API from your browser.
-          </p>
-          <div className="mt-2">
-            <Checkbox
-              panel
-              accent="blue"
-              checked={rememberApiKey}
-              onChange={setRememberApiKey}
-              label="Remember the key on this device"
-              description={
-                rememberApiKey
-                  ? 'Stored in this browser profile until you clear it.'
-                  : 'Kept for this browser tab only; forgotten when the tab closes.'
-              }
+      {!IS_DEMO && (
+        <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
+          <div className="flex items-center gap-2 mb-4 text-purple-400">
+            <HiSparkles className="w-5 h-5" />
+            <h3 className="font-semibold text-sm uppercase tracking-wider">AI Configuration</h3>
+          </div>
+          <div>
+            <label htmlFor="api-key" className="block text-xs font-semibold text-slate-400 mb-2">
+              Gemini API Key
+            </label>
+            <input
+              id="api-key"
+              type="password"
+              value={config.apiKey}
+              onChange={(e) => updateConfig('apiKey', e.target.value)}
+              placeholder="Enter your Gemini API Key"
+              className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-purple-500 focus:outline-none"
             />
+            <p className="text-xs text-slate-400 mt-1">
+              Required for AI Metadata features. The key is sent only to Google's API from your browser.
+            </p>
+            <div className="mt-2">
+              <Checkbox
+                panel
+                accent="blue"
+                checked={rememberApiKey}
+                onChange={setRememberApiKey}
+                label="Remember the key on this device"
+                description={
+                  rememberApiKey
+                    ? 'Stored in this browser profile until you clear it.'
+                    : 'Kept for this browser tab only; forgotten when the tab closes.'
+                }
+              />
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Authentication & Fixes Section (Moved) */}
       <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
@@ -228,39 +230,44 @@ const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
-        <h3 className="font-semibold text-slate-200 mb-1">Share or back up settings</h3>
-        <p className="text-xs text-slate-400 mb-4">Export your options and paths to a file, or load one from another computer.</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={download}
-            className="px-3 py-1.5 rounded text-xs font-medium bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer"
-          >
-            Export settings
-          </button>
-          <label
-            htmlFor="import-settings"
-            className="px-3 py-1.5 rounded text-xs font-medium bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer focus-within:ring-2 focus-within:ring-blue-400"
-          >
-            Import settings
-            <input
-              id="import-settings"
-              type="file"
-              accept="application/json,.json"
-              className="sr-only"
-              onChange={(e) => {
-                void upload(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-          </label>
+      {!IS_DEMO && (
+        <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
+          <h3 className="font-semibold text-slate-200 mb-1">Share or back up settings</h3>
+          <p className="text-xs text-slate-400 mb-4">Export your options and paths to a file, or load one from another computer.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={download}
+              className="px-3 py-1.5 rounded text-xs font-medium bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer"
+            >
+              Export settings
+            </button>
+            <label
+              htmlFor="import-settings"
+              className="px-3 py-1.5 rounded text-xs font-medium bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer focus-within:ring-2 focus-within:ring-blue-400"
+            >
+              Import settings
+              <input
+                id="import-settings"
+                type="file"
+                accept="application/json,.json"
+                className="sr-only"
+                onChange={(e) => {
+                  void upload(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
+          {shareMessage && (
+            <p
+              role={shareMessage.ok ? 'status' : 'alert'}
+              className={`mt-3 text-xs ${shareMessage.ok ? 'text-green-400' : 'text-red-400'}`}
+            >
+              {shareMessage.text}
+            </p>
+          )}
         </div>
-        {shareMessage && (
-          <p role={shareMessage.ok ? 'status' : 'alert'} className={`mt-3 text-xs ${shareMessage.ok ? 'text-green-400' : 'text-red-400'}`}>
-            {shareMessage.text}
-          </p>
-        )}
-      </div>
+      )}
 
       {/* Environment Config (Moved) */}
       <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">

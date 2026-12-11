@@ -6,7 +6,7 @@ This records a decision so it is not re-litigated from scratch. It is general ba
 
 Download Commander is a **free, open-source command builder** that people run themselves. Three ways to use it:
 
-1. **Static page** (the hosted demo, backlog #38): builds the command text only. Nothing is downloaded or stored by the host.
+1. **Static page** (the hosted demo, backlog #38, built with `npm run build:demo` and published as a private artifact; the owner decides who can see it): builds the command text only. Nothing is downloaded or stored by the host.
 2. **Local dev server** (`npm run dev`): the same, on the user's machine.
 3. **Self-hosted container** (`docker compose up`): the user's own machine downloads, using a `yt-dlp` that the *user's* Docker build fetched. Optional sign-in (`AUTH_TOKEN`) exists for anyone who exposes it beyond localhost.
 

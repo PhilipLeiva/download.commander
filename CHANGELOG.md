@@ -20,6 +20,9 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - AI Metadata batch mode (up to 10 links).
 - "Add to Apple Music after download" checkbox (macOS, audio).
 
+### Added (demo)
+- `npm run build:demo`: a static demo build for hosting (relative paths, no env files read, no AI tab or file export), plus a `claude:search` description in `index.html`.
+
 ### Changed (positioning)
 - Added a responsible-use notice (page footer and README) and `docs/POSITIONING.md`; wording is now neutral instead of YouTube/music-first (URL placeholder, cookies help text).
 - Dropped the Tauri desktop app from the roadmap.
