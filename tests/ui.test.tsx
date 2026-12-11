@@ -150,3 +150,42 @@ describe('responsible-use notice', () => {
     expect(document.body.textContent).not.toMatch(/YouTube URL here/);
   });
 });
+
+describe('container-aware wording', () => {
+  const health = {
+    ok: true,
+    authRequired: false,
+    loggedIn: true,
+    ytDlp: '2026.12.06',
+    downloadDir: '/downloads',
+    hostDownloadDir: './downloads',
+    cookiesFile: false,
+  };
+  const serve = () =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.startsWith('/api/health')
+          ? new Response(JSON.stringify(health), { headers: { 'content-type': 'application/json' } })
+          : new Response('[]', { headers: { 'content-type': 'application/json' } }),
+      ),
+    );
+
+  it('without a container the page says it only builds commands', async () => {
+    render(<App />);
+    expect(await screen.findByText(/only builds the command/i)).toBeTruthy();
+    expect(screen.queryByText(/Container connected/)).toBeNull();
+  });
+
+  it('with a container it explains copy versus Run here and tags the settings that Run here ignores', async () => {
+    serve();
+    const user = userEvent.setup();
+    render(<App />);
+    expect((await screen.findAllByText(/Container connected/)).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Copy it to your own terminal/)).toBeTruthy();
+    expect(screen.getByText('2. Run here, inside the container')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Settings/ }));
+    expect(await screen.findByText(/You are connected to your container/)).toBeTruthy();
+    expect(screen.getAllByText(/copied command only/).length).toBeGreaterThanOrEqual(5);
+  });
+});

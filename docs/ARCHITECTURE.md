@@ -20,6 +20,7 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 | `lib/progress.ts`, `lib/urls.ts` | Pure helpers: `[download] x%` parsing, yt-dlp version age, batch URL list parsing. |
 | `components/BatchMetadata.tsx` | AI Metadata batch mode: up to 10 links, asked one at a time, each result loaded into the editor on request. |
 | `lib/runner.ts` | Browser client for the container API. |
+| `hooks/useHealth.ts`, `components/ModeNotice.tsx` | One `GET /api/health` check at the top of `App`. Its result (`undefined` checking, `null` no container, else health) drives the header badge ("Container connected"), the copy-versus-Run-here explanation under the options, the Settings banner and the "(copied command only)" tags, and the Help text. |
 | `components/RunPanel.tsx` | "Run here" button and live log; renders only if `GET /api/health` succeeds. |
 | `server/app.ts` | `createApp(config)`: dependency-free `node:http` server with the JSON API, SSE log stream, sign-in, job history and static files. A factory so tests can start it with a fake yt-dlp. |
 | `server/index.ts` | Entry point: `configFromEnv`, listen, shutdown. Runs directly under Node >= 22.18 (type stripping). |
@@ -47,6 +48,10 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 ## Command options
 
 `buildYtDlpArgs` (`lib/args.ts`) owns every flag. Fixed flags are plain strings; anything user-supplied is `{ value }` so shells quote it. Free-text options go through `isValid*` checks (playlist items, speed limit, proxy, subtitle languages): the browser builder silently omits invalid ones (the UI shows why), and the server (`server/validate.ts`) rejects them with 400. Enum options (quality, container, playlist mode) are checked against the lists in `types.ts`, which the server also imports, so the Docker runtime stage copies `types.ts`. Video-only options (quality, container, subtitles) are ignored in audio mode. The archive file is `archive.txt` inside the output folder.
+
+## Container-aware wording
+
+Two ways to use a command: copy it (uses everything in Settings) or Run here (container's own yt-dlp and ffmpeg, saves to the mounted folder; ignores Target, the three paths, browser cookies and the Apple Music option, and `useQuickJS` should stay off because QuickJS is not installed there). When adding a setting, decide which of the two it affects and, if it is copy-only, wrap its label in `<CopyOnly show={container} />` in `SettingsView`, so the page never leaves the user guessing.
 
 ## Hosted demo build
 

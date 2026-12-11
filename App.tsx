@@ -5,6 +5,7 @@ import GeneratorView from './components/views/GeneratorView';
 import HelpView from './components/views/HelpView';
 import MetadataView from './components/views/MetadataView';
 import SettingsView from './components/views/SettingsView';
+import { useHealth } from './hooks/useHealth';
 import { useSettings } from './hooks/useSettings';
 import { useResolvedTheme } from './hooks/useTheme';
 import { EMPTY_METADATA, type MetadataFields } from './types';
@@ -13,6 +14,8 @@ const App = () => {
   const [view, setView] = useState<View>('generator');
   const { settings, config, updateConfig, setTarget, reset, setRememberApiKey, exportText, importFrom } = useSettings();
   const { os, terminal } = settings;
+  const { health, reload: reloadHealth } = useHealth();
+  const container = Boolean(health);
   const resolvedTheme = useResolvedTheme(config.theme);
   // Kept here so the AI Metadata tab keeps its content while you switch tabs.
   const [metadata, setMetadata] = useState<MetadataFields>(EMPTY_METADATA);
@@ -23,10 +26,11 @@ const App = () => {
       className={`min-h-screen ${resolvedTheme === 'dark' ? 'bg-gradient-to-br from-violet-950/25 via-violet-950/25 to-violet-600/25' : 'bg-gradient-to-br from-violet-950 via-violet-950 to-violet-600'} text-violet-100 font-sans selection:bg-blue-500/30`}
     >
       <div className="max-w-4xl mx-auto px-4 py-12 md:py-20">
-        <Header view={view} setView={setView} hasConfirmedInstall={config.hasConfirmedInstall} />
+        <Header view={view} setView={setView} hasConfirmedInstall={config.hasConfirmedInstall} container={container} />
         <main>
           {view === 'help' && (
             <HelpView
+              container={container}
               os={os}
               onConfirmInstall={() => {
                 updateConfig('hasConfirmedInstall', true);
@@ -36,6 +40,8 @@ const App = () => {
           )}
           {view === 'settings' && (
             <SettingsView
+              container={container}
+              downloadFolder={health?.hostDownloadDir ?? health?.downloadDir ?? null}
               config={config}
               updateConfig={updateConfig}
               os={os}
@@ -60,7 +66,16 @@ const App = () => {
               setInputFilename={setInputFilename}
             />
           )}
-          {view === 'generator' && <GeneratorView config={config} updateConfig={updateConfig} os={os} terminal={terminal} />}
+          {view === 'generator' && (
+            <GeneratorView
+              config={config}
+              updateConfig={updateConfig}
+              os={os}
+              terminal={terminal}
+              health={health}
+              reloadHealth={reloadHealth}
+            />
+          )}
         </main>
         <Footer />
       </div>

@@ -19,7 +19,14 @@ const TEMPLATE_PRESETS = [
   { label: 'Playlist', value: '%(playlist)s/%(playlist_index)03d - %(title)s.%(ext)s' },
 ];
 
+/** Marks a setting that only changes the copyable command, not Run here, when connected to the container. */
+const CopyOnly: React.FC<{ show: boolean }> = ({ show }) =>
+  show ? <span className="ml-2 normal-case tracking-normal font-normal text-amber-400">(copied command only)</span> : null;
+
 interface SettingsViewProps {
+  /** Served by the container: Run here exists and ignores the path and target settings. */
+  container: boolean;
+  downloadFolder: string | null;
   config: AppConfig;
   updateConfig: <K extends keyof AppConfig>(key: K, value: AppConfig[K]) => void;
   os: OS;
@@ -33,6 +40,8 @@ interface SettingsViewProps {
 }
 
 const SettingsView: React.FC<SettingsViewProps> = ({
+  container,
+  downloadFolder,
   config,
   updateConfig,
   os,
@@ -65,6 +74,28 @@ const SettingsView: React.FC<SettingsViewProps> = ({
   };
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+      {container && (
+        <div className="bg-slate-800/50 rounded-xl border border-emerald-500/30 p-6 text-left">
+          <h3 className="font-semibold text-emerald-400 mb-2">You are connected to your container</h3>
+          <p className="text-sm text-slate-300 mb-3">
+            The page offers two ways to use a command, and these settings affect them differently:
+          </p>
+          <ul className="text-xs text-slate-300 space-y-2 list-disc list-inside">
+            <li>
+              <span className="font-semibold">Copy to your own terminal:</span> uses everything on this page, including the Target, the
+              yt-dlp, FFmpeg and output paths, and your browser for cookies.
+            </li>
+            <li>
+              <span className="font-semibold">Run here (in the container):</span> uses its own yt-dlp and ffmpeg and saves to{' '}
+              <span className="font-mono">{downloadFolder ?? '/downloads'}</span>. It follows your download options and the output template,
+              but ignores the Target, the three paths and the browser-cookies choice. For logins, put a{' '}
+              <span className="font-mono">cookies.txt</span> in the cookies folder and tick &quot;Use cookies.txt&quot; next to Run here.
+            </li>
+          </ul>
+          <p className="text-xs text-slate-400 mt-3">Settings marked (copied command only) do nothing for Run here.</p>
+        </div>
+      )}
+
       {/* Target Environment */}
       <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
         <div className="flex items-center gap-2 mb-4 text-cyan-400">
@@ -75,6 +106,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
           <div>
             <label htmlFor="os-select" className="block text-xs font-semibold text-slate-400 mb-2">
               Target Operating System
+              <CopyOnly show={container} />
             </label>
             <select
               id="os-select"
@@ -91,6 +123,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="animate-in fade-in duration-300">
               <label htmlFor="terminal-select" className="block text-xs font-semibold text-slate-400 mb-2">
                 Windows Terminal
+                <CopyOnly show={container} />
               </label>
               <select
                 id="terminal-select"
@@ -184,6 +217,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
           <div>
             <label htmlFor="cookies-select" className="block text-xs font-semibold text-slate-400 mb-2">
               Use your browser login (for content you can already access)
+              <CopyOnly show={container} />
             </label>
             <select
               id="cookies-select"
@@ -205,6 +239,11 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             <p id="js-fixes-label" className="block text-xs font-semibold text-slate-400 mb-2">
               SOLVE: Javascript & Signature Errors
             </p>
+            {container && (
+              <p className="text-xs text-slate-400 mb-2">
+                The container ships deno, so leave &quot;Use QuickJS Engine&quot; off for Run here: QuickJS is not installed there.
+              </p>
+            )}
             <div className="space-y-2" role="group" aria-labelledby="js-fixes-label">
               {/* QuickJS Toggle */}
               <Checkbox
@@ -294,6 +333,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="space-y-1">
             <label htmlFor="binary-path" className="text-xs uppercase text-slate-400 font-bold tracking-wider">
               yt-dlp Binary
+              <CopyOnly show={container} />
             </label>
             <input
               id="binary-path"
@@ -306,6 +346,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="space-y-1">
             <label htmlFor="ffmpeg-path" className="text-xs uppercase text-slate-400 font-bold tracking-wider">
               FFmpeg Path
+              <CopyOnly show={container} />
             </label>
             <input
               id="ffmpeg-path"
@@ -318,6 +359,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="space-y-1">
             <label htmlFor="output-path" className="text-xs uppercase text-slate-400 font-bold tracking-wider">
               Output Path
+              <CopyOnly show={container} />
             </label>
             <input
               id="output-path"
