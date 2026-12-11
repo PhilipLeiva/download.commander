@@ -7,6 +7,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, stat
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { basename, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { argValues, buildYtDlpArgs } from '../lib/args.ts';
+import { mediaType } from '../lib/media.ts';
 import { parseRunRequest } from './validate.ts';
 
 export interface ServerConfig {
@@ -73,6 +74,25 @@ const MIME: Record<string, string> = {
   '.ico': 'image/x-icon',
   '.json': 'application/json',
   '.map': 'application/json',
+};
+
+/** One `bytes=a-b`, `bytes=a-` or `bytes=-n` range. undefined: no header (send all); 'invalid': answer 416. */
+export const parseRange = (header: string | undefined, size: number): { start: number; end: number } | 'invalid' | undefined => {
+  if (!header) return undefined;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!m || (m[1] === '' && m[2] === '') || size === 0) return 'invalid';
+  let start: number;
+  let end: number;
+  if (m[1] === '') {
+    const n = Number(m[2]); // last n bytes
+    if (n === 0) return 'invalid';
+    start = Math.max(0, size - n);
+    end = size - 1;
+  } else {
+    start = Number(m[1]);
+    end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  }
+  return start >= size || start > end ? 'invalid' : { start, end };
 };
 
 const send = (res: ServerResponse, code: number, body: unknown, headers: Record<string, string> = {}) => {
@@ -322,16 +342,56 @@ export const createApp = (cfg: ServerConfig): App => {
     return out.sort((a, b) => b.modified - a.modified);
   };
 
-  const sendFile = async (res: ServerResponse, rel: string) => {
-    const target = resolve(cfg.downloadDir, rel);
-    let real: string;
+  /** Real path of a regular file inside the download directory, or undefined (missing, a directory, or outside via `..`/symlink). */
+  const resolveInside = async (rel: string): Promise<{ real: string; size: number } | undefined> => {
+    if (!rel) return undefined;
     try {
-      real = await realpath(target);
+      const real = await realpath(resolve(cfg.downloadDir, rel));
+      const root = await realpath(cfg.downloadDir);
+      if (!real.startsWith(root + sep)) return undefined;
+      const st = await stat(real);
+      return st.isFile() ? { real, size: st.size } : undefined;
     } catch {
-      return send(res, 404, { error: 'Not found' });
+      return undefined;
     }
-    const root = await realpath(cfg.downloadDir);
-    if (!rel || !real.startsWith(root + sep) || !(await stat(real)).isFile()) return send(res, 404, { error: 'Not found' });
+  };
+
+  /** Stream a media file inline with Range support (seeking). Only allow-listed extensions, with a fixed Content-Type. */
+  const sendMedia = async (req: IncomingMessage, res: ServerResponse, rel: string) => {
+    const type = mediaType(rel);
+    if (!type) return send(res, 415, { error: 'Not a playable media file' });
+    const found = await resolveInside(rel);
+    if (!found) return send(res, 404, { error: 'Not found' });
+    const range = parseRange(req.headers.range, found.size);
+    const headers = {
+      'Content-Type': type,
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': 'sandbox',
+      'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(basename(found.real))}`,
+    };
+    if (range === 'invalid') {
+      res.writeHead(416, { ...headers, 'Content-Range': `bytes */${found.size}` });
+      return res.end();
+    }
+    const { start, end } = range ?? { start: 0, end: found.size - 1 };
+    res.writeHead(range ? 206 : 200, {
+      ...headers,
+      'Content-Length': found.size === 0 ? 0 : end - start + 1,
+      ...(range ? { 'Content-Range': `bytes ${start}-${end}/${found.size}` } : {}),
+    });
+    if (req.method === 'HEAD' || found.size === 0) return res.end();
+    const stream = createReadStream(found.real, { start, end });
+    stream.on('error', () => res.destroy());
+    res.on('close', () => stream.destroy());
+    stream.pipe(res);
+  };
+
+  const sendFile = async (res: ServerResponse, rel: string) => {
+    const found = await resolveInside(rel);
+    if (!found) return send(res, 404, { error: 'Not found' });
+    const real = found.real;
     res.writeHead(200, {
       'Content-Type': 'application/octet-stream',
       'Content-Length': (await stat(real)).size,
@@ -411,6 +471,9 @@ export const createApp = (cfg: ServerConfig): App => {
     if (path === '/api/file' && method === 'GET') {
       const rel = new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '';
       return await sendFile(res, rel);
+    }
+    if (path === '/api/media' && (method === 'GET' || method === 'HEAD')) {
+      return await sendMedia(req, res, new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '');
     }
     const m = path.match(/^\/api\/jobs\/([0-9a-f-]{36})(\/events)?$/);
     const job = m ? jobs.get(m[1]) : undefined;

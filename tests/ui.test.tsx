@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import MediaPlayer from '../components/MediaPlayer';
+import { mediaType } from '../lib/media';
 import userEvent from '@testing-library/user-event';
 import App from '../App';
 import Checkbox from '../components/Checkbox';
@@ -34,6 +36,26 @@ describe('Checkbox', () => {
     render(<Checkbox checked={false} onChange={onChange} label="X" disabled />);
     await userEvent.click(screen.getByText('X'));
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('MediaPlayer', () => {
+  it('uses an audio element for music, a video element for video, and offers a download if playback fails', async () => {
+    const { rerender } = render(<MediaPlayer path="a/song.mp3" onClose={() => {}} />);
+    const audio = document.querySelector('audio')!;
+    expect(audio.getAttribute('src')).toBe('/api/media?path=a%2Fsong.mp3');
+    expect(document.querySelector('video')).toBeNull();
+    fireEvent.error(audio);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /download it/i }).getAttribute('href')).toBe('/api/file?path=a%2Fsong.mp3');
+    rerender(<MediaPlayer path="clip.mp4" onClose={() => {}} />);
+    expect(document.querySelector('video')).not.toBeNull();
+  });
+  it('knows which files it may play', () => {
+    expect(mediaType('x/Song.MP3')).toBe('audio/mpeg');
+    expect(mediaType('page.html')).toBeUndefined();
+    expect(mediaType('image.svg')).toBeUndefined();
+    expect(mediaType('noext')).toBeUndefined();
   });
 });
 

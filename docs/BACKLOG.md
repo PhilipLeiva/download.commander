@@ -75,11 +75,11 @@ Size: S (under 1h), M (half a day), L (a day or more).
 
 ## P3: media player, playlists, saved history
 
-Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). Not started.
+Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 is done; the rest are not started.
 
 | # | Item | Size | Notes |
 |---|------|------|-------|
-| 50 | Container: inline streaming endpoint and play button | M | Range requests, media-extension allow-list, `nosniff`, CSP sandbox; HTML/SVG never rendered. |
+| 50 | ✅ Container: inline streaming endpoint and play button | M | Done: `GET /api/media` with Range requests, media-extension allow-list, `nosniff`, CSP sandbox; HTML/SVG never served inline. "Play" in the file list opens a native audio/video player. |
 | 51 | Mini-player, queue, Media Session, resume position | M | Playback continues across tabs; media keys. |
 | 52 | Non-container: play local files (picker, drop, optional folder memory) | M | Same player; works in the static page and demo. |
 | 53 | Playlists with M3U8 export/import | M | Server-side in the container, browser-side otherwise; "playlist from this download". |

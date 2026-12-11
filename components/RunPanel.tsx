@@ -17,7 +17,9 @@ import {
   type JobStatus,
   type JobSummary,
 } from '../lib/runner';
+import { mediaType } from '../lib/media';
 import Checkbox from './Checkbox';
+import MediaPlayer from './MediaPlayer';
 
 const STATUS_STYLE: Record<JobStatus, string> = {
   running: 'text-yellow-400',
@@ -41,6 +43,7 @@ const RunPanel: React.FC<{ config: CommandConfig; health: Health | null | undefi
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<FileInfo[]>([]);
   const [past, setPast] = useState<JobSummary[]>([]);
+  const [playing, setPlaying] = useState<string | null>(null);
   const [useCookies, setUseCookies] = useState(false);
   // The link and options the user was warned about; a different link or option set is a new question.
   const [warnedKey, setWarnedKey] = useState<string | null>(null);
@@ -257,6 +260,15 @@ const RunPanel: React.FC<{ config: CommandConfig; health: Health | null | undefi
                 </span>
                 <span className="shrink-0 flex items-center gap-3 text-slate-400">
                   {(f.size / 1_048_576).toFixed(1)} MB
+                  {mediaType(f.path) && (
+                    <button
+                      onClick={() => setPlaying(f.path)}
+                      aria-label={`Play ${f.path}`}
+                      className="text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      Play
+                    </button>
+                  )}
                   <a href={fileUrl(f.path)} download className="text-emerald-400 hover:underline">
                     Download
                   </a>
@@ -264,6 +276,7 @@ const RunPanel: React.FC<{ config: CommandConfig; health: Health | null | undefi
               </li>
             ))}
           </ul>
+          {playing && <MediaPlayer key={playing} path={playing} onClose={() => setPlaying(null)} />}
         </div>
       )}
       {past.length > 0 && (
