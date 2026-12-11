@@ -88,6 +88,46 @@ describe('container server with a fake yt-dlp', () => {
     expect(await file.text()).toBe('hello');
   });
 
+  it('streams media inline with ranges, and never serves other types or paths outside the folder inline', async () => {
+    const s = await start();
+    writeFileSync(join(s.cfg.downloadDir, 'song.mp3'), '0123456789');
+    writeFileSync(join(s.cfg.downloadDir, 'page.html'), '<script>alert(1)</script>');
+    writeFileSync(join(dir, 'secret.mp3'), 'nope');
+
+    const all = await s.call('/api/media?path=song.mp3');
+    expect(all.status).toBe(200);
+    expect(all.headers.get('content-type')).toBe('audio/mpeg');
+    expect(all.headers.get('accept-ranges')).toBe('bytes');
+    expect(all.headers.get('content-disposition')).toMatch(/^inline/);
+    expect(all.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(all.headers.get('content-security-policy')).toBe('sandbox');
+    expect(await all.text()).toBe('0123456789');
+
+    const part = await s.call('/api/media?path=song.mp3', { headers: { Range: 'bytes=2-5' } });
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toBe('bytes 2-5/10');
+    expect(await part.text()).toBe('2345');
+    const tail = await s.call('/api/media?path=song.mp3', { headers: { Range: 'bytes=-3' } });
+    expect(await tail.text()).toBe('789');
+    const open = await s.call('/api/media?path=song.mp3', { headers: { Range: 'bytes=8-' } });
+    expect(await open.text()).toBe('89');
+    const bad = await s.call('/api/media?path=song.mp3', { headers: { Range: 'bytes=50-60' } });
+    expect(bad.status).toBe(416);
+    expect(bad.headers.get('content-range')).toBe('bytes */10');
+    expect((await s.call('/api/media?path=song.mp3', { method: 'HEAD' })).status).toBe(200);
+
+    expect((await s.call('/api/media?path=page.html')).status).toBe(415);
+    expect((await s.call('/api/media?path=..%2Fsecret.mp3')).status).toBe(404);
+    expect((await s.call('/api/media?path=missing.mp3')).status).toBe(404);
+    expect((await s.call('/api/media')).status).toBe(415);
+  });
+
+  it('media endpoint requires sign-in when a token is set', async () => {
+    const s = await start({ authToken: 'correct horse battery' });
+    writeFileSync(join(s.cfg.downloadDir, 'song.mp3'), 'x');
+    expect((await s.call('/api/media?path=song.mp3')).status).toBe(401);
+  });
+
   it('marks a failing job as failed with its exit code', async () => {
     const s = await start();
     const { id } = await (await s.post('/api/jobs', { url: 'https://example.com/fail' })).json();

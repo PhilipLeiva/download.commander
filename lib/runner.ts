@@ -81,6 +81,9 @@ export const listFiles = async (): Promise<FileInfo[]> => {
 
 export const fileUrl = (path: string) => `/api/file?path=${encodeURIComponent(path)}`;
 
+/** Inline, seekable stream of a downloaded media file (see `mediaType` in lib/media.ts for what is allowed). */
+export const mediaUrl = (path: string) => `/api/media?path=${encodeURIComponent(path)}`;
+
 export const login = async (token: string): Promise<string | null> => {
   const res = await fetch('/api/login', {
     method: 'POST',
