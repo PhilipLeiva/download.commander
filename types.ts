@@ -29,6 +29,8 @@ export interface CommandConfig {
   useArchive: boolean;
   /** http(s) or socks proxy URL. Empty means none. */
   proxy: string;
+  /** macOS only: move the finished audio file into Apple Music's auto-add folder. */
+  addToAppleMusic: boolean;
 }
 
 export const VIDEO_QUALITIES = ['best', '2160', '1440', '1080', '720', '480'] as const;
