@@ -16,7 +16,15 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Export and import of settings as JSON (never includes the API key or current link).
 - AI Metadata: paste what the site reports (`yt-dlp --dump-single-json`, or just the title) so the model cleans up real data instead of guessing from a link.
 
+- Container: optional sign-in (`AUTH_TOKEN`), `cookies.txt` support, persistent job history (`data` volume) with a "Past runs" list, a progress bar, a confirmation before running a playlist, and a warning when yt-dlp is more than 90 days old. `npm run docker:update` and a weekly CI image check keep yt-dlp current.
+- AI Metadata batch mode (up to 10 links).
+- "Add to Apple Music after download" checkbox (macOS, audio).
+
+### Fixed
+- Cancelling a container job now stops ffmpeg and other child processes too; compose runs an init process to reap them.
+
 ### Changed
+- The container server is split into `server/app.ts` (testable) and `server/index.ts`, with integration tests against a fake yt-dlp.
 - Strict TypeScript, ESLint and Prettier added and enforced in CI.
 - The Dark Mode checkbox became a Theme setting (Match system, Vivid, Dark); old settings are migrated.
 - Accessibility: labelled fields, keyboard-reachable tooltips and menus, higher text contrast, reduced-motion support.

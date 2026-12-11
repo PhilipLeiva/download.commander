@@ -48,14 +48,13 @@ Built with React and Vite, Download Commander is a modern tool designed to strea
 
 Here are some of the planned features and improvements for future versions of Download Commander:
 
-*   **Cross-Platform Desktop App with Tauri:**
+*   **Cross-Platform Desktop App with Tauri:** (under review: the Docker setup now covers running downloads from the app)
     *   Package the existing web application into a native desktop app for macOS, Windows, and Linux using Tauri.
     *   This will provide a more integrated, offline-first experience, removing the need to run the app in a local development server.
     *   Benefits include a smaller bundle size, improved performance, and enhanced security.
 
 *   **Automated Post-Download Actions:**
-    *   **"Add to Apple Music" Automation (macOS):**
-        *   Implement a feature to automatically move the downloaded and tagged audio file to the user's `"Automatically Add to Music"` folder on macOS. This will completely streamline the process of adding new songs to the Apple Music library.
+    *   **"Add to Apple Music" Automation (macOS):** done as a checkbox that appends an `--exec` move step to the generated command. Original idea: automatically move the downloaded and tagged audio file to the user's `"Automatically Add to Music"` folder on macOS. This will completely streamline the process of adding new songs to the Apple Music library.
     *   **Custom Folder Actions:**
         *   Allow users to specify a custom folder where downloaded files should be moved after processing.
 
@@ -92,10 +91,12 @@ docker compose up --build
 
 Open <http://localhost:8080>. Files are saved to the `downloads` folder next to `compose.yaml` (a bind mount of `./downloads` onto `/downloads` in the container), and the page lists them with a **Download** link, so you never have to look for them. To save somewhere else, set `DOWNLOADS_DIR`, for example `DOWNLOADS_DIR=D:/Music docker compose up`. In PowerShell: `$env:DOWNLOADS_DIR='D:/Music'; docker compose up`.
 
-* The port is published on `127.0.0.1` only. The server can start downloads, so do not expose it to your network without adding authentication.
+* The port is published on `127.0.0.1` only. The server can start downloads, so do not expose it to your network without a sign-in: set `AUTH_TOKEN` (a long random value, for example `AUTH_TOKEN=$(openssl rand -hex 24) docker compose up`) and the page asks for it before anything can run. Wrong guesses are limited to 5 a minute.
 * The target OS, binary and output path settings only affect the copyable command; the container always uses its own `yt-dlp` and `/downloads`.
-* The image pins nothing by default (latest yt-dlp). Pin with `YTDLP_VERSION=2025.01.15 docker compose build`. To update yt-dlp, rebuild with `docker compose build --no-cache`.
-* Browser cookies are not available inside the container, so the cookies setting is ignored for container runs.
+* **Keeping yt-dlp current:** sites change often, so an old yt-dlp stops working. The panel warns when the version is more than 90 days old. Update with `npm run docker:update` (a no-cache rebuild that fetches the newest release and restarts). To pin a release instead: `YTDLP_VERSION=2025.01.15 docker compose build`. A weekly CI job checks that the image still builds against the newest release.
+* **Videos that need a login:** browser cookies are not available inside the container. Export a Netscape-format `cookies.txt` with a browser extension, save it as `cookies/cookies.txt` next to `compose.yaml` (or point `COOKIES_DIR` at another folder), and tick "Use cookies.txt" in the panel. It is mounted read-only, git-ignored and never sent to the browser. Treat it like a password.
+* **History:** the list of past runs and their logs is kept in a Docker volume (`data`), so it survives restarts. A run that was in progress during a restart shows as failed.
+* **Cancel** stops yt-dlp and any ffmpeg it started. **Playlists:** the panel asks before running a link that would download a whole playlist, and shows a progress bar while a file downloads.
 
 ## 🛠️ Local Setup
 

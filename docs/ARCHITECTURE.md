@@ -17,9 +17,12 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 | `lib/args.ts` | Pure `yt-dlp` argument builder shared by the browser (quoted text) and the server (spawn argv). Must stay free of DOM and `import.meta.env`. |
 | `components/AdvancedOptions.tsx` | "More options" panel (quality, container, playlist, subtitles, SponsorBlock, limit, proxy, archive). Text fields show an inline hint and `aria-invalid` when a value would be left out. |
 | `lib/history.ts`, `hooks/useHistory.ts`, `components/HistoryPanel.tsx` | Recent links (max 25) in `localStorage` key `dl-commander-history`; recorded on copy and on run. Stores URL and command text only. |
+| `lib/progress.ts`, `lib/urls.ts` | Pure helpers: `[download] x%` parsing, yt-dlp version age, batch URL list parsing. |
+| `components/BatchMetadata.tsx` | AI Metadata batch mode: up to 10 links, asked one at a time, each result loaded into the editor on request. |
 | `lib/runner.ts` | Browser client for the container API. |
 | `components/RunPanel.tsx` | "Run here" button and live log; renders only if `GET /api/health` succeeds. |
-| `server/index.ts` | Dependency-free `node:http` server: JSON API, SSE log stream, static files. Runs directly under Node >= 22.18 (type stripping). |
+| `server/app.ts` | `createApp(config)`: dependency-free `node:http` server with the JSON API, SSE log stream, sign-in, job history and static files. A factory so tests can start it with a fake yt-dlp. |
+| `server/index.ts` | Entry point: `configFromEnv`, listen, shutdown. Runs directly under Node >= 22.18 (type stripping). |
 | `server/validate.ts` | Request validation (http(s) URL, booleans, safe output template). |
 | `Dockerfile`, `compose.yaml` | Image (Node + yt-dlp binary with checksum check + ffmpeg + deno) and compose service. |
 | `lib/shell.ts` | Per-shell quoting (`posix`, `cmd`, `powershell`). All user-controlled values must go through `quoteArg`/`quoteProgram`. |
@@ -59,17 +62,18 @@ API (all JSON except the event stream):
 
 | Method and path | Purpose |
 |-----------------|---------|
-| `GET /api/health` | `{ ok, ytDlp, downloadDir, hostDownloadDir }`; the UI uses it to decide whether to show the run panel. |
+| `GET /api/health` | `{ ok, authRequired, loggedIn, ytDlp, downloadDir, hostDownloadDir, cookiesFile }` (only `ok`, `authRequired`, `loggedIn` before sign-in); the UI uses it to decide whether to show the run panel. |
+| `POST /api/login`, `POST /api/logout` | Only when `AUTH_TOKEN` is set. Login compares the token in constant time, sets an HttpOnly, SameSite=Strict cookie holding an HMAC of the token (no server-side sessions) and allows 5 failures per minute. Every other `/api/*` route answers 401 without the cookie. |
 | `POST /api/jobs` | Start a job from a whitelisted set of options. Returns the job summary. |
 | `GET /api/jobs`, `GET /api/jobs/:id` | List jobs / one job with its log. |
 | `GET /api/jobs/:id/events` | Server-sent events: `line` and a final `end`. |
-| `DELETE /api/jobs/:id` | Cancel (SIGTERM). |
+| `DELETE /api/jobs/:id` | Cancel: SIGTERM to the job's whole process group (yt-dlp, its PyInstaller child, ffmpeg), SIGKILL after 5 s. Jobs are spawned `detached` so they have their own group; on Windows (development only) just the child is signalled. |
 | `GET /api/files` | Files under the download directory, newest first (max 500, depth 4, partial files hidden). |
 | `GET /api/file?path=<relative path>` | Download one file as an attachment. The path is resolved with `realpath` and must stay inside the download directory. |
 
-Security model: `yt-dlp` is started with `spawn` and an argv array (never a shell); the client cannot choose the binary, paths or arbitrary flags; the output template must be relative without `..`; requests need a `Host` in `ALLOWED_HOSTS` (default localhost) and a matching `Origin` if present, and POSTs must be `application/json`. The compose file publishes the port on 127.0.0.1 only, runs the container read-only with all capabilities dropped, and mounts `./downloads`. There is no authentication: do not expose it.
+Security model: `yt-dlp` is started with `spawn` and an argv array (never a shell); the client cannot choose the binary, paths or arbitrary flags; the output template must be relative without `..`; requests need a `Host` in `ALLOWED_HOSTS` (default localhost) and a matching `Origin` if present, and POSTs must be `application/json`. The compose file publishes the port on 127.0.0.1 only, runs the container read-only with all capabilities dropped, and mounts `./downloads`. Without `AUTH_TOKEN` there is no authentication, so keep the port on localhost. `useCookiesFile` is a boolean: the client can never choose the cookies path (`COOKIES_FILE`, mounted read-only from `./cookies`).
 
-Gotchas: the yt-dlp standalone binary unpacks itself into `/tmp`, so the tmpfs must be mounted `exec` (default tmpfs is `noexec` and yt-dlp fails with "failed to map segment"). Jobs and logs are in memory and are lost on restart.
+Gotchas: the yt-dlp standalone binary unpacks itself into `/tmp`, so the tmpfs must be mounted `exec` (default tmpfs is `noexec` and yt-dlp fails with "failed to map segment"). Job summaries and the last 300 log lines of each (max 50 jobs) are written to `DATA_DIR/jobs.json` (a named volume at `/data`) when a job finishes, written to a temp file and renamed; on start, jobs that were `running` are marked failed. Compose sets `init: true` so a tiny init process reaps orphaned children (without it a Node PID 1 leaves zombies). The server tests (`tests/runner-server.test.ts`) run the real server against `tests/fixtures/fake-yt-dlp.mjs`; the process-group test needs Linux and is skipped on Windows, CI runs it.
 
 Downloads live in a bind mount (`${DOWNLOADS_DIR:-./downloads}:/downloads`), not a named volume, so files are visible on the host. `HOST_DOWNLOAD_HINT` is display-only text for the UI.
 
