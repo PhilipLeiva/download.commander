@@ -58,6 +58,16 @@ Two ways to use a command: copy it (uses everything in Settings) or Run here (co
 
 `npm run build:demo` (`vite build --mode demo`) writes a static build to `dist-demo/` for the hosted demo. In demo mode `vite.config.ts` sets relative asset paths (`base: './'`), turns `IS_DEMO` on (`constants.ts`), and sets `envDir: false` so **no `.env*` file is read**: `VITE_*` values are inlined into the bundle, and a developer's `.env.local` holds personal paths. The demo hides the AI Metadata tab, the Gemini key and the settings export (the hosting frame blocks outside requests and file downloads), skips the container health check and adds a footer line. Before publishing, scan the bundle for personal strings, for example `grep -c "<your username>" dist-demo/assets/*.js`. The demo is published as a private artifact first; sharing is the owner's choice. Never use a normal `npm run build` output for the demo.
 
+## Public access through a Cloudflare tunnel
+
+The running container can be reached from outside without opening a port: an existing Cloudflare tunnel (cloudflared on the host) routes a public host name to `http://127.0.0.1:8080`. Steps, all reversible:
+
+1. In the tunnel's remote configuration add an ingress rule `<host name> -> http://127.0.0.1:8080` above the final `http_status:404` rule, and add a proxied `CNAME <sub> -> <tunnel id>.cfargotunnel.com` DNS record.
+2. In a git-ignored `.env` next to `compose.yaml` set `ALLOWED_HOSTS=localhost,127.0.0.1,[::1],<host name>` (otherwise every request answers 403 "Host or origin not allowed"; cloudflared forwards the original `Host`) and a long random `AUTH_TOKEN`. Compose reads `.env` automatically.
+3. `docker compose up -d` to recreate the container, then check `https://<host name>/api/health` shows `authRequired: true`.
+
+Keep `AUTH_TOKEN` set whenever the app is public: anyone who can reach it can otherwise start downloads on the host. Cloudflare Access in front of the host name adds a second gate. To take it offline, remove the ingress rule and DNS record (and the host from `ALLOWED_HOSTS`).
+
 ## Settings export
 
 `exportSettings` / `importSettings` (`lib/settings.ts`) write and read a JSON file (`format: dl-commander-settings`). The API key and the current URL are never exported, and an import is passed through the same type checks as stored settings, so a hand-edited file cannot inject unknown values.
@@ -90,7 +100,7 @@ Gotchas: the yt-dlp standalone binary unpacks itself into `/tmp`, so the tmpfs m
 
 Downloads live in a bind mount (`${DOWNLOADS_DIR:-./downloads}:/downloads`), not a named volume, so files are visible on the host. `HOST_DOWNLOAD_HINT` is display-only text for the UI.
 
-Env vars: `PORT` (8080), `HOST`, `DOWNLOAD_DIR`, `STATIC_DIR`, `YTDLP_BIN`, `MAX_RUNNING_JOBS` (2), `HOST_DOWNLOAD_HINT`, `ALLOWED_HOSTS`. Local development: `npm run dev:server` (API on 8080, needs yt-dlp on PATH) next to `npm run dev` (Vite proxies `/api`).
+Env vars: `PORT` (8080), `HOST`, `DOWNLOAD_DIR`, `STATIC_DIR`, `YTDLP_BIN`, `MAX_RUNNING_JOBS` (2), `HOST_DOWNLOAD_HINT`, `ALLOWED_HOSTS` (comma-separated host names, default localhost; compose passes it through), `AUTH_TOKEN`. Local development: `npm run dev:server` (API on 8080, needs yt-dlp on PATH) next to `npm run dev` (Vite proxies `/api`).
 
 ## Configuration
 
