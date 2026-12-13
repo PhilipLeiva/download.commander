@@ -8,6 +8,7 @@ import { readdir, realpath, stat } from 'node:fs/promises';
 import { basename, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { mediaType } from '../lib/media.ts';
+import { NOTES_MAX_CHARS, type Notes } from '../lib/notes.ts';
 import { EDIT_PREFIX, parseTagChanges, readArtwork, readInfo, TagError, writeTags } from './tags.ts';
 import { parseRunRequest } from './validate.ts';
 
@@ -119,13 +120,13 @@ const send = (res: ServerResponse, code: number, body: unknown, headers: Record<
 
 const hostnameOf = (hostHeader: string | undefined) => (hostHeader ?? '').replace(/:\d+$/, '').toLowerCase();
 
-const readJson = (req: IncomingMessage): Promise<unknown> =>
+const readJson = (req: IncomingMessage, limit = 16_384): Promise<unknown> =>
   new Promise((ok, fail) => {
     let size = 0;
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => {
       size += c.length;
-      if (size > 16_384) {
+      if (size > limit) {
         fail(new Error('Request too large'));
         req.destroy();
         return;
@@ -205,6 +206,39 @@ export const createApp = (cfg: ServerConfig): App => {
       // Unreadable history: start empty.
     }
   }
+
+  // ---- notes ----
+  const notesFile = cfg.dataDir ? join(cfg.dataDir, 'notes.json') : '';
+  /** Throws if the file exists but cannot be read, so that it is never overwritten with an empty notepad. */
+  const readNotes = (): Notes => {
+    if (!existsSync(notesFile)) return { text: '', rev: 0 };
+    const raw = JSON.parse(readFileSync(notesFile, 'utf8')) as Partial<Notes> | null;
+    if (typeof raw?.text !== 'string' || typeof raw.rev !== 'number') throw new Error('notes.json is not valid');
+    return { text: raw.text, rev: raw.rev };
+  };
+
+  const handleNotes = async (req: IncomingMessage, res: ServerResponse) => {
+    if (!notesFile) return send(res, 404, { error: 'No data folder to keep notes in' });
+    if (req.method === 'GET') return send(res, 200, readNotes());
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
+      return send(res, 415, { error: 'Content-Type must be application/json' });
+    let body: Partial<Notes> | null;
+    try {
+      // Room for the longest notepad with every character escaped.
+      body = (await readJson(req, NOTES_MAX_CHARS * 6 + 1024)) as Partial<Notes> | null;
+    } catch (e) {
+      return send(res, 400, { error: (e as Error).message });
+    }
+    if (typeof body?.text !== 'string' || body.text.length > NOTES_MAX_CHARS) return send(res, 400, { error: 'Invalid notes' });
+    // No await between reading and writing: two saves cannot interleave.
+    const current = readNotes();
+    if (body.rev !== current.rev) return send(res, 409, { error: 'The notes were changed somewhere else' });
+    const next: Notes = { text: body.text, rev: current.rev + 1 };
+    mkdirSync(cfg.dataDir, { recursive: true });
+    writeFileSync(`${notesFile}.tmp`, JSON.stringify(next));
+    renameSync(`${notesFile}.tmp`, notesFile);
+    return send(res, 200, { rev: next.rev });
+  };
 
   // ---- auth ----
   const sessionValue = cfg.authToken ? createHmac('sha256', cfg.authToken).update('dl-commander-session').digest('hex') : '';
@@ -543,6 +577,7 @@ export const createApp = (cfg: ServerConfig): App => {
 
     if (!authed) return send(res, 401, { error: 'Sign in required' });
 
+    if (path === '/api/notes' && (method === 'GET' || method === 'POST')) return await handleNotes(req, res);
     if (path === '/api/jobs' && method === 'GET') return send(res, 200, [...jobs.values()].map(summary).reverse());
     if (path === '/api/jobs' && method === 'POST') {
       if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
