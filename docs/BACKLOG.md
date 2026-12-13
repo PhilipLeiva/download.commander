@@ -86,6 +86,7 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50, #51 and #56 are d
 | 54 | Lookups and saved history | M | `--dump-single-json` lookup, titles and thumbnails, pin, option snapshots, "Keep history" setting. |
 | 55 | Player extras (optional) | L | ffmpeg remux for unsupported formats, sidecar thumbnails or replacing cover art, delete files, opt-in embed preview. |
 | 56 | ✅ Cover art and tag editing in the player | M | Done: embedded art in the bar and Details panel; view and edit title, artist, album, album artist, genre, date, track, composer and comment, written into the file. |
+| 57 | ✅ Tag clean-up rules for container downloads | S | Done: `yt-dlp.conf` mounted as the system config sets album artist and composer when stated and leaves genre empty. |
 
 ## Decisions needed
 

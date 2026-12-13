@@ -114,6 +114,10 @@ Downloads live in a bind mount (`${DOWNLOADS_DIR:-./downloads}:/downloads`), not
 
 Env vars: `PORT` (8080), `HOST`, `DOWNLOAD_DIR`, `STATIC_DIR`, `YTDLP_BIN`, `MAX_RUNNING_JOBS` (2), `HOST_DOWNLOAD_HINT`, `ALLOWED_HOSTS` (comma-separated host names, default localhost; compose passes it through), `AUTH_TOKEN`. Local development: `npm run dev:server` (API on 8080, needs yt-dlp on PATH) next to `npm run dev` (Vite proxies `/api`).
 
+## yt-dlp config in the container
+
+`compose.yaml` mounts `yt-dlp.conf` read-only at `/etc/yt-dlp.conf`. The server does not pass `--ignore-config`, so these options apply to every job in addition to the generated arguments. They are not shown in the command preview. Plain `docker run` without the mount behaves as before. A single-file bind mount can keep the old content after an editor replaces the file; run `docker compose up -d --force-recreate` if an edit does not take effect.
+
 ## Configuration
 
 Copy `.env.example` to `.env.local` (git-ignored). `VITE_*` values are baked into the bundle at build time, so they must not contain secrets. The Gemini API key is deliberately not read from the environment: the user enters it in the UI and it lives in localStorage.
