@@ -82,6 +82,24 @@ One notepad of at most 100,000 characters (`NOTES_MAX_CHARS`). The state lives i
 - Each server save carries the revision it started from, so a page left open elsewhere gets a 409 and a choice ("Load the other version" or "Keep mine") instead of overwriting newer notes. An unreadable `notes.json` is never overwritten: requests answer 500 until it is fixed or removed.
 - Notes are not part of the settings export. Back them up with `docker compose cp app:/data/notes.json notes-backup.json`; restore with the same command reversed, then reload the page.
 
+## Backup and restore
+
+`scripts/backup.ps1` (Windows PowerShell 5.1 or later) copies what cannot be rebuilt into `dl-commander-<date>-<time>` under `%USERPROFILE%\dl-commander-backups`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\backup.ps1
+```
+
+Options: `-Destination <folder>` (ideally another drive; refused inside the repo), `-Keep <n>` (default 8, older dated folders are deleted), `-SkipDownloads`. It holds `data/` (notes and job history), `env/` (the `.env*` files, so it contains secrets) and `downloads/`. The container must exist, running or not. A failed run leaves a `.partial` folder, which is never counted or deleted. Not included: browser settings (export them from the Settings tab), recent links, playback positions and `cookies/`.
+
+Restore, from the repo folder, with `<backup>` being one of the dated folders:
+
+1. Copy the files in `<backup>\env` back into the repo folder and the contents of `<backup>\downloads` into the downloads folder.
+2. `docker compose up -d`, then `docker compose stop`.
+3. `docker compose cp <backup>\data\. app:/data`
+4. `docker compose run --rm --no-deps --user root --cap-add CHOWN app chown -R node:node /data`, so the server can still write the restored files.
+5. `docker compose start`, then import the settings file on the Settings tab.
+
 ## Settings export
 
 `exportSettings` / `importSettings` (`lib/settings.ts`) write and read a JSON file (`format: dl-commander-settings`). The API key and the current URL are never exported, and an import is passed through the same type checks as stored settings, so a hand-edited file cannot inject unknown values.
