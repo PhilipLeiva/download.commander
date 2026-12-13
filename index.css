@@ -37,3 +37,80 @@ body {
 .player-rise {
   animation: player-rise 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* Queue and details drawer. */
+@keyframes panel-gone {
+  to {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes panel-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.panel-in {
+  animation: player-rise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.panel-out {
+  animation: panel-gone 0.18s ease-in both;
+}
+
+.panel-fade-in {
+  animation: panel-fade 0.2s ease-out both;
+}
+
+.panel-fade-out {
+  animation: panel-fade 0.18s ease-in reverse both;
+}
+
+/* Without a fill that lasts: a lasting transform would stack the content above its neighbours. */
+.panel-swap {
+  animation: player-rise 0.22s ease-out backwards;
+}
+
+/* Three bars over the cover of the playing entry. */
+.eq {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  padding-bottom: 8px;
+  background: rgb(2 6 23 / 0.55);
+}
+
+.eq i {
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: #6ee7b7;
+  transform-origin: bottom;
+  animation: eq 0.9s ease-in-out infinite alternate;
+}
+
+.eq i:nth-child(2) {
+  animation-delay: -0.6s;
+}
+
+.eq i:nth-child(3) {
+  animation-delay: -0.3s;
+}
+
+.eq-paused i {
+  animation-play-state: paused;
+}
+
+@keyframes eq {
+  from {
+    transform: scaleY(0.25);
+  }
+}
+
+.panel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}

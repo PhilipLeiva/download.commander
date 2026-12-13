@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { HiArrowUturnLeft, HiChevronRight, HiMagnifyingGlass, HiMusicalNote } from 'react-icons/hi2';
 import type { Candidate, LookupResult } from '../lib/lookup';
 import { lookupTags, saveTags } from '../lib/runner';
 import { MAX_TAG_LENGTH, TAG_FIELDS, type MediaInfo, type Tags } from '../lib/tags';
@@ -10,7 +11,13 @@ interface Props {
   onSaved: (info: MediaInfo) => void;
 }
 
-/** Large cover art and the file's tags, editable. Give it a `key` per file so the form starts fresh. */
+/** Fields behind "More fields": rarely filled in, so they do not crowd the common ones. */
+const EXTRA: readonly string[] = ['album_artist', 'composer', 'comment'];
+const WIDE: readonly string[] = ['title', 'comment'];
+const SECONDARY =
+  'flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-slate-200 hover:bg-white/20 cursor-pointer transition active:scale-95 disabled:opacity-40 disabled:cursor-default disabled:active:scale-100';
+
+/** Cover art and the file's tags, editable. Give it a `key` per file so the form starts fresh. */
 const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
   const [edits, setEdits] = useState<Tags>({});
   const [busy, setBusy] = useState(false);
@@ -58,50 +65,48 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
     }
   };
 
+  const fileName = file.replace(/^.*\//, '');
+  const field = ({ key, label }: (typeof TAG_FIELDS)[number]) => (
+    <label key={key} className={`flex flex-col gap-1 ${WIDE.includes(key) ? 'col-span-2' : ''}`}>
+      <span className={`transition-colors ${key in changes ? 'text-emerald-300' : 'text-slate-400'}`}>{label}</span>
+      <input
+        value={edits[key] ?? info.tags[key] ?? ''}
+        onChange={(e) => setEdits((prev) => ({ ...prev, [key]: e.target.value }))}
+        maxLength={MAX_TAG_LENGTH}
+        className={`w-full min-w-0 rounded-xl border bg-white/5 px-3 py-2 text-sm text-slate-100 transition focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${key in changes ? 'border-emerald-500/60' : 'border-transparent hover:border-white/10'}`}
+      />
+    </label>
+  );
+
   return (
-    <form onSubmit={save} aria-label="Track details" className="mb-3 max-h-72 overflow-auto flex flex-col sm:flex-row gap-3">
-      {info.hasArtwork && artworkUrl && (
-        <img src={artworkUrl} alt="Cover art" className="self-center sm:self-start w-40 h-40 shrink-0 rounded object-contain bg-black" />
-      )}
-      <div className="flex-1">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {TAG_FIELDS.map(({ key, label }) => (
-            <label key={key} className="flex flex-col gap-0.5 text-slate-400">
-              {label}
-              <input
-                value={edits[key] ?? info.tags[key] ?? ''}
-                onChange={(e) => setEdits((prev) => ({ ...prev, [key]: e.target.value }))}
-                maxLength={MAX_TAG_LENGTH}
-                className="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-slate-200 focus:border-emerald-500 focus:outline-none"
-              />
-            </label>
-          ))}
+    <form onSubmit={save} aria-label="Track details" className="flex flex-col min-h-0">
+      <div className="panel-scroll min-h-0 overflow-y-auto overscroll-contain px-4 pb-3">
+        <div className="mb-3 flex items-center gap-3">
+          <span className="grid place-items-center w-16 h-16 shrink-0 overflow-hidden rounded-xl bg-slate-800 shadow-lg shadow-black/40">
+            {info.hasArtwork && artworkUrl ? (
+              <img src={artworkUrl} alt="Cover art" className="w-full h-full object-cover" />
+            ) : (
+              <HiMusicalNote aria-hidden="true" className="w-6 h-6 text-slate-500" />
+            )}
+          </span>
+          <div className="min-w-0">
+            <div className="truncate text-base font-semibold text-slate-100">{info.tags.title || fileName}</div>
+            <div className="truncate text-slate-400">{info.tags.artist || 'Unknown artist'}</div>
+            <div className="truncate text-slate-500" title={file}>
+              {fileName}
+            </div>
+          </div>
         </div>
-        <div className="mt-2 flex items-center gap-3">
-          <button
-            type="submit"
-            disabled={!dirty || busy}
-            className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-default"
-          >
-            {busy ? 'Saving…' : 'Save to file'}
-          </button>
-          <button
-            type="button"
-            onClick={search}
-            disabled={searching || busy || !title}
-            title="Sends the title and artist above to Apple and MusicBrainz"
-            className="px-3 py-1 rounded border border-slate-600 text-slate-200 hover:border-slate-400 cursor-pointer disabled:opacity-50 disabled:cursor-default"
-          >
-            {searching ? 'Looking up…' : 'Look up tags'}
-          </button>
-          {message && (
-            <span role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-green-400' : 'text-red-400'}>
-              {message.text}
-            </span>
-          )}
-        </div>
+        <div className="grid grid-cols-2 gap-2">{TAG_FIELDS.filter(({ key }) => !EXTRA.includes(key)).map(field)}</div>
+        <details className="group mt-2">
+          <summary className="flex w-fit items-center gap-1 rounded py-1 text-slate-400 hover:text-slate-200 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            <HiChevronRight aria-hidden="true" className="w-3.5 h-3.5 transition-transform duration-200 group-open:rotate-90" />
+            More fields
+          </summary>
+          <div className="panel-swap mt-1 grid grid-cols-2 gap-2">{TAG_FIELDS.filter(({ key }) => EXTRA.includes(key)).map(field)}</div>
+        </details>
         {results && (
-          <div className="mt-2">
+          <div className="panel-swap mt-3">
             {results.unavailable.length > 0 && (
               <p className="text-amber-400">Could not reach {results.unavailable.join(' and ')}. Try again in a moment.</p>
             )}
@@ -110,11 +115,15 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
                 No matches. Try a shorter title or a different artist.
               </p>
             ) : (
-              <ul aria-label="Lookup results" className="divide-y divide-slate-700">
+              <ul aria-label="Lookup results" className="space-y-1.5">
                 {results.candidates.map((c, i) => (
-                  <li key={i} className="flex items-center gap-2 py-1">
-                    <div className="flex-1">
-                      <span className="text-slate-200">
+                  <li
+                    key={i}
+                    style={{ animationDelay: `${i * 30}ms` }}
+                    className="panel-swap flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span className="text-sm text-slate-100">
                         {c.tags.title} · {c.tags.artist}
                       </span>
                       <span className="block text-slate-400">
@@ -133,7 +142,7 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
                       type="button"
                       onClick={() => use(c)}
                       aria-label={`Use ${c.tags.title} from ${c.tags.album ?? c.source}`}
-                      className="px-2 py-1 rounded border border-slate-600 text-slate-200 hover:border-emerald-500 cursor-pointer"
+                      className={SECONDARY}
                     >
                       Use
                     </button>
@@ -143,6 +152,46 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
             )}
           </div>
         )}
+      </div>
+      {/* Outside the scrolling part, so saving never needs a scroll. */}
+      <div className="border-t border-white/5 px-4 py-3">
+        {message && (
+          <p role={message.ok ? 'status' : 'alert'} className={`panel-swap mb-2 ${message.ok ? 'text-emerald-300' : 'text-red-400'}`}>
+            {message.text}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="submit"
+            disabled={!dirty || busy}
+            className="rounded-full bg-emerald-500 px-4 py-2 font-semibold text-slate-950 hover:bg-emerald-400 cursor-pointer transition active:scale-95 disabled:bg-white/10 disabled:text-slate-500 disabled:cursor-default disabled:active:scale-100"
+          >
+            {busy ? 'Saving…' : 'Save to file'}
+          </button>
+          <button
+            type="button"
+            onClick={search}
+            disabled={searching || busy || !title}
+            title="Sends the title and artist above to Apple and MusicBrainz"
+            className={SECONDARY}
+          >
+            <HiMagnifyingGlass aria-hidden="true" className={`w-4 h-4 ${searching ? 'animate-pulse' : ''}`} />
+            {searching ? 'Looking up…' : 'Look up tags'}
+          </button>
+          {dirty && !busy && (
+            <button
+              type="button"
+              onClick={() => {
+                setEdits({});
+                setMessage(null);
+              }}
+              className={`${SECONDARY} panel-swap ml-auto`}
+            >
+              <HiArrowUturnLeft aria-hidden="true" className="w-4 h-4" />
+              Undo changes
+            </button>
+          )}
+        </div>
       </div>
     </form>
   );

@@ -19,14 +19,18 @@ import { getMediaInfo } from '../lib/runner';
 import type { MediaInfo } from '../lib/tags';
 import Artwork, { type ArtworkShape } from './Artwork';
 import FullControls from './FullControls';
+import PlayerPanel, { type Panel } from './PlayerPanel';
+import QueueList from './QueueList';
 import SeekBar from './SeekBar';
 import TrackDetails from './TrackDetails';
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const SKIP_SECONDS = 10;
 const SAVE_EVERY_MS = 5000;
+/** Matches the exit animation in index.css. */
+const PANEL_EXIT_MS = 180;
 const BUTTON =
-  'px-2 py-1 rounded bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer disabled:opacity-40 disabled:cursor-default';
+  'px-3 py-1.5 rounded-full bg-white/10 text-slate-200 hover:bg-white/20 aria-expanded:bg-white aria-expanded:text-slate-900 cursor-pointer transition active:scale-95 disabled:opacity-40 disabled:cursor-default disabled:active:scale-100';
 const ICON_BUTTON =
   'shrink-0 p-1.5 rounded text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer disabled:opacity-30 disabled:cursor-default';
 
@@ -50,24 +54,24 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   const [shape, setShape] = useState<{ src: string; value: ArtworkShape } | null>(null);
   /** What our own controls show (minimized and full window); the bar uses the browser's. */
   const [status, setStatus] = useState({ paused: true, muted: false, time: 0, duration: 0 });
-  const [panel, setPanel] = useState<'queue' | 'details' | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [loaded, setLoaded] = useState<{ file: string; info: MediaInfo } | null>(null);
-  const dragFrom = useRef<number | null>(null);
-  const queueRef = useRef<HTMLOListElement>(null);
-  /** The arrow to focus again once its row has moved, so it can be pressed repeatedly from the keyboard. */
-  const refocus = useRef<{ at: number; up: boolean } | null>(null);
-  useEffect(() => {
-    const target = refocus.current;
-    if (!target) return;
-    refocus.current = null;
-    const buttons = queueRef.current?.children[target.at]?.querySelectorAll<HTMLButtonElement>('button[data-move]');
-    if (!buttons) return;
-    const [up, down] = buttons;
-    const wanted = target.up ? up : down;
-    (wanted.disabled ? (target.up ? down : up) : wanted).focus();
-  });
   /** Where to carry on after the file under the player was rewritten. */
   const reloadAt = useRef<{ src: string; at: number } | null>(null);
+
+  const showPanel = (which: Panel | null) => {
+    clearTimeout(closeTimer.current);
+    setClosing(false);
+    setPanel(which);
+  };
+  const closePanel = () => {
+    setClosing(true);
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => showPanel(null), PANEL_EXIT_MS);
+  };
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
 
   const file = current?.file;
   useEffect(() => {
@@ -143,18 +147,27 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   });
 
   const covering = size === 'full' && Boolean(current);
-  // While the player covers the window: no scrolling behind it, and Escape goes back.
+  const panelOpen = Boolean(current) && size !== 'mini' && panel !== null && !closing;
+  // While the player covers the window: no scrolling behind it.
   useEffect(() => {
     if (!covering) return;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && setSize('bar');
-    window.addEventListener('keydown', onKeyDown);
     return () => {
       document.body.style.overflow = overflow;
-      window.removeEventListener('keydown', onKeyDown);
     };
   }, [covering]);
+  // Escape closes the panel first, then leaves the full window.
+  useEffect(() => {
+    if (!covering && !panelOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (panelOpen) closePanel();
+      else setSize('bar');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   if (!current) return null;
   const mini = size === 'mini';
@@ -218,9 +231,13 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   };
   const clearQueue = () => {
     setSize('bar');
+    showPanel(null);
     player.close();
   };
-  const togglePanel = (which: 'queue' | 'details') => setPanel((v) => (v === which ? null : which));
+  const togglePanel = (which: Panel) => (panel === which && !closing ? closePanel() : showPanel(which));
+  /** A file without a path has no tags to show, so only the queue is offered. */
+  const shown: Panel | null = panel === 'details' && !file ? 'queue' : panel;
+  const openPanel = closing ? null : shown;
   const speedSelect = (
     <label className="flex items-center gap-1 text-slate-300">
       Speed
@@ -255,225 +272,168 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   return (
     <section
       aria-label="Player"
-      className={`text-xs ${full ? 'player-rise fixed inset-0 z-50 overflow-x-hidden overflow-y-auto overscroll-contain bg-slate-950' : 'sticky bottom-0 z-30 border-t border-slate-700 bg-slate-900/95 backdrop-blur'}`}
+      className={`text-xs ${full ? 'player-rise fixed inset-0 z-50 overflow-hidden bg-slate-950' : 'sticky bottom-0 z-30 border-t border-slate-700 bg-slate-900/95 backdrop-blur'}`}
     >
       {backdrop && (
-        <div aria-hidden="true" className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none">
           <img src={backdrop} alt="" className="w-full h-full object-cover scale-125 opacity-50" />
           <div className="absolute inset-0 bg-gradient-to-b from-slate-950/30 via-slate-950/70 to-slate-950" />
         </div>
       )}
-      <div
-        className={
-          full
-            ? 'relative mx-auto w-full max-w-[min(32rem,max(20rem,48vh))] min-h-full flex flex-col justify-center pt-14 pb-[max(1.5rem,env(safe-area-inset-bottom))]'
-            : `max-w-4xl mx-auto px-4 ${mini ? 'py-2' : 'py-3'}`
-        }
-      >
-        {!mini && panel === 'details' && (
-          <div className={full ? 'order-last mt-4 px-5 sm:px-0' : ''}>
-            {info && file ? (
-              <TrackDetails key={file} file={file} info={info} artworkUrl={full ? undefined : current.artworkUrl} onSaved={onSaved} />
-            ) : (
-              <p className="mb-3 text-slate-400">No details could be read for this file.</p>
-            )}
-          </div>
-        )}
-        {!mini && panel === 'queue' && (
-          <ol
-            ref={queueRef}
-            aria-label="Queue"
-            className={`max-h-48 overflow-auto space-y-1 ${full ? 'order-last mt-4 shrink-0 px-5 sm:px-0' : 'mb-3'}`}
-          >
-            {queue.tracks.map((t, i) => (
-              <li
-                // The same file may be queued twice, so number the repeats; a key by position would not follow a move.
-                key={`${t.id}#${queue.tracks.slice(0, i).filter((o) => o.id === t.id).length}`}
-                draggable
-                onDragStart={(e) => {
-                  dragFrom.current = i;
-                  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-                  e.dataTransfer?.setData('text/plain', t.title); // Firefox starts no drag without data
-                }}
-                onDragOver={(e) => {
-                  if (dragFrom.current !== null) e.preventDefault();
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (dragFrom.current !== null) player.move(dragFrom.current, i);
-                  dragFrom.current = null;
-                }}
-                onDragEnd={() => {
-                  dragFrom.current = null;
-                }}
-                className={`flex items-center gap-3 rounded px-3 py-1 cursor-grab ${i === queue.index ? 'bg-slate-700' : 'bg-slate-800/60'}`}
-              >
-                <span aria-hidden="true" title="Drag to reorder" className="text-slate-500">
-                  ⋮⋮
-                </span>
-                <button
-                  onClick={() => goTo(i)}
-                  aria-current={i === queue.index || undefined}
-                  className="min-w-0 flex-1 truncate text-left text-slate-200 hover:underline cursor-pointer"
-                >
-                  {t.title}
-                </button>
-                {([true, false] as const).map((up) => (
-                  <button
-                    key={String(up)}
-                    data-move
-                    onClick={() => {
-                      const to = up ? i - 1 : i + 1;
-                      refocus.current = { at: to, up };
-                      player.move(i, to);
-                    }}
-                    disabled={up ? i === 0 : i === queue.tracks.length - 1}
-                    aria-label={`Move ${t.title} ${up ? 'up' : 'down'}`}
-                    className="shrink-0 px-1 text-slate-300 hover:text-white cursor-pointer disabled:opacity-30 disabled:cursor-default"
-                  >
-                    {up ? '↑' : '↓'}
-                  </button>
-                ))}
-                <button
-                  onClick={() => player.remove(i)}
-                  aria-label={`Remove ${t.title} from queue`}
-                  className="shrink-0 text-slate-400 hover:text-slate-200 underline cursor-pointer"
-                >
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ol>
-        )}
-        {full && !current.video && art && (
-          <div key={art} className="player-rise mb-5">
-            <Artwork src={art} playing={!status.paused} onShape={(value) => setShape({ src: art, value })} />
-          </div>
-        )}
-        <div className={`flex items-center gap-3 ${mini ? '' : 'mb-2'} ${full ? 'px-5 sm:px-0' : ''}`}>
-          {full && !current.video && art ? null : art ? (
-            <img src={art} alt="" className={`${mini ? 'w-9 h-9' : 'w-14 h-14'} shrink-0 rounded object-cover bg-black`} />
-          ) : (
-            <span
-              aria-hidden="true"
-              className={`${mini ? 'w-9 h-9' : 'w-14 h-14'} shrink-0 rounded bg-slate-800 flex items-center justify-center text-slate-500`}
-            >
-              <HiMusicalNote className={mini ? 'w-4 h-4' : 'w-6 h-6'} />
-            </span>
-          )}
-          <div className="min-w-0 flex-1" title={current.id}>
-            <div className={`truncate ${full ? 'text-2xl font-bold text-white' : 'text-sm text-slate-200'}`}>{title}</div>
-            {byline && <div className={`truncate text-slate-400 ${full ? 'text-sm mt-0.5' : ''}`}>{byline}</div>}
-          </div>
-          {mini && (
-            <div className="flex items-center">
-              <IconButton label="Previous" onClick={() => goTo(previous)} disabled={previous === null}>
-                <HiBackward className="w-4 h-4" />
-              </IconButton>
-              <IconButton label={status.paused ? 'Play' : 'Pause'} onClick={playPause}>
-                {status.paused ? <HiPlay className="w-5 h-5" /> : <HiPause className="w-5 h-5" />}
-              </IconButton>
-              <IconButton label="Next" onClick={() => goTo(next)} disabled={next === null}>
-                <HiForward className="w-4 h-4" />
-              </IconButton>
-              <IconButton label={status.muted ? 'Unmute' : 'Mute'} onClick={mute}>
-                {status.muted ? <HiSpeakerXMark className="w-4 h-4" /> : <HiSpeakerWave className="w-4 h-4" />}
-              </IconButton>
-            </div>
-          )}
-          <div className={full ? 'absolute top-3 right-3 flex items-center gap-1' : 'flex items-center self-start'}>
-            {mini ? (
-              <IconButton label="Restore player" onClick={() => setSize('bar')}>
-                <HiChevronUp className="w-4 h-4" />
-              </IconButton>
-            ) : (
-              <IconButton label="Minimize player" onClick={() => setSize('mini')}>
-                <HiChevronDown className="w-4 h-4" />
-              </IconButton>
-            )}
-            {full ? (
-              <IconButton label="Exit full screen" onClick={() => setSize('bar')}>
-                <HiArrowsPointingIn className="w-4 h-4" />
-              </IconButton>
-            ) : (
-              <IconButton label="Maximize player" onClick={() => setSize('full')}>
-                <HiArrowsPointingOut className="w-4 h-4" />
-              </IconButton>
-            )}
-          </div>
-        </div>
-        {mini && <SeekBar time={status.time} duration={status.duration} onSeek={seek} />}
-        {current.video ? (
-          <video {...mediaProps} className={`w-full rounded bg-black ${mini ? 'hidden' : full ? 'max-h-[60vh]' : 'max-h-64'}`} />
-        ) : (
-          <audio {...mediaProps} className={size === 'bar' ? 'w-full' : 'hidden'} />
-        )}
-        {failedSrc === current.src && (
-          <p role="alert" className="mt-2 text-yellow-400">
-            Your browser cannot play this file (common for .mkv or some codecs).{' '}
-            {current.downloadUrl && (
-              <>
-                <a href={current.downloadUrl} download className="underline">
-                  Download it
-                </a>{' '}
-                and open it in a media player instead.
-              </>
-            )}
-          </p>
-        )}
-        {size === 'bar' && (
-          <div className="mt-2 flex flex-wrap items-center gap-2 select-none">
-            <button onClick={() => goTo(previous)} disabled={previous === null} className={BUTTON}>
-              Previous
-            </button>
-            <button onClick={() => goTo(next)} disabled={next === null} className={BUTTON}>
-              Next
-            </button>
-            <button onClick={player.toggleShuffle} aria-pressed={Boolean(queue.unshuffled)} className={BUTTON}>
-              Shuffle: {queue.unshuffled ? 'on' : 'off'}
-            </button>
-            <button onClick={player.cycleRepeat} className={BUTTON}>
-              Repeat: {repeat}
-            </button>
-            {speedSelect}
-            {file && (
-              <button onClick={() => togglePanel('details')} aria-expanded={panel === 'details'} className={`${BUTTON} ml-auto`}>
-                Details
-              </button>
-            )}
-            <button onClick={() => togglePanel('queue')} aria-expanded={panel === 'queue'} className={`${BUTTON} ${file ? '' : 'ml-auto'}`}>
-              Queue ({queue.index + 1}/{queue.tracks.length})
-            </button>
-            {panel === 'queue' && (
-              <button onClick={clearQueue} className={BUTTON}>
-                Clear queue
-              </button>
-            )}
-          </div>
-        )}
-        {full && (
-          <div className="px-5 sm:px-0">
-            <FullControls
-              video={current.video}
-              status={status}
-              onSeek={seek}
-              onPlayPause={playPause}
-              onMute={mute}
-              onPrevious={previous === null ? undefined : () => goTo(previous)}
-              onNext={next === null ? undefined : () => goTo(next)}
-              shuffle={Boolean(queue.unshuffled)}
-              onShuffle={player.toggleShuffle}
-              repeat={repeat}
-              onRepeat={player.cycleRepeat}
-              speedSelect={speedSelect}
-              panel={panel}
-              onPanel={togglePanel}
-              hasDetails={Boolean(file)}
-              position={`${queue.index + 1}/${queue.tracks.length}`}
+      {!mini && shown && (
+        <PlayerPanel panel={shown} hasDetails={Boolean(file)} closing={closing} sheet={full} onPanel={showPanel} onClose={closePanel}>
+          {shown === 'queue' ? (
+            <QueueList
+              queue={queue}
+              playing={!status.paused}
+              onPlay={goTo}
+              onMove={player.move}
+              onRemove={player.remove}
               onClear={clearQueue}
             />
+          ) : info && file ? (
+            <TrackDetails key={file} file={file} info={info} artworkUrl={current.artworkUrl} onSaved={onSaved} />
+          ) : (
+            <p className="px-5 pb-4 text-slate-400">No details could be read for this file.</p>
+          )}
+        </PlayerPanel>
+      )}
+      <div className={full ? 'relative h-full overflow-x-hidden overflow-y-auto overscroll-contain' : ''}>
+        <div
+          className={
+            full
+              ? 'relative mx-auto w-full max-w-[min(32rem,max(20rem,48vh))] min-h-full flex flex-col justify-center pt-14 pb-[max(1.5rem,env(safe-area-inset-bottom))]'
+              : `max-w-4xl mx-auto px-4 ${mini ? 'py-2' : 'py-3'}`
+          }
+        >
+          {full && !current.video && art && (
+            <div key={art} className="player-rise mb-5">
+              <Artwork src={art} playing={!status.paused} onShape={(value) => setShape({ src: art, value })} />
+            </div>
+          )}
+          <div className={`flex items-center gap-3 ${mini ? '' : 'mb-2'} ${full ? 'px-5 sm:px-0' : ''}`}>
+            {full && !current.video && art ? null : art ? (
+              <img src={art} alt="" className={`${mini ? 'w-9 h-9' : 'w-14 h-14'} shrink-0 rounded object-cover bg-black`} />
+            ) : (
+              <span
+                aria-hidden="true"
+                className={`${mini ? 'w-9 h-9' : 'w-14 h-14'} shrink-0 rounded bg-slate-800 flex items-center justify-center text-slate-500`}
+              >
+                <HiMusicalNote className={mini ? 'w-4 h-4' : 'w-6 h-6'} />
+              </span>
+            )}
+            <div className="min-w-0 flex-1" title={current.id}>
+              <div className={`truncate ${full ? 'text-2xl font-bold text-white' : 'text-sm text-slate-200'}`}>{title}</div>
+              {byline && <div className={`truncate text-slate-400 ${full ? 'text-sm mt-0.5' : ''}`}>{byline}</div>}
+            </div>
+            {mini && (
+              <div className="flex items-center">
+                <IconButton label="Previous" onClick={() => goTo(previous)} disabled={previous === null}>
+                  <HiBackward className="w-4 h-4" />
+                </IconButton>
+                <IconButton label={status.paused ? 'Play' : 'Pause'} onClick={playPause}>
+                  {status.paused ? <HiPlay className="w-5 h-5" /> : <HiPause className="w-5 h-5" />}
+                </IconButton>
+                <IconButton label="Next" onClick={() => goTo(next)} disabled={next === null}>
+                  <HiForward className="w-4 h-4" />
+                </IconButton>
+                <IconButton label={status.muted ? 'Unmute' : 'Mute'} onClick={mute}>
+                  {status.muted ? <HiSpeakerXMark className="w-4 h-4" /> : <HiSpeakerWave className="w-4 h-4" />}
+                </IconButton>
+              </div>
+            )}
+            <div className={full ? 'absolute top-3 right-3 flex items-center gap-1' : 'flex items-center self-start'}>
+              {mini ? (
+                <IconButton label="Restore player" onClick={() => setSize('bar')}>
+                  <HiChevronUp className="w-4 h-4" />
+                </IconButton>
+              ) : (
+                <IconButton label="Minimize player" onClick={() => setSize('mini')}>
+                  <HiChevronDown className="w-4 h-4" />
+                </IconButton>
+              )}
+              {full ? (
+                <IconButton label="Exit full screen" onClick={() => setSize('bar')}>
+                  <HiArrowsPointingIn className="w-4 h-4" />
+                </IconButton>
+              ) : (
+                <IconButton label="Maximize player" onClick={() => setSize('full')}>
+                  <HiArrowsPointingOut className="w-4 h-4" />
+                </IconButton>
+              )}
+            </div>
           </div>
-        )}
+          {mini && <SeekBar time={status.time} duration={status.duration} onSeek={seek} />}
+          {current.video ? (
+            <video {...mediaProps} className={`w-full rounded bg-black ${mini ? 'hidden' : full ? 'max-h-[60vh]' : 'max-h-64'}`} />
+          ) : (
+            <audio {...mediaProps} className={size === 'bar' ? 'w-full' : 'hidden'} />
+          )}
+          {failedSrc === current.src && (
+            <p role="alert" className="mt-2 text-yellow-400">
+              Your browser cannot play this file (common for .mkv or some codecs).{' '}
+              {current.downloadUrl && (
+                <>
+                  <a href={current.downloadUrl} download className="underline">
+                    Download it
+                  </a>{' '}
+                  and open it in a media player instead.
+                </>
+              )}
+            </p>
+          )}
+          {size === 'bar' && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 select-none">
+              <button onClick={() => goTo(previous)} disabled={previous === null} className={BUTTON}>
+                Previous
+              </button>
+              <button onClick={() => goTo(next)} disabled={next === null} className={BUTTON}>
+                Next
+              </button>
+              <button onClick={player.toggleShuffle} aria-pressed={Boolean(queue.unshuffled)} className={BUTTON}>
+                Shuffle: {queue.unshuffled ? 'on' : 'off'}
+              </button>
+              <button onClick={player.cycleRepeat} className={BUTTON}>
+                Repeat: {repeat}
+              </button>
+              {speedSelect}
+              {file && (
+                <button onClick={() => togglePanel('details')} aria-expanded={openPanel === 'details'} className={`${BUTTON} ml-auto`}>
+                  Details
+                </button>
+              )}
+              <button
+                onClick={() => togglePanel('queue')}
+                aria-expanded={openPanel === 'queue'}
+                className={`${BUTTON} ${file ? '' : 'ml-auto'}`}
+              >
+                Queue ({queue.index + 1}/{queue.tracks.length})
+              </button>
+            </div>
+          )}
+          {full && (
+            <div className="px-5 sm:px-0">
+              <FullControls
+                video={current.video}
+                status={status}
+                onSeek={seek}
+                onPlayPause={playPause}
+                onMute={mute}
+                onPrevious={previous === null ? undefined : () => goTo(previous)}
+                onNext={next === null ? undefined : () => goTo(next)}
+                shuffle={Boolean(queue.unshuffled)}
+                onShuffle={player.toggleShuffle}
+                repeat={repeat}
+                onRepeat={player.cycleRepeat}
+                speedSelect={speedSelect}
+                panel={openPanel}
+                onPanel={togglePanel}
+                hasDetails={Boolean(file)}
+                position={`${queue.index + 1}/${queue.tracks.length}`}
+              />
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );
