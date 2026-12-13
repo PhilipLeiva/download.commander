@@ -27,6 +27,7 @@ export const usePlayer = () => {
     play: (tracks: Q.Track[], index: number) => setQueue((q) => Q.startQueue(q, tracks, index)),
     enqueue: (track: Q.Track) => setQueue((q) => Q.enqueue(q, track)),
     remove: (index: number) => setQueue((q) => Q.removeAt(q, index)),
+    move: (from: number, to: number) => setQueue((q) => Q.moveTrack(q, from, to)),
     jump: (index: number) => setQueue((q) => ({ ...q, index })),
     toggleShuffle: () => setQueue((q) => Q.toggleShuffle(q)),
     cycleRepeat: () => setRepeat((r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off')),

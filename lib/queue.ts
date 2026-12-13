@@ -64,6 +64,18 @@ export const toggleShuffle = (q: Queue, random = Math.random): Queue => {
   return { ...q, tracks: [...q.tracks.slice(0, q.index + 1), ...shuffled(upcoming, random)], unshuffled: q.tracks };
 };
 
+/** Move one entry to another position. Whatever was playing stays current. Only the play order changes, not the unshuffled one. */
+export const moveTrack = (q: Queue, from: number, to: number): Queue => {
+  if (from === to || !q.tracks[from] || !q.tracks[to]) return q;
+  const tracks = [...q.tracks];
+  tracks.splice(to, 0, ...tracks.splice(from, 1));
+  let index = q.index;
+  if (from === q.index) index = to;
+  else if (from < q.index && to >= q.index) index--;
+  else if (from > q.index && to <= q.index) index++;
+  return { ...q, tracks, index };
+};
+
 /** Index to move to, or null to stop. `ended` means the track finished by itself (so "repeat one" applies). */
 export const nextIndex = (q: Queue, repeat: Repeat, ended = false): number | null => {
   if (ended && repeat === 'one') return q.index;

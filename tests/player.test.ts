@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_QUEUE, enqueue, nextIndex, previousIndex, removeAt, startQueue, toggleShuffle, type Track } from '../lib/queue';
+import { EMPTY_QUEUE, enqueue, nextIndex, previousIndex, moveTrack, removeAt, startQueue, toggleShuffle, type Track } from '../lib/queue';
 import { POSITIONS_KEY, resumeAt, savePosition } from '../lib/resume';
 
 const t = (id: string): Track => ({ id, title: id, src: id, video: false });
@@ -22,6 +22,22 @@ describe('play queue', () => {
     expect(removeAt(q, 0)).toMatchObject({ index: 0 });
     expect(removeAt(q, 2)).toMatchObject({ index: 1 });
     expect(removeAt({ ...q, index: 2 }, 2).index).toBe(1);
+  });
+  it('reorders without changing what is playing', () => {
+    const q = startQueue(EMPTY_QUEUE, [a, b, c, d], 1);
+    for (const [from, to] of [
+      [0, 3],
+      [3, 0],
+      [1, 2],
+      [2, 1],
+      [3, 1],
+    ]) {
+      const moved = moveTrack(q, from, to);
+      expect(moved.tracks[moved.index]).toBe(b);
+    }
+    expect(ids(moveTrack(q, 0, 2).tracks)).toBe('bcad');
+    expect(moveTrack(q, 0, -1)).toBe(q);
+    expect(moveTrack(q, 3, 4)).toBe(q);
   });
   it('shuffles only what is coming and restores the order afterwards', () => {
     const q = toggleShuffle(startQueue(EMPTY_QUEUE, [a, b, c], 1), () => 0);
