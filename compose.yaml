@@ -18,6 +18,8 @@ services:
       - ${DOWNLOADS_DIR:-./downloads}:/downloads
       # Read-only. The app only reads cookies.txt from here when you tick "Use cookies.txt".
       - ${COOKIES_DIR:-./cookies}:/cookies:ro
+      # Extra yt-dlp options for every job (tag clean-up rules). Read-only.
+      - ./yt-dlp.conf:/etc/yt-dlp.conf:ro
       # Job history survives restarts.
       - data:/data
     environment:
