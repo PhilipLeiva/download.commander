@@ -57,6 +57,7 @@ const App = () => {
               setRememberApiKey={setRememberApiKey}
               onReset={reset}
               exportText={exportText}
+              backup={health?.backup ? { folder: health.hostBackupDir ?? null } : null}
               importFrom={importFrom}
             />
           )}

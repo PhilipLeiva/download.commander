@@ -85,13 +85,24 @@ One notepad of at most 100,000 characters (`NOTES_MAX_CHARS`). The state lives i
 
 ## Backup and restore
 
-`scripts/backup.ps1` (Windows PowerShell 5.1 or later) copies what cannot be rebuilt into `dl-commander-<date>-<time>` under `%USERPROFILE%\dl-commander-backups`:
+There are two kinds of backup. Each keeps its **2 newest**, verifies every copied file by SHA-256 before keeping it (writing `manifest.sha256`), and prunes only after a good run.
+
+| | `scripts/backup.ps1` (weekly task) | "Back up now" (Settings tab, `server/backup.ts`) |
+|---|---|---|
+| Folder | `%USERPROFILE%\dl-commander-backups\dl-commander-<date>-<time>` | `BACKUP_DIR` (default `./backups`), `dl-commander-app-<date>-<time>` |
+| Notes, job history, downloads | yes | yes |
+| `.env*` files (secrets) | yes | no |
+| Browser settings | no | yes (`settings.json`) |
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\backup.ps1
+powershell -ExecutionPolicy Bypass -File scripts\schedule-backup.ps1
 ```
 
-Options: `-Destination <folder>` (ideally another drive; refused inside the repo), `-Keep <n>` (default 8, older dated folders are deleted), `-SkipDownloads`. It holds `data/` (notes and job history), `env/` (the `.env*` files, so it contains secrets) and `downloads/`. The container must exist, running or not. A failed run leaves a `.partial` folder, which is never counted or deleted. Not included: browser settings (export them from the Settings tab), recent links, playback positions and `cookies/`.
+- Script options: `-Destination <folder>` (ideally another drive; refused inside the repo), `-Keep <n>`, `-SkipDownloads`. The container must exist, running or not. Each run adds `OK` or `FAILED` to `backup.log` in the destination; a failed run removes its `.partial` folder.
+- The task "Download Commander backup" runs Sundays at 12:00 while the user is signed in, and catches up after a missed time. Docker must be running. `-Day`, `-At` and `-Remove` change it; re-run it after moving the repo.
+- Button: `POST /api/backup` `{ "settings": "<export JSON>" }`, signed-in only, one at a time, answers with a summary and never serves backup content. Shown when `BACKUP_DIR` is set (`health.backup`). On Linux the host folder must be writable by uid 1000. A very large downloads folder can outlast a proxy's request timeout (Cloudflare: 100 s); the backup still finishes.
+- Not included in either: recent links, playback positions, `cookies/`.
 
 Restore, from the repo folder, with `<backup>` being one of the dated folders:
 
@@ -99,7 +110,7 @@ Restore, from the repo folder, with `<backup>` being one of the dated folders:
 2. `docker compose up -d`, then `docker compose stop`.
 3. `docker compose cp <backup>\data\. app:/data`
 4. `docker compose run --rm --no-deps --user root --cap-add CHOWN app chown -R node:node /data`, so the server can still write the restored files.
-5. `docker compose start`, then import the settings file on the Settings tab.
+5. `docker compose start`, then import the settings file (`settings.json` from a button backup, or your own export) on the Settings tab. A button backup has no `env` folder.
 
 ## Settings export
 
@@ -122,6 +133,7 @@ API (all JSON except the event stream):
 | `GET /api/jobs/:id/events` | Server-sent events: `line` and a final `end`. |
 | `DELETE /api/jobs/:id` | Cancel: SIGTERM to the job's whole process group (yt-dlp, its PyInstaller child, ffmpeg), SIGKILL after 5 s. Jobs are spawned `detached` so they have their own group; on Windows (development only) just the child is signalled. |
 | `GET /api/notes`, `POST /api/notes` | Read and save the notepad (`{ text, rev }`). 409 if `rev` is not the current one; 404 without `DATA_DIR`. |
+| `POST /api/backup` | Back up to the mounted folder (see "Backup and restore"). |
 | `GET /api/files` | Files under the download directory, newest first (max 500, depth 4, partial files hidden). |
 | `GET /api/media?path=<relative path>` (also `HEAD`) | Stream a downloaded media file inline for the player. Only extensions in `lib/media.ts` (415 otherwise); fixed `Content-Type`, `Accept-Ranges` and single-range `206`/`416` replies so seeking works, `nosniff`, `Content-Security-Policy: sandbox`. Same `realpath` containment as `/api/file`. |
 | `GET /api/tags?path=` | `{ tags, hasArtwork }` for a media file. |

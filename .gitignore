@@ -32,6 +32,10 @@ coverage
 # Container downloads
 downloads
 
+# Backups made by the app
+backups/*
+!backups/.gitkeep
+
 # Cookie files are credentials
 cookies/*
 !cookies/.gitkeep

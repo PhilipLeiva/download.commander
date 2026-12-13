@@ -6,6 +6,7 @@ import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { basename, extname, join, normalize, relative, resolve, sep } from 'node:path';
+import { runBackup } from './backup.ts';
 import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { mediaType } from '../lib/media.ts';
 import { NOTES_MAX_CHARS, type Notes } from '../lib/notes.ts';
@@ -39,6 +40,10 @@ export interface ServerConfig {
   cookiesFile: string;
   /** Where job history is kept across restarts; empty disables persistence. */
   dataDir: string;
+  /** Mounted folder for "Back up now"; empty disables it. */
+  backupDir: string;
+  /** Shown in the UI: where backupDir lives on the user's machine. */
+  hostBackupHint: string;
 }
 
 export const configFromEnv = (env: NodeJS.ProcessEnv): ServerConfig => ({
@@ -58,6 +63,8 @@ export const configFromEnv = (env: NodeJS.ProcessEnv): ServerConfig => ({
   authToken: env.AUTH_TOKEN ?? '',
   cookiesFile: env.COOKIES_FILE ?? '',
   dataDir: env.DATA_DIR ?? '',
+  backupDir: env.BACKUP_DIR ?? '',
+  hostBackupHint: env.HOST_BACKUP_HINT ?? '',
 });
 
 const MAX_LOG_LINES = 5000;
@@ -554,6 +561,35 @@ export const createApp = (cfg: ServerConfig): App => {
     return send(res, 200, await lookup(cfg.lookupSources, query.artist, query.title));
   };
 
+  // ---- backup ----
+  let backingUp = false;
+
+  /** POST /api/backup `{ settings? }`: copy to the mounted backup folder. Nothing is sent back but a summary. */
+  const handleBackup = async (req: IncomingMessage, res: ServerResponse) => {
+    if (!cfg.backupDir) return send(res, 404, { error: 'No backup folder is mounted' });
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
+      return send(res, 415, { error: 'Content-Type must be application/json' });
+    let settings: unknown;
+    try {
+      settings = ((await readJson(req, 200_000)) as { settings?: unknown } | null)?.settings;
+      if (settings !== undefined && (typeof settings !== 'string' || JSON.parse(settings)?.format !== 'dl-commander-settings'))
+        throw new Error('Invalid settings');
+    } catch (e) {
+      return send(res, 400, { error: (e as Error).message });
+    }
+    if (backingUp) return send(res, 409, { error: 'A backup is already running' });
+    backingUp = true;
+    try {
+      const { backupDir, dataDir, downloadDir } = cfg;
+      return send(res, 200, await runBackup({ backupDir, dataDir, downloadDir, settings: settings as string | undefined }));
+    } catch (e) {
+      console.error('Backup:', (e as Error).message);
+      return send(res, 500, { error: `Backup failed: ${(e as Error).message}` });
+    } finally {
+      backingUp = false;
+    }
+  };
+
   // ---- routes ----
   const versionCache: { ytDlp?: string } = {};
   const probeVersion = () =>
@@ -576,6 +612,8 @@ export const createApp = (cfg: ServerConfig): App => {
         downloadDir: cfg.downloadDir,
         hostDownloadDir: cfg.hostDownloadHint || null,
         cookiesFile: Boolean(cfg.cookiesFile && existsSync(cfg.cookiesFile)),
+        backup: Boolean(cfg.backupDir),
+        hostBackupDir: cfg.hostBackupHint || null,
       });
     }
     if (path === '/api/login' && method === 'POST') {
@@ -603,6 +641,7 @@ export const createApp = (cfg: ServerConfig): App => {
     if (!authed) return send(res, 401, { error: 'Sign in required' });
 
     if (path === '/api/notes' && (method === 'GET' || method === 'POST')) return await handleNotes(req, res);
+    if (path === '/api/backup' && method === 'POST') return await handleBackup(req, res);
     if (path === '/api/lookup' && method === 'POST') return await handleLookup(req, res);
     if (path === '/api/jobs' && method === 'GET') return send(res, 200, [...jobs.values()].map(summary).reverse());
     if (path === '/api/jobs' && method === 'POST') {

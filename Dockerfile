@@ -45,7 +45,7 @@ COPY lib ./lib
 COPY server ./server
 COPY --from=build /app/dist ./dist
 
-RUN mkdir /downloads /data && chown node:node /downloads /data
+RUN mkdir /downloads /data /backups && chown node:node /downloads /data /backups
 USER node
 ENV NODE_ENV=production \
     PORT=8080 \
