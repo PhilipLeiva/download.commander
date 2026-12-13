@@ -100,14 +100,15 @@ describe('PlayerBar', () => {
     await userEvent.click(screen.getByText('start'));
     await userEvent.click(screen.getByRole('button', { name: /^Queue \(/ }));
     const rows = () => within(screen.getByRole('list', { name: 'Queue' })).getAllByRole('listitem');
-    const order = () => rows().map((li) => li.querySelectorAll('button')[0].textContent);
+    const order = () => rows().map((li) => li.dataset.title);
     const src = media().getAttribute('src');
     await userEvent.click(screen.getByRole('button', { name: 'Move clip up' }));
     expect(order()).toEqual(['one', 'clip', 'two']);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move clip up' }));
-    fireEvent.dragStart(rows()[0]);
-    fireEvent.dragOver(rows()[2]);
-    fireEvent.drop(rows()[2]);
+    const handle = rows()[0].querySelector('[title="Drag to reorder"]')!;
+    fireEvent.pointerDown(handle, { button: 0, clientY: 10 });
+    fireEvent.pointerMove(handle, { clientY: 122 }); // two rows down
+    fireEvent.pointerUp(handle);
     expect(order()).toEqual(['clip', 'two', 'one']);
     expect(screen.getByRole('button', { name: 'Queue (3/3)' })).toBeTruthy();
     expect(media().getAttribute('src')).toBe(src);
@@ -137,6 +138,19 @@ describe('PlayerBar', () => {
     expect(document.body.style.overflow).toBe('');
     expect(screen.getByRole('button', { name: 'Maximize player' })).toBeTruthy();
     expect(media()).toBe(audio);
+  });
+  it('switches between the queue and details, and Escape closes the panel before the full window', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByText('start'));
+    await userEvent.click(screen.getByRole('button', { name: 'Maximize player' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Queue \(/ }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.queryByRole('list', { name: 'Queue' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await vi.waitFor(() => expect(screen.queryByRole('tablist')).toBeNull());
+    expect(document.body.style.overflow).toBe('hidden');
+    await userEvent.keyboard('{Escape}');
+    expect(document.body.style.overflow).toBe('');
   });
   it('knows which files it may play', () => {
     expect(mediaType('x/Song.MP3')).toBe('audio/mpeg');

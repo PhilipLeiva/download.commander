@@ -31,7 +31,6 @@ interface Props {
   onPanel: (panel: 'queue' | 'details') => void;
   hasDetails: boolean;
   position: string;
-  onClear: () => void;
 }
 
 const ROUND =
@@ -97,11 +96,6 @@ const FullControls: React.FC<Props> = (p) => (
       <button onClick={() => p.onPanel('queue')} aria-expanded={p.panel === 'queue'} className={PILL}>
         <HiQueueList className="w-4 h-4" /> Queue ({p.position})
       </button>
-      {p.panel === 'queue' && (
-        <button onClick={p.onClear} className={PILL}>
-          Clear queue
-        </button>
-      )}
     </div>
   </div>
 );
