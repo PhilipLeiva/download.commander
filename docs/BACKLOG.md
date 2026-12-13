@@ -95,6 +95,12 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50, #51 and #56 are d
 | 58 | ✅ Notepad for links and reference data | S | Done: Notes tab, one plain-text notepad saved on the server (container) or in the browser, with its links listed. |
 | 59 | ✅ Tag lookup with review | M | Done: "Look up tags" in Details searches Apple and MusicBrainz by artist and title; a chosen match fills the form and is written only on "Save to file". Possible next steps: batch lookup, identify by sound (AcoustID), cover art from an open source. |
 
+## P2: operations
+
+| # | Item | Size | Notes |
+|---|------|------|-------|
+| 60 | ✅ Backup script for a self-hosted install | S | Done: `scripts/backup.ps1` copies notes, job history, `.env` files and downloads into dated folders and keeps the newest 8. Restore steps in [ARCHITECTURE.md](ARCHITECTURE.md). Running it on a schedule is not set up. |
+
 ## Decisions needed
 
 - **Media scope (items 50 to 55):** decided: lightweight player, not a media server. Still open: embed preview yes or no; history on server or browser. See the end of [MEDIA_PLAN.md](MEDIA_PLAN.md).
