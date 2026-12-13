@@ -99,7 +99,7 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50, #51 and #56 are d
 
 | # | Item | Size | Notes |
 |---|------|------|-------|
-| 60 | ✅ Backup script for a self-hosted install | S | Done: `scripts/backup.ps1` copies notes, job history, `.env` files and downloads into dated folders and keeps the newest 2. Restore steps in [ARCHITECTURE.md](ARCHITECTURE.md). Scheduled weekly by `scripts/schedule-backup.ps1`; keeps the 2 newest and verifies them. |
+| 60 | ✅ Backup script for a self-hosted install | S | Done: `scripts/backup.ps1` copies notes, job history, `.env` files and downloads into dated folders. Restore steps in [ARCHITECTURE.md](ARCHITECTURE.md). Scheduled weekly by `scripts/schedule-backup.ps1`; keeps the 2 newest and verifies them. |
 | 61 | ✅ "Back up now" button on the Settings tab | M | Done: `server/backup.ts` copies notes, job history, downloads and settings to `BACKUP_DIR`, verified, 2 kept. |
 
 ## Decisions needed
