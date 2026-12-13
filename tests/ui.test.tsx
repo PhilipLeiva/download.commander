@@ -70,7 +70,7 @@ describe('PlayerBar', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Queue \(3\/3\)/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Remove clip from queue' }));
     expect(media().getAttribute('src')).toBe('/api/media?path=a%2Ftwo.mp3');
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear queue' }));
     expect(document.querySelector('audio, video')).toBeNull();
   });
   it('shows tags and cover art, and saves only the fields that changed', async () => {
@@ -111,6 +111,28 @@ describe('PlayerBar', () => {
     expect(order()).toEqual(['clip', 'two', 'one']);
     expect(screen.getByRole('button', { name: 'Queue (3/3)' })).toBeTruthy();
     expect(media().getAttribute('src')).toBe(src);
+  });
+  it('minimizes and maximizes without restarting playback', async () => {
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    render(<Harness />);
+    await userEvent.click(screen.getByText('start'));
+    const audio = media();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Minimize player' }));
+    expect(media()).toBe(audio);
+    expect(audio.controls).toBe(false);
+    expect(screen.queryByRole('button', { name: /^Queue \(/ })).toBeNull();
+    fireEvent.play(audio);
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(pause).toHaveBeenCalled();
+    expect(screen.getByRole('slider', { name: 'Seek' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Maximize player' }));
+    expect(audio.controls).toBe(true);
+    expect(document.body.style.overflow).toBe('hidden');
+    await userEvent.keyboard('{Escape}');
+    expect(document.body.style.overflow).toBe('');
+    expect(screen.getByRole('button', { name: 'Maximize player' })).toBeTruthy();
+    expect(media()).toBe(audio);
   });
   it('knows which files it may play', () => {
     expect(mediaType('x/Song.MP3')).toBe('audio/mpeg');
