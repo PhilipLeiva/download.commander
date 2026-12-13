@@ -1,6 +1,7 @@
 node_modules
 dist
 downloads
+backups
 .git
 .github
 .env*

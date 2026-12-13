@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { HiCog6Tooth, HiCommandLine, HiMoon, HiShieldCheck, HiSparkles } from 'react-icons/hi2';
 import { BROWSERS, IS_DEMO, type OS, type WindowsTerminal } from '../../constants';
 import type { AppConfig, Theme } from '../../types';
+import BackupPanel from '../BackupPanel';
 import Checkbox from '../Checkbox';
 
 const TEMPLATE_VARIABLES = [
@@ -37,6 +38,8 @@ interface SettingsViewProps {
   onReset: () => void;
   exportText: () => string;
   importFrom: (text: string) => string | null;
+  /** Set when the container has a backup folder. */
+  backup?: { folder: string | null } | null;
 }
 
 const SettingsView: React.FC<SettingsViewProps> = ({
@@ -52,6 +55,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
   onReset,
   exportText,
   importFrom,
+  backup,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
   const [shareMessage, setShareMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -307,6 +311,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
           )}
         </div>
       )}
+
+      {backup && <BackupPanel folder={backup.folder} exportText={exportText} />}
 
       {/* Environment Config (Moved) */}
       <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">

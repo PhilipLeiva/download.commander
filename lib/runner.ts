@@ -14,6 +14,9 @@ export interface Health {
   hostDownloadDir?: string | null;
   /** A cookies.txt is mounted in the container. */
   cookiesFile?: boolean;
+  /** A backup folder is mounted, so "Back up now" works. */
+  backup?: boolean;
+  hostBackupDir?: string | null;
 }
 
 export interface JobSummary {
@@ -103,6 +106,18 @@ export const lookupTags = async (artist: string, title: string): Promise<LookupR
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ artist, title }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
+};
+
+/** Copy notes, job history, downloads and these settings to the backup folder; the server verifies the copy. */
+export const backUpNow = async (settings: string): Promise<{ name: string; files: number; bytes: number }> => {
+  const res = await fetch('/api/backup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ settings }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
