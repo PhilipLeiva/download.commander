@@ -6,6 +6,7 @@ import AdvancedOptions from '../AdvancedOptions';
 import Checkbox from '../Checkbox';
 import HistoryPanel from '../HistoryPanel';
 import { useHistory } from '../../hooks/useHistory';
+import type { Player } from '../../hooks/usePlayer';
 import { buildYtDlpCommand } from '../../lib/commands';
 import ModeNotice from '../ModeNotice';
 import RunPanel from '../RunPanel';
@@ -22,9 +23,10 @@ interface GeneratorViewProps {
   terminal: WindowsTerminal;
   health: Health | null | undefined;
   reloadHealth: () => void;
+  player: Player;
 }
 
-const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os, terminal, health, reloadHealth }) => {
+const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os, terminal, health, reloadHealth, player }) => {
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [isShimmering, setIsShimmering] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
@@ -232,6 +234,7 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
             config={config}
             health={health}
             reload={reloadHealth}
+            player={player}
             onRun={() => record(config.url, buildYtDlpCommand(config, os, terminal), 'run')}
           />
           <HistoryPanel history={history} onUse={(u) => updateConfig('url', u)} onClear={clear} />

@@ -19,7 +19,7 @@ import {
 } from '../lib/runner';
 import { mediaType } from '../lib/media';
 import Checkbox from './Checkbox';
-import MediaPlayer from './MediaPlayer';
+import { trackFromFile, type Player } from '../hooks/usePlayer';
 
 const STATUS_STYLE: Record<JobStatus, string> = {
   running: 'text-yellow-400',
@@ -30,20 +30,22 @@ const STATUS_STYLE: Record<JobStatus, string> = {
 
 const OLD_YTDLP_DAYS = 90;
 
+interface Props {
+  config: CommandConfig;
+  health: Health | null | undefined;
+  reload: () => void;
+  player: Player;
+  onRun?: () => void;
+}
+
 /** Shown only when the app is served by the container server (GET /api/health succeeds). */
-const RunPanel: React.FC<{ config: CommandConfig; health: Health | null | undefined; reload: () => void; onRun?: () => void }> = ({
-  config,
-  health,
-  reload,
-  onRun,
-}) => {
+const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) => {
   const [jobId, setJobId] = useState<string | null>(null);
   const [status, setStatus] = useState<JobStatus | null>(null);
   const [lines, setLines] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<FileInfo[]>([]);
   const [past, setPast] = useState<JobSummary[]>([]);
-  const [playing, setPlaying] = useState<string | null>(null);
   const [useCookies, setUseCookies] = useState(false);
   // The link and options the user was warned about; a different link or option set is a new question.
   const [warnedKey, setWarnedKey] = useState<string | null>(null);
@@ -72,6 +74,8 @@ const RunPanel: React.FC<{ config: CommandConfig; health: Health | null | undefi
   const confirmPlaylist = warnedKey === requestKey;
 
   if (!health) return null;
+
+  const playable = files.filter((f) => mediaType(f.path));
 
   if (health.authRequired && !health.loggedIn) {
     const submit = async (e: React.FormEvent) => {
@@ -218,7 +222,15 @@ const RunPanel: React.FC<{ config: CommandConfig; health: Health | null | undefi
         {health.authRequired && (
           <>
             {' '}
-            <button onClick={() => logout().then(reload)} className="underline hover:text-slate-200 cursor-pointer">
+            <button
+              onClick={() =>
+                logout().then(() => {
+                  player.close();
+                  reload();
+                })
+              }
+              className="underline hover:text-slate-200 cursor-pointer"
+            >
               Sign out
             </button>
           </>
@@ -262,11 +274,25 @@ const RunPanel: React.FC<{ config: CommandConfig; health: Health | null | undefi
                   {(f.size / 1_048_576).toFixed(1)} MB
                   {mediaType(f.path) && (
                     <button
-                      onClick={() => setPlaying(f.path)}
+                      onClick={() =>
+                        player.play(
+                          playable.map((p) => trackFromFile(p.path)),
+                          playable.indexOf(f),
+                        )
+                      }
                       aria-label={`Play ${f.path}`}
                       className="text-emerald-400 hover:underline cursor-pointer"
                     >
                       Play
+                    </button>
+                  )}
+                  {mediaType(f.path) && (
+                    <button
+                      onClick={() => player.enqueue(trackFromFile(f.path))}
+                      aria-label={`Add ${f.path} to queue`}
+                      className="text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      Queue
                     </button>
                   )}
                   <a href={fileUrl(f.path)} download className="text-emerald-400 hover:underline">
@@ -276,7 +302,6 @@ const RunPanel: React.FC<{ config: CommandConfig; health: Health | null | undefi
               </li>
             ))}
           </ul>
-          {playing && <MediaPlayer key={playing} path={playing} onClose={() => setPlaying(null)} />}
         </div>
       )}
       {past.length > 0 && (
