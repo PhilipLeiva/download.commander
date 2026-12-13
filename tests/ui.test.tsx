@@ -127,8 +127,12 @@ describe('PlayerBar', () => {
     expect(pause).toHaveBeenCalled();
     expect(screen.getByRole('slider', { name: 'Seek' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Maximize player' }));
-    expect(audio.controls).toBe(true);
+    expect(audio.controls).toBe(false); // the full window has its own controls
     expect(document.body.style.overflow).toBe('hidden');
+    expect(screen.getByRole('button', { name: 'Shuffle: off' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Repeat: off' }));
+    expect(screen.getByRole('button', { name: 'Repeat: all' })).toBeTruthy();
+    expect(screen.getByRole('slider', { name: 'Seek' })).toBeTruthy();
     await userEvent.keyboard('{Escape}');
     expect(document.body.style.overflow).toBe('');
     expect(screen.getByRole('button', { name: 'Maximize player' })).toBeTruthy();

@@ -81,7 +81,11 @@ describe.skipIf(!hasFfmpeg)('tag endpoints with real ffmpeg', () => {
       expect(Math.abs(statSync(join(dir, file)).mtimeMs - modified)).toBeLessThan(2000);
       const art = await fetch(`${base}/api/artwork?path=${file}`);
       expect(art.status).toBe(file.startsWith('art') ? 200 : 404);
-      if (art.ok) expect(art.headers.get('content-type')).toBe('image/jpeg');
+      if (art.ok) {
+        expect(art.headers.get('content-type')).toBe('image/jpeg');
+        const headers = { 'If-None-Match': art.headers.get('etag')! };
+        expect((await fetch(`${base}/api/artwork?path=${file}`, { headers })).status).toBe(304);
+      }
       expect((await save(file, { genre: '' })).status).toBe(200);
       expect((await read(file)).tags.genre).toBeUndefined();
     },

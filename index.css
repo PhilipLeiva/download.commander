@@ -25,3 +25,15 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Full-window player: transform and opacity only, so it stays cheap (and is stilled by the reduced-motion rule below). */
+@keyframes player-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+.player-rise {
+  animation: player-rise 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}

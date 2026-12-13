@@ -457,12 +457,17 @@ export const createApp = (cfg: ServerConfig): App => {
     try {
       if (req.method === 'GET' && path === '/api/tags') return send(res, 200, await readInfo(tools, found.real));
       if (req.method === 'GET') {
+        // Let the browser keep the picture: an unchanged file answers 304 without running ffmpeg again.
+        const { mtimeMs, ctimeMs, size } = await stat(found.real);
+        const etag = `"${Math.round(mtimeMs)}-${Math.round(ctimeMs)}-${size}"`;
+        const caching = { ETag: etag, 'Cache-Control': 'private, no-cache' };
+        if (req.headers['if-none-match'] === etag) return res.writeHead(304, caching).end();
         const art = await readArtwork(tools, found.real);
         if (!art) return send(res, 404, { error: 'No cover art' });
         res.writeHead(200, {
           'Content-Type': art.type,
           'Content-Length': art.data.length,
-          'Cache-Control': 'no-store',
+          ...caching,
           'X-Content-Type-Options': 'nosniff',
           'Content-Security-Policy': 'sandbox',
         });
