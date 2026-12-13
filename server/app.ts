@@ -10,6 +10,7 @@ import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { mediaType } from '../lib/media.ts';
 import { NOTES_MAX_CHARS, type Notes } from '../lib/notes.ts';
 import { EDIT_PREFIX, parseTagChanges, readArtwork, readInfo, TagError, writeTags } from './tags.ts';
+import { DEFAULT_SOURCES, lookup, parseLookup, type LookupSources } from './lookup.ts';
 import { parseRunRequest } from './validate.ts';
 
 export interface ServerConfig {
@@ -23,6 +24,8 @@ export interface ServerConfig {
   /** Used to read and rewrite tags and cover art. */
   ffmpegBin: string;
   ffprobeBin: string;
+  /** Where tag lookups are sent (tests point these at a local fake). */
+  lookupSources: LookupSources;
   /** Shown in the UI: where downloadDir lives on the user's machine. */
   hostDownloadHint: string;
   maxRunning: number;
@@ -47,6 +50,7 @@ export const configFromEnv = (env: NodeJS.ProcessEnv): ServerConfig => ({
   ytDlpPrefix: [],
   ffmpegBin: env.FFMPEG_BIN ?? 'ffmpeg',
   ffprobeBin: env.FFPROBE_BIN ?? 'ffprobe',
+  lookupSources: DEFAULT_SOURCES,
   hostDownloadHint: env.HOST_DOWNLOAD_HINT ?? '',
   maxRunning: Number(env.MAX_RUNNING_JOBS ?? 2),
   retryDelayMs: 3000,
@@ -529,6 +533,27 @@ export const createApp = (cfg: ServerConfig): App => {
     }
   };
 
+  // ---- tag lookup ----
+  const lookups: number[] = [];
+
+  /** POST /api/lookup. A POST with JSON, so another site cannot make the browser send searches. */
+  const handleLookup = async (req: IncomingMessage, res: ServerResponse) => {
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
+      return send(res, 415, { error: 'Content-Type must be application/json' });
+    let query;
+    try {
+      query = parseLookup(await readJson(req));
+    } catch (e) {
+      return send(res, 400, { error: (e as Error).message });
+    }
+    // Apple allows about 20 searches a minute.
+    const now = Date.now();
+    while (lookups.length && now - lookups[0] > 60_000) lookups.shift();
+    if (lookups.length >= 15) return send(res, 429, { error: 'Too many lookups. Wait a minute.' });
+    lookups.push(now);
+    return send(res, 200, await lookup(cfg.lookupSources, query.artist, query.title));
+  };
+
   // ---- routes ----
   const versionCache: { ytDlp?: string } = {};
   const probeVersion = () =>
@@ -578,6 +603,7 @@ export const createApp = (cfg: ServerConfig): App => {
     if (!authed) return send(res, 401, { error: 'Sign in required' });
 
     if (path === '/api/notes' && (method === 'GET' || method === 'POST')) return await handleNotes(req, res);
+    if (path === '/api/lookup' && method === 'POST') return await handleLookup(req, res);
     if (path === '/api/jobs' && method === 'GET') return send(res, 200, [...jobs.values()].map(summary).reverse());
     if (path === '/api/jobs' && method === 'POST') {
       if (!(req.headers['content-type'] ?? '').startsWith('application/json'))

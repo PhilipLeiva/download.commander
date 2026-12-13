@@ -25,6 +25,7 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 | `lib/media.ts` | Allow-list of playable extensions with fixed MIME types, shared by the server and the UI. |
 | `components/PlayerBar.tsx`, `hooks/usePlayer.ts` | Mini-player pinned to the bottom of the page and its queue state. State lives in `App` so playback survives tab changes; also Media Session (hardware keys), speed and resume. |
 | `server/tags.ts`, `lib/tags.ts`, `components/TrackDetails.tsx` | Read tags and cover art (ffprobe/ffmpeg) and rewrite tags; the editable field list shared with the UI; the Details panel. |
+| `server/lookup.ts`, `lib/lookup.ts` | Tag lookup: asks Apple and MusicBrainz, then orders and flags the matches. |
 | `lib/queue.ts`, `lib/resume.ts` | Pure queue logic (next/previous, repeat, shuffle) and remembered positions (`localStorage` key `dl-commander-positions`, files of 5 minutes or more, 100 kept). |
 | `components/RunPanel.tsx` | "Run here" button and live log; renders only if `GET /api/health` succeeds. |
 | `server/app.ts` | `createApp(config)`: dependency-free `node:http` server with the JSON API, SSE log stream, sign-in, job history and static files. A factory so tests can start it with a fake yt-dlp. |
@@ -107,6 +108,7 @@ API (all JSON except the event stream):
 | `GET /api/tags?path=` | `{ tags, hasArtwork }` for a media file. |
 | `POST /api/tags?path=` | `{ "tags": { ... } }`: rewrite those tags in the file (empty string removes one). JSON only; only the names in `lib/tags.ts`; 409 while that file is already being saved, 422 (file untouched) if it cannot be done safely. |
 | `GET /api/artwork?path=` | Embedded cover art as JPEG or PNG (type decided from the bytes); 404 if none. |
+| `POST /api/lookup` | `{ "artist", "title" }` returns `{ candidates, unavailable }`. JSON only; 15 a minute (429). |
 | `GET /api/file?path=<relative path>` | Download one file as an attachment. The path is resolved with `realpath` and must stay inside the download directory. |
 
 Security model: `yt-dlp` is started with `spawn` and an argv array (never a shell); the client cannot choose the binary, paths or arbitrary flags; the output template must be relative without `..`; requests need a `Host` in `ALLOWED_HOSTS` (default localhost) and a matching `Origin` if present, and POSTs must be `application/json`. The compose file publishes the port on 127.0.0.1 only, runs the container read-only with all capabilities dropped, and mounts `./downloads`. Without `AUTH_TOKEN` there is no authentication, so keep the port on localhost. `useCookiesFile` is a boolean: the client can never choose the cookies path (`COOKIES_FILE`, mounted read-only from `./cookies`).
@@ -124,6 +126,10 @@ Gotchas: the yt-dlp standalone binary unpacks itself into `/tmp`, so the tmpfs m
 Downloads live in a bind mount (`${DOWNLOADS_DIR:-./downloads}:/downloads`), not a named volume, so files are visible on the host. `HOST_DOWNLOAD_HINT` is display-only text for the UI.
 
 Env vars: `PORT` (8080), `HOST`, `DOWNLOAD_DIR`, `STATIC_DIR`, `YTDLP_BIN`, `MAX_RUNNING_JOBS` (2), `HOST_DOWNLOAD_HINT`, `ALLOWED_HOSTS` (comma-separated host names, default localhost; compose passes it through), `AUTH_TOKEN`. Local development: `npm run dev:server` (API on 8080, needs yt-dlp on PATH) next to `npm run dev` (Vite proxies `/api`).
+
+## Tag lookup
+
+Runs on the server, only when the button is pressed, and sends artist and title only. Results are never applied without review, because a search for a remix returns the original. Text fields only: Apple's terms license its artwork and previews for promoting its store, so do not add them. Apple allows about 20 searches a minute. MusicBrainz asks for at most one a second and often answers 503, so that is retried once; it supplies no genre. Tests point `lookupSources` at a local fake.
 
 ## yt-dlp config in the container
 

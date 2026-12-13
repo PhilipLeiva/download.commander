@@ -1,4 +1,5 @@
 // Browser-side client for the container API (server/index.ts).
+import type { LookupResult } from './lookup';
 import { IS_DEMO } from '../constants';
 import type { CommandConfig } from '../types';
 import type { MediaInfo, Tags } from './tags';
@@ -96,6 +97,17 @@ const asInfo = async (res: Response): Promise<MediaInfo> => {
 export const getMediaInfo = async (path: string) => asInfo(await fetch(tagsUrl(path)));
 export const saveTags = async (path: string, tags: Tags) =>
   asInfo(await fetch(tagsUrl(path), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tags }) }));
+
+export const lookupTags = async (artist: string, title: string): Promise<LookupResult> => {
+  const res = await fetch('/api/lookup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ artist, title }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
+};
 
 export const login = async (token: string): Promise<string | null> => {
   const res = await fetch('/api/login', {
