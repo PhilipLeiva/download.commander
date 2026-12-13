@@ -22,6 +22,20 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   const [speed, setSpeed] = useState(1);
   const [panel, setPanel] = useState<'queue' | 'details' | null>(null);
   const [loaded, setLoaded] = useState<{ file: string; info: MediaInfo } | null>(null);
+  const dragFrom = useRef<number | null>(null);
+  const queueRef = useRef<HTMLOListElement>(null);
+  /** The arrow to focus again once its row has moved, so it can be pressed repeatedly from the keyboard. */
+  const refocus = useRef<{ at: number; up: boolean } | null>(null);
+  useEffect(() => {
+    const target = refocus.current;
+    if (!target) return;
+    refocus.current = null;
+    const buttons = queueRef.current?.children[target.at]?.querySelectorAll<HTMLButtonElement>('button[data-move]');
+    if (!buttons) return;
+    const [up, down] = buttons;
+    const wanted = target.up ? up : down;
+    (wanted.disabled ? (target.up ? down : up) : wanted).focus();
+  });
   /** Where to carry on after the file under the player was rewritten. */
   const reloadAt = useRef<{ src: string; at: number } | null>(null);
 
@@ -152,19 +166,56 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
             <p className="mb-3 text-slate-400">No details could be read for this file.</p>
           ))}
         {panel === 'queue' && (
-          <ol aria-label="Queue" className="mb-3 max-h-48 overflow-auto space-y-1">
+          <ol ref={queueRef} aria-label="Queue" className="mb-3 max-h-48 overflow-auto space-y-1">
             {queue.tracks.map((t, i) => (
               <li
-                key={`${i}-${t.id}`}
-                className={`flex items-center justify-between gap-3 rounded px-3 py-1 ${i === queue.index ? 'bg-slate-700' : 'bg-slate-800/60'}`}
+                // The same file may be queued twice, so number the repeats; a key by position would not follow a move.
+                key={`${t.id}#${queue.tracks.slice(0, i).filter((o) => o.id === t.id).length}`}
+                draggable
+                onDragStart={(e) => {
+                  dragFrom.current = i;
+                  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer?.setData('text/plain', t.title); // Firefox starts no drag without data
+                }}
+                onDragOver={(e) => {
+                  if (dragFrom.current !== null) e.preventDefault();
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragFrom.current !== null) player.move(dragFrom.current, i);
+                  dragFrom.current = null;
+                }}
+                onDragEnd={() => {
+                  dragFrom.current = null;
+                }}
+                className={`flex items-center gap-3 rounded px-3 py-1 cursor-grab ${i === queue.index ? 'bg-slate-700' : 'bg-slate-800/60'}`}
               >
+                <span aria-hidden="true" title="Drag to reorder" className="text-slate-500">
+                  ⋮⋮
+                </span>
                 <button
                   onClick={() => goTo(i)}
                   aria-current={i === queue.index || undefined}
-                  className="truncate text-left text-slate-200 hover:underline cursor-pointer"
+                  className="min-w-0 flex-1 truncate text-left text-slate-200 hover:underline cursor-pointer"
                 >
                   {t.title}
                 </button>
+                {([true, false] as const).map((up) => (
+                  <button
+                    key={String(up)}
+                    data-move
+                    onClick={() => {
+                      const to = up ? i - 1 : i + 1;
+                      refocus.current = { at: to, up };
+                      player.move(i, to);
+                    }}
+                    disabled={up ? i === 0 : i === queue.tracks.length - 1}
+                    aria-label={`Move ${t.title} ${up ? 'up' : 'down'}`}
+                    className="shrink-0 px-1 text-slate-300 hover:text-white cursor-pointer disabled:opacity-30 disabled:cursor-default"
+                  >
+                    {up ? '↑' : '↓'}
+                  </button>
+                ))}
                 <button
                   onClick={() => player.remove(i)}
                   aria-label={`Remove ${t.title} from queue`}

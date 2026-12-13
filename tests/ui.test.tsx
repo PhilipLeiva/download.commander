@@ -95,6 +95,23 @@ describe('PlayerBar', () => {
     expect(await screen.findByRole('status')).toBeTruthy();
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ tags: { artist: 'Someone Else' } });
   });
+  it('reorders the queue with the arrows and by dragging, without restarting playback', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByText('start'));
+    await userEvent.click(screen.getByRole('button', { name: /^Queue \(/ }));
+    const rows = () => within(screen.getByRole('list', { name: 'Queue' })).getAllByRole('listitem');
+    const order = () => rows().map((li) => li.querySelectorAll('button')[0].textContent);
+    const src = media().getAttribute('src');
+    await userEvent.click(screen.getByRole('button', { name: 'Move clip up' }));
+    expect(order()).toEqual(['one', 'clip', 'two']);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move clip up' }));
+    fireEvent.dragStart(rows()[0]);
+    fireEvent.dragOver(rows()[2]);
+    fireEvent.drop(rows()[2]);
+    expect(order()).toEqual(['clip', 'two', 'one']);
+    expect(screen.getByRole('button', { name: 'Queue (3/3)' })).toBeTruthy();
+    expect(media().getAttribute('src')).toBe(src);
+  });
   it('knows which files it may play', () => {
     expect(mediaType('x/Song.MP3')).toBe('audio/mpeg');
     expect(mediaType('page.html')).toBeUndefined();
