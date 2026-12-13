@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sideBars } from '../lib/artwork';
 import { EMPTY_QUEUE, enqueue, nextIndex, previousIndex, moveTrack, removeAt, startQueue, toggleShuffle, type Track } from '../lib/queue';
 import { POSITIONS_KEY, resumeAt, savePosition } from '../lib/resume';
 
@@ -49,6 +50,27 @@ describe('play queue', () => {
     const again = startQueue(grown, [a, b, c], 2, () => 0);
     expect(again.tracks[0]).toBe(c);
     expect(ids(removeAt(again, 1).unshuffled!)).toHaveLength(2);
+  });
+});
+
+describe('artwork side bars', () => {
+  /** A width x height picture: `bar` columns of gray on each side around busy content. */
+  const picture = (width: number, height: number, bar: number, rightBar = bar) => {
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const plain = x < bar || x >= width - rightBar;
+        data.set([plain ? 64 : (x * 37 + y * 91) % 256, plain ? 64 : 0, plain ? 64 : 0, 255], (y * width + x) * 4);
+      }
+    }
+    return data;
+  };
+  it('finds matching bars on a wide picture and nothing else', () => {
+    expect(sideBars(picture(96, 54, 21), 96, 54)).toBe(21);
+    expect(sideBars(picture(96, 54, 0), 96, 54)).toBe(0);
+    expect(sideBars(picture(96, 54, 20, 0), 96, 54)).toBe(0);
+    expect(sideBars(picture(96, 96, 10), 96, 96)).toBe(0);
+    expect(sideBars(picture(96, 54, 48), 96, 54)).toBe(21); // all plain: never narrower than square
   });
 });
 
