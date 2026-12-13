@@ -15,6 +15,9 @@ if (url.includes('sleep')) {
   writeFileSync(process.env.FAKE_PID_FILE ?? 'child.pid', String(child.pid));
   console.log('started');
   setTimeout(() => {}, 60000);
+} else if (url.includes('botcheck') && (url.includes('always') || !args.includes('--extractor-args'))) {
+  console.error('ERROR: [youtube] x: Sign in to confirm you’re not a bot.');
+  process.exit(1);
 } else if (url.includes('fail')) {
   console.error('ERROR: boom');
   process.exit(1);

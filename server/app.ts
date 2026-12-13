@@ -25,6 +25,8 @@ export interface ServerConfig {
   /** Shown in the UI: where downloadDir lives on the user's machine. */
   hostDownloadHint: string;
   maxRunning: number;
+  /** Pause before running yt-dlp again after YouTube's bot check. */
+  retryDelayMs: number;
   /** Hostnames the browser may use to reach this server (DNS-rebinding / cross-site protection). */
   allowedHosts: string[];
   /** If non-empty, the API requires signing in with this token. */
@@ -46,6 +48,7 @@ export const configFromEnv = (env: NodeJS.ProcessEnv): ServerConfig => ({
   ffprobeBin: env.FFPROBE_BIN ?? 'ffprobe',
   hostDownloadHint: env.HOST_DOWNLOAD_HINT ?? '',
   maxRunning: Number(env.MAX_RUNNING_JOBS ?? 2),
+  retryDelayMs: 3000,
   allowedHosts: (env.ALLOWED_HOSTS ?? 'localhost,127.0.0.1,[::1]').split(',').map((h) => h.trim()),
   authToken: env.AUTH_TOKEN ?? '',
   cookiesFile: env.COOKIES_FILE ?? '',
@@ -58,6 +61,12 @@ const MAX_JOBS_KEPT = 50;
 const KILL_GRACE_MS = 5000;
 const COOKIE_NAME = 'dlc_session';
 
+// YouTube's bot check is intermittent: the same link often works on another try. Retries also ask one
+// more player client (web_safari), which gets through noticeably more often than yt-dlp's defaults.
+const BOT_CHECK = /confirm you.{1,3}re not a bot/i;
+const MAX_ATTEMPTS = 3;
+const RETRY_ARGS = ['--extractor-args', 'youtube:player_client=default,web_safari'];
+
 type Status = 'running' | 'done' | 'failed' | 'cancelled';
 interface Job {
   id: string;
@@ -68,6 +77,8 @@ interface Job {
   lines: string[];
   child?: ChildProcess;
   cancelRequested?: boolean;
+  /** Set while waiting to run yt-dlp again. */
+  retry?: NodeJS.Timeout;
   listeners: Set<ServerResponse>;
 }
 
@@ -262,6 +273,12 @@ export const createApp = (cfg: ServerConfig): App => {
   };
 
   const cancel = (job: Job) => {
+    if (job.retry) {
+      clearTimeout(job.retry);
+      job.retry = undefined;
+      finish(job, 'cancelled', null);
+      return;
+    }
     const child = job.child;
     if (!child) return;
     job.cancelRequested = true;
@@ -299,32 +316,53 @@ export const createApp = (cfg: ServerConfig): App => {
       listeners: new Set(),
     };
     jobs.set(job.id, job);
-    addLine(job, `$ ${cfg.ytDlpBin} ${argv.slice(cfg.ytDlpPrefix.length).join(' ')}`);
-    const child = spawn(cfg.ytDlpBin, argv, {
-      cwd: cfg.downloadDir,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      shell: false,
-      detached: process.platform !== 'win32', // own process group, so cancel can stop ffmpeg too
-    });
-    job.child = child;
-    for (const stream of [child.stdout, child.stderr]) {
-      let tail = '';
-      stream.setEncoding('utf8');
-      stream.on('data', (chunk: string) => {
-        const parts = (tail + chunk).split(/\r?\n|\r/);
-        tail = parts.pop() ?? '';
-        parts.forEach((p) => addLine(job, p));
+    const run = (attempt: number) => {
+      job.retry = undefined;
+      const end = argv.lastIndexOf('--'); // options must come before the URL separator
+      const args = attempt === 1 ? argv : [...argv.slice(0, end), ...RETRY_ARGS, ...argv.slice(end)];
+      addLine(job, `$ ${cfg.ytDlpBin} ${args.slice(cfg.ytDlpPrefix.length).join(' ')}`);
+      const child = spawn(cfg.ytDlpBin, args, {
+        cwd: cfg.downloadDir,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        shell: false,
+        detached: process.platform !== 'win32', // own process group, so cancel can stop ffmpeg too
       });
-      stream.on('end', () => addLine(job, tail));
-    }
-    child.on('error', (err) => {
-      addLine(job, `Failed to start: ${err.message}`);
-      finish(job, 'failed', null);
-    });
-    child.on('close', (code, signal) => {
-      if (signal || job.cancelRequested) finish(job, 'cancelled', null);
-      else finish(job, code === 0 ? 'done' : 'failed', code);
-    });
+      job.child = child;
+      let blocked = false;
+      const read = (line: string) => {
+        blocked ||= BOT_CHECK.test(line);
+        addLine(job, line);
+      };
+      for (const stream of [child.stdout, child.stderr]) {
+        let tail = '';
+        stream.setEncoding('utf8');
+        stream.on('data', (chunk: string) => {
+          const parts = (tail + chunk).split(/\r?\n|\r/);
+          tail = parts.pop() ?? '';
+          parts.forEach(read);
+        });
+        stream.on('end', () => read(tail));
+      }
+      child.on('error', (err) => {
+        addLine(job, `Failed to start: ${err.message}`);
+        finish(job, 'failed', null);
+      });
+      child.on('close', (code, signal) => {
+        if (signal || job.cancelRequested) return finish(job, 'cancelled', null);
+        if (code === 0) return finish(job, 'done', code);
+        if (blocked && job.status === 'running') {
+          if (attempt < MAX_ATTEMPTS) {
+            job.child = undefined;
+            addLine(job, `(YouTube's bot check blocked this try; retrying, ${attempt + 1} of ${MAX_ATTEMPTS})`);
+            job.retry = setTimeout(() => run(attempt + 1), cfg.retryDelayMs);
+            return;
+          }
+          addLine(job, `(Still blocked after ${MAX_ATTEMPTS} tries. Try again later, or add a cookies.txt: see the README.)`);
+        }
+        finish(job, 'failed', code);
+      });
+    };
+    run(1);
     return job;
   };
 
@@ -588,7 +626,10 @@ export const createApp = (cfg: ServerConfig): App => {
 
   const close = () =>
     new Promise<void>((ok) => {
-      for (const j of jobs.values()) if (j.child) killGroup(j.child, 'SIGTERM');
+      for (const j of jobs.values()) {
+        clearTimeout(j.retry);
+        if (j.child) killGroup(j.child, 'SIGTERM');
+      }
       server.closeAllConnections();
       server.close(() => ok());
     });

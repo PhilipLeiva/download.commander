@@ -5,6 +5,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ## [Unreleased]
 
 ### Added
+- Container: a run blocked by YouTube's intermittent "confirm you're not a bot" check is retried automatically (up to 3 tries).
 - LICENSE, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, CHANGELOG, CI workflow, issue and PR templates.
 - Developer docs: `docs/ARCHITECTURE.md` and `docs/BACKLOG.md`.
 

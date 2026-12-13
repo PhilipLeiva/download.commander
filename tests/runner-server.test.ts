@@ -135,6 +135,34 @@ describe('container server with a fake yt-dlp', () => {
     expect(job).toMatchObject({ status: 'failed', exitCode: 1 });
   });
 
+  it("retries when YouTube's bot check blocks a run, then gives up", async () => {
+    const s = await start({ retryDelayMs: 0 });
+    const run = async (url: string) => {
+      const { id } = await (await s.post('/api/jobs', { url })).json();
+      return s.waitDone(id);
+    };
+    const passed = await run('https://example.com/botcheck');
+    expect(passed.status).toBe('done');
+    expect(passed.lines.join('\n')).toContain('player_client=default,web_safari -- https://example.com/botcheck');
+
+    const blocked = await run('https://example.com/botcheck-always');
+    expect(blocked).toMatchObject({ status: 'failed', exitCode: 1 });
+    expect(blocked.lines.filter((l: string) => l.startsWith('$ '))).toHaveLength(3);
+    expect(blocked.lines.at(-1)).toContain('cookies.txt');
+  });
+
+  it('cancel works while waiting to retry', async () => {
+    const s = await start({ retryDelayMs: 60_000 });
+    const { id } = await (await s.post('/api/jobs', { url: 'https://example.com/botcheck' })).json();
+    for (let i = 0; i < 100; i++) {
+      const j = await (await s.call(`/api/jobs/${id}`)).json();
+      if (j.lines.some((l: string) => l.includes('retrying'))) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    expect((await s.call(`/api/jobs/${id}`, { method: 'DELETE' })).status).toBe(202);
+    expect((await s.waitDone(id)).status).toBe('cancelled');
+  });
+
   it('refuses bad input and unknown hosts', async () => {
     const s = await start();
     expect((await s.post('/api/jobs', { url: 'file:///etc/passwd' })).status).toBe(400);
