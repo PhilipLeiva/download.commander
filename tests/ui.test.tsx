@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import MediaPlayer from '../components/MediaPlayer';
+import PlayerBar from '../components/PlayerBar';
+import { trackFromFile, usePlayer } from '../hooks/usePlayer';
 import { mediaType } from '../lib/media';
 import userEvent from '@testing-library/user-event';
 import App from '../App';
@@ -39,17 +40,38 @@ describe('Checkbox', () => {
   });
 });
 
-describe('MediaPlayer', () => {
-  it('uses an audio element for music, a video element for video, and offers a download if playback fails', async () => {
-    const { rerender } = render(<MediaPlayer path="a/song.mp3" onClose={() => {}} />);
-    const audio = document.querySelector('audio')!;
-    expect(audio.getAttribute('src')).toBe('/api/media?path=a%2Fsong.mp3');
-    expect(document.querySelector('video')).toBeNull();
+describe('PlayerBar', () => {
+  const Harness = () => {
+    const player = usePlayer();
+    return (
+      <>
+        <button onClick={() => player.play(['a/one.mp3', 'a/two.mp3', 'clip.mp4'].map(trackFromFile), 0)}>start</button>
+        <PlayerBar player={player} />
+      </>
+    );
+  };
+  const media = () => document.querySelector<HTMLMediaElement>('audio, video')!;
+
+  it('plays through the queue, keeping one element per kind, and offers a download when playback fails', async () => {
+    render(<Harness />);
+    expect(screen.queryByRole('region', { name: 'Player' })).toBeNull();
+    await userEvent.click(screen.getByText('start'));
+    const audio = media();
+    expect(audio.getAttribute('src')).toBe('/api/media?path=a%2Fone.mp3');
+    expect((screen.getByRole('button', { name: 'Previous' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.ended(audio);
+    expect(media()).toBe(audio);
+    expect(audio.getAttribute('src')).toBe('/api/media?path=a%2Ftwo.mp3');
     fireEvent.error(audio);
-    expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /download it/i }).getAttribute('href')).toBe('/api/file?path=a%2Fsong.mp3');
-    rerender(<MediaPlayer path="clip.mp4" onClose={() => {}} />);
-    expect(document.querySelector('video')).not.toBeNull();
+    expect(screen.getByRole('link', { name: /download it/i }).getAttribute('href')).toBe('/api/file?path=a%2Ftwo.mp3');
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(media().tagName).toBe('VIDEO');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /^Queue \(3\/3\)/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove clip from queue' }));
+    expect(media().getAttribute('src')).toBe('/api/media?path=a%2Ftwo.mp3');
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(document.querySelector('audio, video')).toBeNull();
   });
   it('knows which files it may play', () => {
     expect(mediaType('x/Song.MP3')).toBe('audio/mpeg');

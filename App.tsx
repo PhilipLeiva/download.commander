@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import Footer from './components/Footer';
 import Header, { type View } from './components/Header';
+import PlayerBar from './components/PlayerBar';
 import GeneratorView from './components/views/GeneratorView';
 import HelpView from './components/views/HelpView';
 import MetadataView from './components/views/MetadataView';
 import SettingsView from './components/views/SettingsView';
 import { useHealth } from './hooks/useHealth';
+import { usePlayer } from './hooks/usePlayer';
 import { useSettings } from './hooks/useSettings';
 import { useResolvedTheme } from './hooks/useTheme';
 import { EMPTY_METADATA, type MetadataFields } from './types';
@@ -16,6 +18,7 @@ const App = () => {
   const { os, terminal } = settings;
   const { health, reload: reloadHealth } = useHealth();
   const container = Boolean(health);
+  const player = usePlayer();
   const resolvedTheme = useResolvedTheme(config.theme);
   // Kept here so the AI Metadata tab keeps its content while you switch tabs.
   const [metadata, setMetadata] = useState<MetadataFields>(EMPTY_METADATA);
@@ -23,9 +26,9 @@ const App = () => {
 
   return (
     <div
-      className={`min-h-screen ${resolvedTheme === 'dark' ? 'bg-gradient-to-br from-violet-950/25 via-violet-950/25 to-violet-600/25' : 'bg-gradient-to-br from-violet-950 via-violet-950 to-violet-600'} text-violet-100 font-sans selection:bg-blue-500/30`}
+      className={`min-h-screen flex flex-col ${resolvedTheme === 'dark' ? 'bg-gradient-to-br from-violet-950/25 via-violet-950/25 to-violet-600/25' : 'bg-gradient-to-br from-violet-950 via-violet-950 to-violet-600'} text-violet-100 font-sans selection:bg-blue-500/30`}
     >
-      <div className="max-w-4xl mx-auto px-4 py-12 md:py-20">
+      <div className="w-full flex-1 max-w-4xl mx-auto px-4 py-12 md:py-20">
         <Header view={view} setView={setView} hasConfirmedInstall={config.hasConfirmedInstall} container={container} />
         <main>
           {view === 'help' && (
@@ -74,11 +77,13 @@ const App = () => {
               terminal={terminal}
               health={health}
               reloadHealth={reloadHealth}
+              player={player}
             />
           )}
         </main>
         <Footer />
       </div>
+      <PlayerBar player={player} />
     </div>
   );
 };
