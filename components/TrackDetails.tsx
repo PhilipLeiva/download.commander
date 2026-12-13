@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { saveTags } from '../lib/runner';
+import type { Candidate, LookupResult } from '../lib/lookup';
+import { lookupTags, saveTags } from '../lib/runner';
 import { MAX_TAG_LENGTH, TAG_FIELDS, type MediaInfo, type Tags } from '../lib/tags';
 
 interface Props {
@@ -16,6 +17,30 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const changes = Object.fromEntries(Object.entries(edits).filter(([k, v]) => v.trim() !== (info.tags[k as keyof Tags] ?? ''))) as Tags;
   const dirty = Object.keys(changes).length > 0;
+  const [searching, setSearching] = useState(false);
+  const [results, setResults] = useState<LookupResult | null>(null);
+  // Search for what the form shows, so a messy title can be corrected and looked up again.
+  const title = (edits.title ?? info.tags.title ?? file.replace(/^.*\//, '').replace(/\.[^.]+$/, '')).trim();
+  const artist = (edits.artist ?? info.tags.artist ?? '').trim();
+
+  const search = async () => {
+    setSearching(true);
+    setResults(null);
+    setMessage(null);
+    try {
+      setResults(await lookupTags(artist, title));
+    } catch (err) {
+      setMessage({ text: err instanceof Error ? err.message : 'Lookup failed', ok: false });
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const use = (c: Candidate) => {
+    setEdits((prev) => ({ ...prev, ...c.tags }));
+    setResults(null);
+    setMessage({ text: 'Filled in. Check the fields, then Save to file.', ok: true });
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,12 +85,64 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
           >
             {busy ? 'Saving…' : 'Save to file'}
           </button>
+          <button
+            type="button"
+            onClick={search}
+            disabled={searching || busy || !title}
+            title="Sends the title and artist above to Apple and MusicBrainz"
+            className="px-3 py-1 rounded border border-slate-600 text-slate-200 hover:border-slate-400 cursor-pointer disabled:opacity-50 disabled:cursor-default"
+          >
+            {searching ? 'Looking up…' : 'Look up tags'}
+          </button>
           {message && (
             <span role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-green-400' : 'text-red-400'}>
               {message.text}
             </span>
           )}
         </div>
+        {results && (
+          <div className="mt-2">
+            {results.unavailable.length > 0 && (
+              <p className="text-amber-400">Could not reach {results.unavailable.join(' and ')}. Try again in a moment.</p>
+            )}
+            {results.candidates.length === 0 ? (
+              <p role="status" className="text-slate-400">
+                No matches. Try a shorter title or a different artist.
+              </p>
+            ) : (
+              <ul aria-label="Lookup results" className="divide-y divide-slate-700">
+                {results.candidates.map((c, i) => (
+                  <li key={i} className="flex items-center gap-2 py-1">
+                    <div className="flex-1">
+                      <span className="text-slate-200">
+                        {c.tags.title} · {c.tags.artist}
+                      </span>
+                      <span className="block text-slate-400">
+                        {[c.tags.album, c.tags.date, c.tags.genre, c.tags.track && `track ${c.tags.track}`, c.source]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                      {!(c.titleMatches && c.artistMatches) && (
+                        <span className="block text-amber-400">
+                          Different {[!c.titleMatches && 'title', !c.artistMatches && 'artist'].filter(Boolean).join(' and ')}: may be
+                          another song or version
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => use(c)}
+                      aria-label={`Use ${c.tags.title} from ${c.tags.album ?? c.source}`}
+                      className="px-2 py-1 rounded border border-slate-600 text-slate-200 hover:border-emerald-500 cursor-pointer"
+                    >
+                      Use
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
     </form>
   );

@@ -93,6 +93,7 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50, #51 and #56 are d
 | # | Item | Size | Notes |
 |---|------|------|-------|
 | 58 | ✅ Notepad for links and reference data | S | Done: Notes tab, one plain-text notepad saved on the server (container) or in the browser, with its links listed. |
+| 59 | ✅ Tag lookup with review | M | Done: "Look up tags" in Details searches Apple and MusicBrainz by artist and title; a chosen match fills the form and is written only on "Save to file". Possible next steps: batch lookup, identify by sound (AcoustID), cover art from an open source. |
 
 ## Decisions needed
 

@@ -5,6 +5,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ## [Unreleased]
 
 ### Added
+- Container: "Look up tags" in the player's Details panel finds album, genre, year and track number on Apple and MusicBrainz; you pick a match and save it.
 - Notes: a notepad for links and anything else to keep, saved as you type (on the server with the container, otherwise in the browser). Links in it are listed with a button to put one back in the URL box.
 - Container: `yt-dlp.conf` (mounted by `compose.yaml`) adds album artist and composer tags when the site states them and no longer writes the site's category as genre.
 - Container: a run blocked by YouTube's intermittent "confirm you're not a bot" check is retried automatically (up to 3 tries).
