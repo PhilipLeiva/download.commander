@@ -1,5 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { HiMusicalNote } from 'react-icons/hi2';
+import {
+  HiArrowsPointingIn,
+  HiArrowsPointingOut,
+  HiBackward,
+  HiChevronDown,
+  HiChevronUp,
+  HiForward,
+  HiMusicalNote,
+  HiPause,
+  HiPlay,
+  HiSpeakerWave,
+  HiSpeakerXMark,
+} from 'react-icons/hi2';
 import type { Player } from '../hooks/usePlayer';
 import { nextIndex, previousIndex } from '../lib/queue';
 import { resumeAt, savePosition } from '../lib/resume';
@@ -12,14 +24,34 @@ const SKIP_SECONDS = 10;
 const SAVE_EVERY_MS = 5000;
 const BUTTON =
   'px-2 py-1 rounded bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer disabled:opacity-40 disabled:cursor-default';
+const ICON_BUTTON =
+  'shrink-0 p-1.5 rounded text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer disabled:opacity-30 disabled:cursor-default';
 
-/** Mini-player pinned to the bottom of the page: the browser's own controls plus queue, repeat, shuffle and speed. */
+/** Minimized: one row. Bar: the normal player. Full: covers the window. */
+type Size = 'mini' | 'bar' | 'full';
+
+const clock = (seconds: number) => {
+  const s = Number.isFinite(seconds) ? Math.floor(seconds) : 0;
+  const rest = `${String(Math.floor((s % 3600) / 60)).padStart(s >= 3600 ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}`;
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${rest}` : rest;
+};
+
+const IconButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string }> = ({ label, children, ...props }) => (
+  <button type="button" aria-label={label} title={label} className={ICON_BUTTON} {...props}>
+    {children}
+  </button>
+);
+
+/** Player pinned to the bottom of the page, in three sizes. The media element stays put, so changing size never restarts it. */
 const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   const { queue, repeat, current } = player;
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const lastSave = useRef(0);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [speed, setSpeed] = useState(1);
+  const [size, setSize] = useState<Size>('bar');
+  /** What the minimized player's own controls show; the other sizes use the browser's. */
+  const [status, setStatus] = useState({ paused: true, muted: false, time: 0, duration: 0 });
   const [panel, setPanel] = useState<'queue' | 'details' | null>(null);
   const [loaded, setLoaded] = useState<{ file: string; info: MediaInfo } | null>(null);
   const dragFrom = useRef<number | null>(null);
@@ -112,7 +144,23 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
     };
   });
 
+  const covering = size === 'full' && Boolean(current);
+  // While the player covers the window: no scrolling behind it, and Escape goes back.
+  useEffect(() => {
+    if (!covering) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && setSize('bar');
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [covering]);
+
   if (!current) return null;
+  const mini = size === 'mini';
+  const full = size === 'full';
 
   const remember = (el: HTMLMediaElement) => {
     lastSave.current = Date.now();
@@ -123,11 +171,21 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
       mediaRef.current = el;
     },
     src: current.src,
-    controls: true,
+    controls: !mini,
     autoPlay: true,
     preload: 'metadata' as const,
     'aria-label': `Playing ${title}`,
     onError: () => setFailedSrc(current.src),
+    onPlay: () => setStatus((v) => ({ ...v, paused: false })),
+    onEmptied: () => setStatus((v) => ({ ...v, paused: true, time: 0, duration: 0 })),
+    onDurationChange: (e: React.SyntheticEvent<HTMLMediaElement>) => {
+      const { duration } = e.currentTarget;
+      setStatus((v) => ({ ...v, duration }));
+    },
+    onVolumeChange: (e: React.SyntheticEvent<HTMLMediaElement>) => {
+      const { muted } = e.currentTarget;
+      setStatus((v) => ({ ...v, muted }));
+    },
     onLoadedMetadata: (e: React.SyntheticEvent<HTMLMediaElement>) => {
       const el = e.currentTarget;
       el.defaultPlaybackRate = el.playbackRate = speed;
@@ -137,9 +195,14 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
       if (at > 0 && at < el.duration) el.currentTime = at;
     },
     onTimeUpdate: (e: React.SyntheticEvent<HTMLMediaElement>) => {
+      const { currentTime } = e.currentTarget;
+      setStatus((v) => ({ ...v, time: currentTime }));
       if (Date.now() - lastSave.current >= SAVE_EVERY_MS) remember(e.currentTarget);
     },
-    onPause: (e: React.SyntheticEvent<HTMLMediaElement>) => remember(e.currentTarget),
+    onPause: (e: React.SyntheticEvent<HTMLMediaElement>) => {
+      setStatus((v) => ({ ...v, paused: true }));
+      remember(e.currentTarget);
+    },
     onEnded: (e: React.SyntheticEvent<HTMLMediaElement>) => {
       remember(e.currentTarget);
       goTo(nextIndex(queue, repeat, true));
@@ -157,15 +220,19 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   };
 
   return (
-    <section aria-label="Player" className="sticky bottom-0 z-30 border-t border-slate-700 bg-slate-900/95 backdrop-blur text-xs">
-      <div className="max-w-4xl mx-auto px-4 py-3">
-        {panel === 'details' &&
+    <section
+      aria-label="Player"
+      className={`text-xs ${full ? 'fixed inset-0 z-50 overflow-auto bg-slate-950' : 'sticky bottom-0 z-30 border-t border-slate-700 bg-slate-900/95 backdrop-blur'}`}
+    >
+      <div className={`max-w-4xl mx-auto px-4 ${full ? 'min-h-full flex flex-col justify-center py-6' : mini ? 'py-2' : 'py-3'}`}>
+        {!mini &&
+          panel === 'details' &&
           (info && file ? (
             <TrackDetails key={file} file={file} info={info} artworkUrl={current.artworkUrl} onSaved={onSaved} />
           ) : (
             <p className="mb-3 text-slate-400">No details could be read for this file.</p>
           ))}
-        {panel === 'queue' && (
+        {!mini && panel === 'queue' && (
           <ol ref={queueRef} aria-label="Queue" className="mb-3 max-h-48 overflow-auto space-y-1">
             {queue.tracks.map((t, i) => (
               <li
@@ -227,26 +294,93 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
             ))}
           </ol>
         )}
-        <div className="flex items-center gap-3 mb-2">
-          {art ? (
-            <img src={art} alt="" className="w-14 h-14 shrink-0 rounded object-cover bg-black" />
+        {full && !current.video && art && (
+          <img src={art} alt="Cover art" className="self-center w-full max-w-sm max-h-[45vh] mb-4 rounded-lg object-contain" />
+        )}
+        <div className={`flex items-center gap-3 ${mini ? '' : 'mb-2'}`}>
+          {full && !current.video && art ? null : art ? (
+            <img src={art} alt="" className={`${mini ? 'w-9 h-9' : 'w-14 h-14'} shrink-0 rounded object-cover bg-black`} />
           ) : (
-            <span aria-hidden="true" className="w-14 h-14 shrink-0 rounded bg-slate-800 flex items-center justify-center text-slate-500">
-              <HiMusicalNote className="w-6 h-6" />
+            <span
+              aria-hidden="true"
+              className={`${mini ? 'w-9 h-9' : 'w-14 h-14'} shrink-0 rounded bg-slate-800 flex items-center justify-center text-slate-500`}
+            >
+              <HiMusicalNote className={mini ? 'w-4 h-4' : 'w-6 h-6'} />
             </span>
           )}
           <div className="min-w-0 flex-1" title={current.id}>
-            <div className="truncate text-sm text-slate-200">{title}</div>
+            <div className={`truncate text-slate-200 ${full ? 'text-lg' : 'text-sm'}`}>{title}</div>
             {byline && <div className="truncate text-slate-400">{byline}</div>}
           </div>
-          <button onClick={player.close} className="shrink-0 self-start text-slate-400 hover:text-slate-200 underline cursor-pointer">
-            Close
-          </button>
+          {mini && (
+            <div className="flex items-center">
+              <IconButton label="Previous" onClick={() => goTo(previous)} disabled={previous === null}>
+                <HiBackward className="w-4 h-4" />
+              </IconButton>
+              <IconButton
+                label={status.paused ? 'Play' : 'Pause'}
+                onClick={() => (status.paused ? void mediaRef.current?.play() : mediaRef.current?.pause())}
+              >
+                {status.paused ? <HiPlay className="w-5 h-5" /> : <HiPause className="w-5 h-5" />}
+              </IconButton>
+              <IconButton label="Next" onClick={() => goTo(next)} disabled={next === null}>
+                <HiForward className="w-4 h-4" />
+              </IconButton>
+              <IconButton
+                label={status.muted ? 'Unmute' : 'Mute'}
+                onClick={() => {
+                  if (mediaRef.current) mediaRef.current.muted = !mediaRef.current.muted;
+                }}
+              >
+                {status.muted ? <HiSpeakerXMark className="w-4 h-4" /> : <HiSpeakerWave className="w-4 h-4" />}
+              </IconButton>
+            </div>
+          )}
+          <div className="flex items-center self-start">
+            {mini ? (
+              <IconButton label="Restore player" onClick={() => setSize('bar')}>
+                <HiChevronUp className="w-4 h-4" />
+              </IconButton>
+            ) : (
+              <IconButton label="Minimize player" onClick={() => setSize('mini')}>
+                <HiChevronDown className="w-4 h-4" />
+              </IconButton>
+            )}
+            {full ? (
+              <IconButton label="Exit full screen" onClick={() => setSize('bar')}>
+                <HiArrowsPointingIn className="w-4 h-4" />
+              </IconButton>
+            ) : (
+              <IconButton label="Maximize player" onClick={() => setSize('full')}>
+                <HiArrowsPointingOut className="w-4 h-4" />
+              </IconButton>
+            )}
+          </div>
         </div>
+        {mini && (
+          <div className="flex items-center gap-2 text-slate-400 tabular-nums">
+            <span>{clock(status.time)}</span>
+            <input
+              type="range"
+              aria-label="Seek"
+              min={0}
+              max={status.duration || 0}
+              step="any"
+              value={Math.min(status.time, status.duration || 0)}
+              onChange={(e) => {
+                const time = Number(e.target.value);
+                if (mediaRef.current) mediaRef.current.currentTime = time;
+                setStatus((v) => ({ ...v, time }));
+              }}
+              className="flex-1 h-1 accent-emerald-500 cursor-pointer"
+            />
+            <span>{clock(status.duration)}</span>
+          </div>
+        )}
         {current.video ? (
-          <video {...mediaProps} className="w-full max-h-64 rounded bg-black" />
+          <video {...mediaProps} className={`w-full rounded bg-black ${mini ? 'hidden' : full ? 'max-h-[70vh]' : 'max-h-64'}`} />
         ) : (
-          <audio {...mediaProps} className="w-full" />
+          <audio {...mediaProps} className={mini ? 'hidden' : 'w-full'} />
         )}
         {failedSrc === current.src && (
           <p role="alert" className="mt-2 text-yellow-400">
@@ -261,54 +395,67 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
             )}
           </p>
         )}
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button onClick={() => goTo(previous)} disabled={previous === null} className={BUTTON}>
-            Previous
-          </button>
-          <button onClick={() => goTo(next)} disabled={next === null} className={BUTTON}>
-            Next
-          </button>
-          <button onClick={player.toggleShuffle} aria-pressed={Boolean(queue.unshuffled)} className={BUTTON}>
-            Shuffle: {queue.unshuffled ? 'on' : 'off'}
-          </button>
-          <button onClick={player.cycleRepeat} className={BUTTON}>
-            Repeat: {repeat}
-          </button>
-          <label className="flex items-center gap-1 text-slate-300">
-            Speed
-            <select
-              value={speed}
-              onChange={(e) => {
-                const value = Number(e.target.value);
-                setSpeed(value);
-                if (mediaRef.current) mediaRef.current.defaultPlaybackRate = mediaRef.current.playbackRate = value;
-              }}
-              className="bg-slate-800 border border-slate-600 rounded px-1 py-0.5 text-slate-200"
-            >
-              {SPEEDS.map((s) => (
-                <option key={s} value={s}>
-                  {s}×
-                </option>
-              ))}
-            </select>
-          </label>
-          {file && (
-            <button
-              onClick={() => setPanel((v) => (v === 'details' ? null : 'details'))}
-              aria-expanded={panel === 'details'}
-              className={`${BUTTON} ml-auto`}
-            >
-              Details
+        {!mini && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button onClick={() => goTo(previous)} disabled={previous === null} className={BUTTON}>
+              Previous
             </button>
-          )}
-          <button
-            onClick={() => setPanel((v) => (v === 'queue' ? null : 'queue'))}
-            aria-expanded={panel === 'queue'}
-            className={`${BUTTON} ${file ? '' : 'ml-auto'}`}
-          >
-            Queue ({queue.index + 1}/{queue.tracks.length})
-          </button>
-        </div>
+            <button onClick={() => goTo(next)} disabled={next === null} className={BUTTON}>
+              Next
+            </button>
+            <button onClick={player.toggleShuffle} aria-pressed={Boolean(queue.unshuffled)} className={BUTTON}>
+              Shuffle: {queue.unshuffled ? 'on' : 'off'}
+            </button>
+            <button onClick={player.cycleRepeat} className={BUTTON}>
+              Repeat: {repeat}
+            </button>
+            <label className="flex items-center gap-1 text-slate-300">
+              Speed
+              <select
+                value={speed}
+                onChange={(e) => {
+                  const value = Number(e.target.value);
+                  setSpeed(value);
+                  if (mediaRef.current) mediaRef.current.defaultPlaybackRate = mediaRef.current.playbackRate = value;
+                }}
+                className="bg-slate-800 border border-slate-600 rounded px-1 py-0.5 text-slate-200"
+              >
+                {SPEEDS.map((s) => (
+                  <option key={s} value={s}>
+                    {s}×
+                  </option>
+                ))}
+              </select>
+            </label>
+            {file && (
+              <button
+                onClick={() => setPanel((v) => (v === 'details' ? null : 'details'))}
+                aria-expanded={panel === 'details'}
+                className={`${BUTTON} ml-auto`}
+              >
+                Details
+              </button>
+            )}
+            <button
+              onClick={() => setPanel((v) => (v === 'queue' ? null : 'queue'))}
+              aria-expanded={panel === 'queue'}
+              className={`${BUTTON} ${file ? '' : 'ml-auto'}`}
+            >
+              Queue ({queue.index + 1}/{queue.tracks.length})
+            </button>
+            {panel === 'queue' && (
+              <button
+                onClick={() => {
+                  setSize('bar');
+                  player.close();
+                }}
+                className={BUTTON}
+              >
+                Clear queue
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );
