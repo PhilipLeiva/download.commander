@@ -238,20 +238,28 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   /** A file without a path has no tags to show, so only the queue is offered. */
   const shown: Panel | null = panel === 'details' && !file ? 'queue' : panel;
   const openPanel = closing ? null : shown;
+  // The visible pill matches the other buttons; the real select lies invisibly over it, so the whole pill opens it.
   const speedSelect = (
-    <label className="flex items-center gap-1 text-slate-300">
+    <label
+      className={`relative flex items-center gap-1.5 rounded-full bg-white/10 text-slate-200 hover:bg-white/20 cursor-pointer transition active:scale-95 focus-within:outline-2 focus-within:outline-emerald-400 ${full ? 'px-3.5 py-2' : 'px-3 py-1.5'}`}
+    >
       Speed
+      <span aria-hidden="true" className="tabular-nums">
+        {speed}×
+      </span>
+      <HiChevronDown aria-hidden="true" className="w-3 h-3 text-slate-400" />
       <select
+        aria-label="Speed"
         value={speed}
         onChange={(e) => {
           const value = Number(e.target.value);
           setSpeed(value);
           if (mediaRef.current) mediaRef.current.defaultPlaybackRate = mediaRef.current.playbackRate = value;
         }}
-        className="bg-slate-800 border border-slate-600 rounded px-1 py-0.5 text-slate-200"
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer [color-scheme:dark]"
       >
         {SPEEDS.map((s) => (
-          <option key={s} value={s}>
+          <option key={s} value={s} className="bg-slate-900 text-slate-200">
             {s}×
           </option>
         ))}
