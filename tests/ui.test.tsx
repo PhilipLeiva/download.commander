@@ -298,3 +298,16 @@ describe('container-aware wording', () => {
     expect(screen.getAllByText(/copied command only/).length).toBeGreaterThanOrEqual(5);
   });
 });
+
+describe('Notes', () => {
+  it('saves what is typed in the browser and puts a link back in the URL box', async () => {
+    render(<App />);
+    await userEvent.click(screen.getByRole('button', { name: 'Notes' }));
+    const box = await screen.findByRole('textbox', { name: 'Notes' });
+    await vi.waitFor(() => expect((box as HTMLTextAreaElement).disabled).toBe(false));
+    await userEvent.type(box, 'later: https://example.com/v');
+    await vi.waitFor(() => expect(localStorage.getItem('dl-commander-notes')).toBe('later: https://example.com/v'), { timeout: 3000 });
+    await userEvent.click(screen.getByRole('button', { name: 'Use https://example.com/v' }));
+    expect(screen.getByDisplayValue('https://example.com/v')).toBeTruthy();
+  });
+});

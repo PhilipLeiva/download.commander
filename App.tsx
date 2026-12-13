@@ -5,8 +5,10 @@ import PlayerBar from './components/PlayerBar';
 import GeneratorView from './components/views/GeneratorView';
 import HelpView from './components/views/HelpView';
 import MetadataView from './components/views/MetadataView';
+import NotesView from './components/views/NotesView';
 import SettingsView from './components/views/SettingsView';
 import { useHealth } from './hooks/useHealth';
+import { useNotes } from './hooks/useNotes';
 import { usePlayer } from './hooks/usePlayer';
 import { useSettings } from './hooks/useSettings';
 import { useResolvedTheme } from './hooks/useTheme';
@@ -19,6 +21,7 @@ const App = () => {
   const { health, reload: reloadHealth } = useHealth();
   const container = Boolean(health);
   const player = usePlayer();
+  const notes = useNotes(health);
   const resolvedTheme = useResolvedTheme(config.theme);
   // Kept here so the AI Metadata tab keeps its content while you switch tabs.
   const [metadata, setMetadata] = useState<MetadataFields>(EMPTY_METADATA);
@@ -67,6 +70,15 @@ const App = () => {
               setMetadata={setMetadata}
               inputFilename={inputFilename}
               setInputFilename={setInputFilename}
+            />
+          )}
+          {view === 'notes' && (
+            <NotesView
+              notes={notes}
+              onUse={(url) => {
+                updateConfig('url', url);
+                setView('generator');
+              }}
             />
           )}
           {view === 'generator' && (

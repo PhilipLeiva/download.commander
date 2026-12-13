@@ -1,8 +1,8 @@
 import React from 'react';
 import { IS_DEMO } from '../constants';
-import { HiCog6Tooth, HiQuestionMarkCircle, HiSparkles } from 'react-icons/hi2';
+import { HiCog6Tooth, HiPencilSquare, HiQuestionMarkCircle, HiSparkles } from 'react-icons/hi2';
 
-export type View = 'generator' | 'settings' | 'metadata' | 'help';
+export type View = 'generator' | 'settings' | 'metadata' | 'notes' | 'help';
 
 interface HeaderProps {
   view: View;
@@ -13,7 +13,7 @@ interface HeaderProps {
 }
 
 const Header: React.FC<HeaderProps> = ({ view, setView, hasConfirmedInstall, container }) => (
-  <header className="mb-12 text-center md:text-left md:flex md:items-end md:justify-between border-b border-slate-700/50 pb-8">
+  <header className="mb-12 text-center md:text-left lg:flex lg:items-end lg:justify-between border-b border-slate-700/50 pb-8">
     <div>
       <h1 className="text-4xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">
         Download Commander
@@ -22,7 +22,7 @@ const Header: React.FC<HeaderProps> = ({ view, setView, hasConfirmedInstall, con
         A high-precision <span className="text-slate-300 font-mono">yt-dlp</span> command generator.
       </p>
     </div>
-    <div className="mt-4 md:mt-0 flex flex-col items-end gap-3">
+    <div className="mt-4 lg:mt-0 flex flex-col items-center md:items-start lg:items-end gap-3">
       {container ? (
         <div className="flex items-center space-x-2 text-xs font-mono text-slate-400 bg-slate-800/50 px-3 py-1 rounded-full border border-slate-700">
           <span className="w-2 h-2 rounded-full bg-green-500"></span>
@@ -42,7 +42,7 @@ const Header: React.FC<HeaderProps> = ({ view, setView, hasConfirmedInstall, con
           <span>Setup Required</span>
         </button>
       )}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap justify-center gap-2">
         <button
           onClick={() => setView(view === 'help' ? 'generator' : 'help')}
           aria-pressed={view === 'help'}
@@ -50,6 +50,14 @@ const Header: React.FC<HeaderProps> = ({ view, setView, hasConfirmedInstall, con
         >
           <HiQuestionMarkCircle className="w-4 h-4" />
           <span className="font-medium text-sm">{view === 'help' ? 'Close Help' : 'Help'}</span>
+        </button>
+        <button
+          onClick={() => setView(view === 'notes' ? 'generator' : 'notes')}
+          aria-pressed={view === 'notes'}
+          className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border cursor-pointer ${view === 'notes' ? 'bg-amber-700 border-amber-600 text-white shadow-lg shadow-amber-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
+        >
+          <HiPencilSquare className="w-4 h-4" />
+          <span className="font-medium text-sm">{view === 'notes' ? 'Close Notes' : 'Notes'}</span>
         </button>
         {!IS_DEMO && (
           <button

@@ -20,6 +20,7 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 | `lib/progress.ts`, `lib/urls.ts` | Pure helpers: `[download] x%` parsing, yt-dlp version age, batch URL list parsing. |
 | `components/BatchMetadata.tsx` | AI Metadata batch mode: up to 10 links, asked one at a time, each result loaded into the editor on request. |
 | `lib/runner.ts` | Browser client for the container API. |
+| `components/views/NotesView.tsx`, `hooks/useNotes.ts`, `lib/notesStore.ts`, `lib/notes.ts` | The Notes tab: one plain-text notepad with its links listed. See "Notes" below. |
 | `hooks/useHealth.ts`, `components/ModeNotice.tsx` | One `GET /api/health` check at the top of `App`. Its result (`undefined` checking, `null` no container, else health) drives the header badge ("Container connected"), the copy-versus-Run-here explanation under the options, the Settings banner and the "(copied command only)" tags, and the Help text. |
 | `lib/media.ts` | Allow-list of playable extensions with fixed MIME types, shared by the server and the UI. |
 | `components/PlayerBar.tsx`, `hooks/usePlayer.ts` | Mini-player pinned to the bottom of the page and its queue state. State lives in `App` so playback survives tab changes; also Media Session (hardware keys), speed and resume. |
@@ -71,6 +72,15 @@ The running container can be reached from outside without opening a port: an exi
 
 Keep `AUTH_TOKEN` set whenever the app is public: anyone who can reach it can otherwise start downloads on the host. Cloudflare Access in front of the host name adds a second gate. To take it offline, remove the ingress rule and DNS record (and the host from `ALLOWED_HOSTS`).
 
+## Notes
+
+One notepad of at most 100,000 characters (`NOTES_MAX_CHARS`). The state lives in `App` (`useNotes`), so switching tabs never drops an edit; it saves 600 ms after the last keystroke.
+
+- With the container: `DATA_DIR/notes.json` (the `data` volume), shared by every browser that opens the app and kept across rebuilds. `docker compose down -v` deletes it.
+- Without a server (dev page, static demo), or if the server has no `DATA_DIR`: `localStorage` key `dl-commander-notes`, this browser only.
+- Each server save carries the revision it started from, so a page left open elsewhere gets a 409 and a choice ("Load the other version" or "Keep mine") instead of overwriting newer notes. An unreadable `notes.json` is never overwritten: requests answer 500 until it is fixed or removed.
+- Notes are not part of the settings export. Back them up with `docker compose cp app:/data/notes.json notes-backup.json`; restore with the same command reversed, then reload the page.
+
 ## Settings export
 
 `exportSettings` / `importSettings` (`lib/settings.ts`) write and read a JSON file (`format: dl-commander-settings`). The API key and the current URL are never exported, and an import is passed through the same type checks as stored settings, so a hand-edited file cannot inject unknown values.
@@ -91,6 +101,7 @@ API (all JSON except the event stream):
 | `GET /api/jobs`, `GET /api/jobs/:id` | List jobs / one job with its log. |
 | `GET /api/jobs/:id/events` | Server-sent events: `line` and a final `end`. |
 | `DELETE /api/jobs/:id` | Cancel: SIGTERM to the job's whole process group (yt-dlp, its PyInstaller child, ffmpeg), SIGKILL after 5 s. Jobs are spawned `detached` so they have their own group; on Windows (development only) just the child is signalled. |
+| `GET /api/notes`, `POST /api/notes` | Read and save the notepad (`{ text, rev }`). 409 if `rev` is not the current one; 404 without `DATA_DIR`. |
 | `GET /api/files` | Files under the download directory, newest first (max 500, depth 4, partial files hidden). |
 | `GET /api/media?path=<relative path>` (also `HEAD`) | Stream a downloaded media file inline for the player. Only extensions in `lib/media.ts` (415 otherwise); fixed `Content-Type`, `Accept-Ranges` and single-range `206`/`416` replies so seeking works, `nosniff`, `Content-Security-Policy: sandbox`. Same `realpath` containment as `/api/file`. |
 | `GET /api/tags?path=` | `{ tags, hasArtwork }` for a media file. |

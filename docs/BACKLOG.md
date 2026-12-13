@@ -88,6 +88,12 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50, #51 and #56 are d
 | 56 | ✅ Cover art and tag editing in the player | M | Done: embedded art in the bar and Details panel; view and edit title, artist, album, album artist, genre, date, track, composer and comment, written into the file. |
 | 57 | ✅ Tag clean-up rules for container downloads | S | Done: `yt-dlp.conf` mounted as the system config sets album artist and composer when stated and leaves genre empty. |
 
+## P3: notes
+
+| # | Item | Size | Notes |
+|---|------|------|-------|
+| 58 | ✅ Notepad for links and reference data | S | Done: Notes tab, one plain-text notepad saved on the server (container) or in the browser, with its links listed. |
+
 ## Decisions needed
 
 - **Media scope (items 50 to 55):** decided: lightweight player, not a media server. Still open: embed preview yes or no; history on server or browser. See the end of [MEDIA_PLAN.md](MEDIA_PLAN.md).
