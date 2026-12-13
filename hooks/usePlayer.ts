@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import * as Q from '../lib/queue';
 import { isVideo } from '../lib/media';
-import { fileUrl, mediaUrl } from '../lib/runner';
+import { artworkUrl, fileUrl, mediaUrl } from '../lib/runner';
 
 export const trackFromFile = (path: string): Q.Track => ({
   id: path,
@@ -12,6 +12,8 @@ export const trackFromFile = (path: string): Q.Track => ({
   src: mediaUrl(path),
   video: isVideo(path),
   downloadUrl: fileUrl(path),
+  artworkUrl: artworkUrl(path),
+  file: path,
 });
 
 /** Queue state for the whole app, so playback carries on while you switch tabs. */

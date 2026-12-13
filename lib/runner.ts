@@ -1,6 +1,7 @@
 // Browser-side client for the container API (server/index.ts).
 import { IS_DEMO } from '../constants';
 import type { CommandConfig } from '../types';
+import type { MediaInfo, Tags } from './tags';
 
 export interface Health {
   ok: boolean;
@@ -83,6 +84,18 @@ export const fileUrl = (path: string) => `/api/file?path=${encodeURIComponent(pa
 
 /** Inline, seekable stream of a downloaded media file (see `mediaType` in lib/media.ts for what is allowed). */
 export const mediaUrl = (path: string) => `/api/media?path=${encodeURIComponent(path)}`;
+
+export const artworkUrl = (path: string) => `/api/artwork?path=${encodeURIComponent(path)}`;
+const tagsUrl = (path: string) => `/api/tags?path=${encodeURIComponent(path)}`;
+
+const asInfo = async (res: Response): Promise<MediaInfo> => {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
+};
+export const getMediaInfo = async (path: string) => asInfo(await fetch(tagsUrl(path)));
+export const saveTags = async (path: string, tags: Tags) =>
+  asInfo(await fetch(tagsUrl(path), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tags }) }));
 
 export const login = async (token: string): Promise<string | null> => {
   const res = await fetch('/api/login', {

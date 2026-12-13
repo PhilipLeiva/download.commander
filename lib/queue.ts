@@ -6,6 +6,9 @@ export interface Track {
   src: string;
   video: boolean;
   downloadUrl?: string;
+  artworkUrl?: string;
+  /** Path in the container's download folder, when tags can be read and edited there. */
+  file?: string;
 }
 
 export type Repeat = 'off' | 'all' | 'one';

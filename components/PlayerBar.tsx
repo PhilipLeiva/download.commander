@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { HiMusicalNote } from 'react-icons/hi2';
 import type { Player } from '../hooks/usePlayer';
 import { nextIndex, previousIndex } from '../lib/queue';
 import { resumeAt, savePosition } from '../lib/resume';
+import { getMediaInfo } from '../lib/runner';
+import type { MediaInfo } from '../lib/tags';
+import TrackDetails from './TrackDetails';
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const SKIP_SECONDS = 10;
@@ -16,7 +20,31 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   const lastSave = useRef(0);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [speed, setSpeed] = useState(1);
-  const [showQueue, setShowQueue] = useState(false);
+  const [panel, setPanel] = useState<'queue' | 'details' | null>(null);
+  const [loaded, setLoaded] = useState<{ file: string; info: MediaInfo } | null>(null);
+  /** Where to carry on after the file under the player was rewritten. */
+  const reloadAt = useRef<{ src: string; at: number } | null>(null);
+
+  const file = current?.file;
+  useEffect(() => {
+    if (!file) return;
+    let live = true;
+    getMediaInfo(file)
+      .then((info) => live && setLoaded({ file, info }))
+      .catch(() => undefined); // no tags: the file name is shown instead
+    return () => {
+      live = false;
+    };
+  }, [file]);
+  const info = loaded && loaded.file === file ? loaded.info : undefined;
+  const title = info?.tags.title || current?.title || '';
+  const byline = [info?.tags.artist, info?.tags.album, info?.tags.genre].filter(Boolean).join(' · ');
+  const art = info?.hasArtwork ? current?.artworkUrl : undefined;
+
+  // A paused reload switches autoplay off; a new track must have it on again.
+  useEffect(() => {
+    if (mediaRef.current) mediaRef.current.autoplay = true;
+  }, [current?.src]);
 
   const previous = previousIndex(queue, repeat);
   const next = nextIndex(queue, repeat);
@@ -38,7 +66,13 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   useEffect(() => {
     const session = navigator.mediaSession;
     if (!session || !current) return;
-    if (typeof MediaMetadata !== 'undefined') session.metadata = new MediaMetadata({ title: current.title });
+    if (typeof MediaMetadata !== 'undefined')
+      session.metadata = new MediaMetadata({
+        title,
+        artist: info?.tags.artist ?? '',
+        album: info?.tags.album ?? '',
+        artwork: art ? [{ src: art }] : [],
+      });
     const seekBy = (seconds: number) => {
       if (mediaRef.current) mediaRef.current.currentTime += seconds;
     };
@@ -78,12 +112,14 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
     controls: true,
     autoPlay: true,
     preload: 'metadata' as const,
-    'aria-label': `Playing ${current.title}`,
+    'aria-label': `Playing ${title}`,
     onError: () => setFailedSrc(current.src),
     onLoadedMetadata: (e: React.SyntheticEvent<HTMLMediaElement>) => {
       const el = e.currentTarget;
       el.defaultPlaybackRate = el.playbackRate = speed;
-      const at = resumeAt(current.id);
+      const reload = reloadAt.current?.src === current.src ? reloadAt.current.at : 0;
+      reloadAt.current = null;
+      const at = reload || resumeAt(current.id);
       if (at > 0 && at < el.duration) el.currentTime = at;
     },
     onTimeUpdate: (e: React.SyntheticEvent<HTMLMediaElement>) => {
@@ -96,10 +132,26 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
     },
   };
 
+  /** The server replaced the file, so fetch it again from the same position. */
+  const onSaved = (saved: MediaInfo) => {
+    if (file) setLoaded({ file, info: saved });
+    const el = mediaRef.current;
+    if (!el) return;
+    reloadAt.current = { src: current.src, at: el.currentTime };
+    el.autoplay = !el.paused;
+    el.load();
+  };
+
   return (
     <section aria-label="Player" className="sticky bottom-0 z-30 border-t border-slate-700 bg-slate-900/95 backdrop-blur text-xs">
       <div className="max-w-4xl mx-auto px-4 py-3">
-        {showQueue && (
+        {panel === 'details' &&
+          (info && file ? (
+            <TrackDetails key={file} file={file} info={info} artworkUrl={current.artworkUrl} onSaved={onSaved} />
+          ) : (
+            <p className="mb-3 text-slate-400">No details could be read for this file.</p>
+          ))}
+        {panel === 'queue' && (
           <ol aria-label="Queue" className="mb-3 max-h-48 overflow-auto space-y-1">
             {queue.tracks.map((t, i) => (
               <li
@@ -124,11 +176,19 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
             ))}
           </ol>
         )}
-        <div className="flex items-center justify-between gap-3 mb-2">
-          <span className="truncate text-sm text-slate-200" title={current.id}>
-            {current.title}
-          </span>
-          <button onClick={player.close} className="shrink-0 text-slate-400 hover:text-slate-200 underline cursor-pointer">
+        <div className="flex items-center gap-3 mb-2">
+          {art ? (
+            <img src={art} alt="" className="w-14 h-14 shrink-0 rounded object-cover bg-black" />
+          ) : (
+            <span aria-hidden="true" className="w-14 h-14 shrink-0 rounded bg-slate-800 flex items-center justify-center text-slate-500">
+              <HiMusicalNote className="w-6 h-6" />
+            </span>
+          )}
+          <div className="min-w-0 flex-1" title={current.id}>
+            <div className="truncate text-sm text-slate-200">{title}</div>
+            {byline && <div className="truncate text-slate-400">{byline}</div>}
+          </div>
+          <button onClick={player.close} className="shrink-0 self-start text-slate-400 hover:text-slate-200 underline cursor-pointer">
             Close
           </button>
         </div>
@@ -181,7 +241,20 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
               ))}
             </select>
           </label>
-          <button onClick={() => setShowQueue((v) => !v)} aria-expanded={showQueue} className={`${BUTTON} ml-auto`}>
+          {file && (
+            <button
+              onClick={() => setPanel((v) => (v === 'details' ? null : 'details'))}
+              aria-expanded={panel === 'details'}
+              className={`${BUTTON} ml-auto`}
+            >
+              Details
+            </button>
+          )}
+          <button
+            onClick={() => setPanel((v) => (v === 'queue' ? null : 'queue'))}
+            aria-expanded={panel === 'queue'}
+            className={`${BUTTON} ${file ? '' : 'ml-auto'}`}
+          >
             Queue ({queue.index + 1}/{queue.tracks.length})
           </button>
         </div>
