@@ -73,6 +73,28 @@ describe('PlayerBar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(document.querySelector('audio, video')).toBeNull();
   });
+  it('shows tags and cover art, and saves only the fields that changed', async () => {
+    const reply = (tags: object) => ({ ok: true, json: async () => ({ tags, hasArtwork: true }) });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ title: 'Real Title', artist: 'Someone', genre: 'Jazz' }))
+      .mockResolvedValue(reply({ title: 'Real Title', artist: 'Someone Else', genre: 'Jazz' }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+    render(<Harness />);
+    await userEvent.click(screen.getByText('start'));
+    expect(await screen.findByText('Real Title')).toBeTruthy();
+    expect(screen.getByText('Someone · Jazz')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Details' }));
+    expect(screen.getByRole('img', { name: 'Cover art' }).getAttribute('src')).toBe('/api/artwork?path=a%2Fone.mp3');
+    const save = screen.getByRole('button', { name: 'Save to file' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    await userEvent.clear(screen.getByLabelText('Artist'));
+    await userEvent.type(screen.getByLabelText('Artist'), 'Someone Else');
+    await userEvent.click(save);
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ tags: { artist: 'Someone Else' } });
+  });
   it('knows which files it may play', () => {
     expect(mediaType('x/Song.MP3')).toBe('audio/mpeg');
     expect(mediaType('page.html')).toBeUndefined();

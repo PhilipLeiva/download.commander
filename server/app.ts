@@ -8,6 +8,7 @@ import { readdir, realpath, stat } from 'node:fs/promises';
 import { basename, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { mediaType } from '../lib/media.ts';
+import { EDIT_PREFIX, parseTagChanges, readArtwork, readInfo, TagError, writeTags } from './tags.ts';
 import { parseRunRequest } from './validate.ts';
 
 export interface ServerConfig {
@@ -18,6 +19,9 @@ export interface ServerConfig {
   ytDlpBin: string;
   /** Arguments placed before yt-dlp's own (used by tests to run a script through `node`). */
   ytDlpPrefix: string[];
+  /** Used to read and rewrite tags and cover art. */
+  ffmpegBin: string;
+  ffprobeBin: string;
   /** Shown in the UI: where downloadDir lives on the user's machine. */
   hostDownloadHint: string;
   maxRunning: number;
@@ -38,6 +42,8 @@ export const configFromEnv = (env: NodeJS.ProcessEnv): ServerConfig => ({
   staticDir: resolve(env.STATIC_DIR ?? './dist'),
   ytDlpBin: env.YTDLP_BIN ?? 'yt-dlp',
   ytDlpPrefix: [],
+  ffmpegBin: env.FFMPEG_BIN ?? 'ffmpeg',
+  ffprobeBin: env.FFPROBE_BIN ?? 'ffprobe',
   hostDownloadHint: env.HOST_DOWNLOAD_HINT ?? '',
   maxRunning: Number(env.MAX_RUNNING_JOBS ?? 2),
   allowedHosts: (env.ALLOWED_HOSTS ?? 'localhost,127.0.0.1,[::1]').split(',').map((h) => h.trim()),
@@ -332,7 +338,7 @@ export const createApp = (cfg: ServerConfig): App => {
         if (out.length >= 500) return;
         const full = join(dir, e.name);
         if (e.isDirectory() && depth < 4) await walk(full, depth + 1);
-        else if (e.isFile() && !e.name.endsWith('.part') && !e.name.endsWith('.ytdl')) {
+        else if (e.isFile() && !e.name.endsWith('.part') && !e.name.endsWith('.ytdl') && !e.name.startsWith(EDIT_PREFIX)) {
           const st = await stat(full);
           out.push({ path: relative(cfg.downloadDir, full).split(sep).join('/'), size: st.size, modified: st.mtimeMs });
         }
@@ -399,6 +405,51 @@ export const createApp = (cfg: ServerConfig): App => {
       'X-Content-Type-Options': 'nosniff',
     });
     createReadStream(real).pipe(res);
+  };
+
+  // ---- tags and cover art ----
+  const tools = { ffmpeg: cfg.ffmpegBin, ffprobe: cfg.ffprobeBin };
+  const editing = new Set<string>();
+
+  /** GET/POST /api/tags and GET /api/artwork for one media file inside the download directory. */
+  const handleTags = async (req: IncomingMessage, res: ServerResponse, path: string, rel: string) => {
+    if (!mediaType(rel)) return send(res, 415, { error: 'Not a playable media file' });
+    const found = await resolveInside(rel);
+    if (!found) return send(res, 404, { error: 'Not found' });
+    try {
+      if (req.method === 'GET' && path === '/api/tags') return send(res, 200, await readInfo(tools, found.real));
+      if (req.method === 'GET') {
+        const art = await readArtwork(tools, found.real);
+        if (!art) return send(res, 404, { error: 'No cover art' });
+        res.writeHead(200, {
+          'Content-Type': art.type,
+          'Content-Length': art.data.length,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': 'sandbox',
+        });
+        return res.end(art.data);
+      }
+      if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
+        return send(res, 415, { error: 'Content-Type must be application/json' });
+      let changes;
+      try {
+        changes = parseTagChanges(await readJson(req));
+      } catch (e) {
+        return send(res, 400, { error: (e as Error).message });
+      }
+      if (editing.has(found.real)) return send(res, 409, { error: 'This file is already being saved' });
+      editing.add(found.real);
+      try {
+        return send(res, 200, await writeTags(tools, found.real, changes));
+      } finally {
+        editing.delete(found.real);
+      }
+    } catch (e) {
+      if (e instanceof TagError) return send(res, 422, { error: e.message });
+      console.error('Tags:', (e as Error).message);
+      return send(res, 422, { error: 'Could not read or save this file' });
+    }
   };
 
   // ---- routes ----
@@ -474,6 +525,9 @@ export const createApp = (cfg: ServerConfig): App => {
     }
     if (path === '/api/media' && (method === 'GET' || method === 'HEAD')) {
       return await sendMedia(req, res, new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '');
+    }
+    if ((path === '/api/tags' && (method === 'GET' || method === 'POST')) || (path === '/api/artwork' && method === 'GET')) {
+      return await handleTags(req, res, path, new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '');
     }
     const m = path.match(/^\/api\/jobs\/([0-9a-f-]{36})(\/events)?$/);
     const job = m ? jobs.get(m[1]) : undefined;

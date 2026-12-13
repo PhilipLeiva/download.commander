@@ -75,7 +75,7 @@ Size: S (under 1h), M (half a day), L (a day or more).
 
 ## P3: media player, playlists, saved history
 
-Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 and #51 are done; the rest are not started.
+Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50, #51 and #56 are done; the rest are not started.
 
 | # | Item | Size | Notes |
 |---|------|------|-------|
@@ -84,7 +84,8 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 and #51 are done; 
 | 52 | Non-container: play local files (picker, drop, optional folder memory) | M | Same player; works in the static page and demo. |
 | 53 | Playlists with M3U8 export/import | M | Server-side in the container, browser-side otherwise; "playlist from this download". |
 | 54 | Lookups and saved history | M | `--dump-single-json` lookup, titles and thumbnails, pin, option snapshots, "Keep history" setting. |
-| 55 | Player extras (optional) | L | ffmpeg remux for unsupported formats, cover art, delete files, opt-in embed preview. |
+| 55 | Player extras (optional) | L | ffmpeg remux for unsupported formats, sidecar thumbnails or replacing cover art, delete files, opt-in embed preview. |
+| 56 | ✅ Cover art and tag editing in the player | M | Done: embedded art in the bar and Details panel; view and edit title, artist, album, album artist, genre, date, track, composer and comment, written into the file. |
 
 ## Decisions needed
 

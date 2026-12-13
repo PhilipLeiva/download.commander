@@ -1,6 +1,6 @@
 # Media player, playlists and saved history: options and plan
 
-Status: #50 built (2026-12-11) and #51 (2026-12-13); #52 to #55 are proposals. Backlog items #50 to #55 track the phases. Written 2026-12-11.
+Status: #50 built (2026-12-11) #51 and #56 (2026-12-13); #52 to #55 are proposals. Backlog items #50 to #55 track the phases. Written 2026-12-11.
 
 ## Where we start
 
@@ -88,6 +88,7 @@ Privacy: links can be sensitive. History stays local or on the user's own contai
 | 52 | Local-file player for non-container (picker, drop, optional folder memory) | M | Same player on the static page and the demo. |
 | 53 | Playlists (container server-side, browser local), M3U8 export/import, "playlist from this download" | M | Library tab with playlists. |
 | 54 | Lookups and saved history: `--dump-single-json`, titles and thumbnails, pin, option snapshots, "Keep history" setting | M | Richer history and Library listing. |
+| 56 | Cover art and tag editing (added after #51) | M | Tags are read and written per file on demand; still no scanning or database, so the lightweight decision holds. |
 | 55 | Extras, each optional: ffmpeg remux for unsupported formats, cover art and thumbnails, delete files, opt-in embed preview | L | Decided after 50 to 54 are used. |
 
 Order: 50, 51 and 52 can ship independently; 53 needs the player; 54 can run in parallel with 53 and improves it.
