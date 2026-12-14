@@ -102,6 +102,12 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50, #51 and #56 are d
 | 60 | ✅ Backup script for a self-hosted install | S | Done: `scripts/backup.ps1` copies notes, job history, `.env` files and downloads into dated folders. Restore steps in [ARCHITECTURE.md](ARCHITECTURE.md). Scheduled weekly by `scripts/schedule-backup.ps1`; keeps the 2 newest and verifies them. |
 | 61 | ✅ "Back up now" button on the Settings tab | M | Done: `server/backup.ts` copies notes, job history, downloads and settings to `BACKUP_DIR`, verified, 2 kept. |
 
+## P3: sending links from the browser
+
+| # | Item | Size | Notes |
+|---|------|------|-------|
+| 62 | ✅ Send the current page from the browser | S | Done: `#url=` pre-fills the URL box; Firefox extension in `extension/` and a bookmarklet. Signing it for a permanent install is the owner's step. |
+
 ## Decisions needed
 
 - **Media scope (items 50 to 55):** decided: lightweight player, not a media server. Still open: embed preview yes or no; history on server or browser. See the end of [MEDIA_PLAN.md](MEDIA_PLAN.md).

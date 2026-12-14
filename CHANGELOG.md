@@ -5,6 +5,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ## [Unreleased]
 
 ### Added
+- Send the current page or a link to the app: a Firefox extension (`extension/`) and a bookmarklet, both using the new `#url=` address that fills the URL box.
 - Container: "Look up tags" in the player's Details panel finds album, genre, year and track number on Apple and MusicBrainz; you pick a match and save it.
 - Notes: a notepad for links and anything else to keep, saved as you type (on the server with the container, otherwise in the browser). Links in it are listed with a button to put one back in the URL box.
 - Container: `yt-dlp.conf` (mounted by `compose.yaml`) adds album artist and composer tags when the site states them and no longer writes the site's category as genre.
