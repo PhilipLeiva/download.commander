@@ -325,3 +325,13 @@ describe('Notes', () => {
     expect(screen.getByDisplayValue('https://example.com/v')).toBeTruthy();
   });
 });
+
+describe('link passed in the address', () => {
+  it('fills the URL box, removes it from the address and does not start anything', async () => {
+    window.history.replaceState(null, '', `/#url=${encodeURIComponent('https://example.com/clip')}`);
+    render(<App />);
+    expect((screen.getByRole('textbox', { name: 'Media URL' }) as HTMLInputElement).value).toBe('https://example.com/clip');
+    expect(window.location.hash).toBe('');
+    expect(vi.mocked(fetch).mock.calls.every(([path]) => path === '/api/health')).toBe(true);
+  });
+});
