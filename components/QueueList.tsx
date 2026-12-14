@@ -17,7 +17,7 @@ interface Props {
   onClear: () => void;
 }
 
-const kind = (track: Track) => (track.file ?? track.src).split('.').pop()?.toUpperCase();
+const kind = (track: Track) => (track.file ?? track.id).split('.').pop()?.toUpperCase();
 
 const QueueList: React.FC<Props> = ({ queue, playing, onPlay, onMove, onRemove, onClear }) => {
   const listRef = useRef<HTMLOListElement>(null);

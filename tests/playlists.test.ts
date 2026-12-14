@@ -3,7 +3,18 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { addToPlaylist, createPlaylist, parsePlaylists, renamePlaylist, type Playlist } from '../lib/playlists';
+import {
+  addToPlaylist,
+  createPlaylist,
+  freeName,
+  matchEntries,
+  movePlaylistItem,
+  parseM3u8,
+  parsePlaylists,
+  renamePlaylist,
+  toM3u8,
+  type Playlist,
+} from '../lib/playlists';
 import { configFromEnv, createApp, type App } from '../server/app';
 
 const ok = (v: Playlist[] | string) => {
@@ -28,6 +39,26 @@ describe('playlist changes', () => {
   it('rejects paths outside the downloads folder and files that cannot play', () => {
     for (const item of ['../x.mp3', '/etc/x.mp3', 'x.html'])
       expect(parsePlaylists([{ id: 'a', name: 'n', items: [item] }])).toBeUndefined();
+  });
+});
+
+describe('order and M3U8', () => {
+  const list: Playlist[] = [{ id: 'a', name: 'Mix', items: ['a/one.mp3', 'two.mp3'] }];
+
+  it('moves a file one step and ignores a step off the end', () => {
+    expect(ok(movePlaylistItem('a', 'two.mp3', -1)(list))[0].items).toEqual(['two.mp3', 'a/one.mp3']);
+    expect(ok(movePlaylistItem('a', 'two.mp3', 1)(list))[0].items).toEqual(list[0].items);
+  });
+  it('reads back what it writes', () => {
+    const { name, entries } = parseM3u8(toM3u8(list[0]));
+    expect(name).toBe('Mix');
+    expect(matchEntries(entries, list[0].items)).toEqual({ items: list[0].items, skipped: 0 });
+  });
+  it('matches files from another program by path or a unique name, and skips the rest', () => {
+    const { entries } = parseM3u8('\uFEFF#EXTM3U\r\nC:\\Music\\one.mp3\r\n./two.mp3\r\nhttp://x/y.mp3\r\nnotes.txt\r\n');
+    expect(matchEntries(entries, list[0].items)).toEqual({ items: list[0].items, skipped: 2 });
+    expect(matchEntries(entries).items).toEqual(['one.mp3', 'two.mp3', 'y.mp3']);
+    expect(freeName(list, 'mix')).toBe('mix (2)');
   });
 });
 
