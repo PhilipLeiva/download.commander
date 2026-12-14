@@ -5,7 +5,9 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ## [Unreleased]
 
 ### Added
-- Container: playlists with your own names. Create, rename and delete them, add or remove downloaded files, and play one.
+- Playlists with your own names: create, rename and delete them, add, remove and reorder files, play one, and export or import M3U8.
+- Container: after a download of several files, save them as a playlist in download order.
+- Without the container: play audio and video files from your computer, with playlists kept in the browser.
 - An "Install extension" button on the Help page in Firefox, shown once a signed copy is in `public/`.
 - Send the current page or a link to the app: a Firefox extension (`extension/`) and a bookmarklet, both using the new `#url=` address that fills the URL box.
 - Player controls no longer jump when the track changes, including between covers of different shapes, tracks without art and videos.

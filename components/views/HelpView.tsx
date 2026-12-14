@@ -78,6 +78,21 @@ const HelpView: React.FC<HelpViewProps> = ({ container, os, onConfirmInstall }) 
         </section>
 
         <section>
+          <h3 className="text-lg font-semibold text-slate-200 mb-3 border-b border-slate-700 pb-2">Your playlists</h3>
+          <div className="bg-slate-900/50 rounded-lg p-4 border border-slate-700/50 space-y-2 text-sm text-slate-300">
+            <p>
+              Name a playlist, add files with the list button next to them, then play, reorder, or export it as M3U8. These are your own
+              lists, not the playlists on a site that yt-dlp downloads.
+            </p>
+            <p>
+              {container
+                ? 'They hold downloaded files and are saved by the container. After a download of several files you can save them all as one playlist.'
+                : 'Without the container they are saved in this browser and remember file names: open the files again to play them.'}
+            </p>
+          </div>
+        </section>
+
+        <section>
           <h3 className="text-lg font-semibold text-blue-400 mb-3 border-b border-slate-700 pb-2">
             1. Install Dependencies{container ? ' (only to run commands in your own terminal)' : ''}
           </h3>

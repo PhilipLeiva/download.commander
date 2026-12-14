@@ -89,11 +89,18 @@ One notepad of at most 100,000 characters (`NOTES_MAX_CHARS`). The state lives i
 
 ## Playlists
 
-The user's own playlists of downloaded files; unrelated to yt-dlp's playlist options. Container only: `DATA_DIR/playlists.json`, so they are shared by every browser and covered by both backups.
+The user's own playlists; unrelated to yt-dlp's playlist options. `lib/playlistStore.ts` has two stores with one interface:
 
-- Names are chosen by the user: trimmed, 1 to 80 characters, unique ignoring case. Items are paths relative to the downloads folder; a file appears once per playlist. Limits are in `lib/playlists.ts`.
-- The server stores the whole list with a revision, like notes. The browser applies each change as a function of the list, so on a 409 it reloads and applies the same change again.
-- A file that is gone shows "file not found" and is skipped when playing; it is not removed. Not judged when the file list is at its 500 limit.
+- **Container:** `DATA_DIR/playlists.json`, shared by every browser and covered by both backups. Items are paths relative to the downloads folder.
+- **No server (static page, demo):** `localStorage` key `dl-commander-playlists`. Items are file names, because a browser does not say where a chosen file is; they play once a file of that name is open (`hooks/useLocalFiles.ts`, held in `App` so it survives tab changes).
+
+Behaviour:
+
+- Names are chosen by the user: trimmed, 1 to 80 characters, unique ignoring case. A file appears once per playlist. Limits are in `lib/playlists.ts`.
+- The whole list is stored with a revision, like notes. The browser applies each change as a function of the list, so on a conflict it reloads and applies the same change again.
+- A file that is gone shows as not found (or "open the file") and is skipped when playing; it is not removed. Not judged when the container's file list is at its 500 limit.
+- M3U8 export writes paths relative to the downloads folder. Import in the container matches by path, else by a file name only one file has; in the browser it keeps file names. The export button is hidden in the demo, whose frame blocks downloads.
+- "Save as playlist" after a run: the server passes `--print-to-file after_move:filepath <temp file>` (this keeps the normal log) and returns the media files as `files` on the job and its `end` event. Offered for two or more files.
 - Playlist ids do not use `crypto.randomUUID`, which is missing over plain HTTP on a LAN address.
 
 ## Backup and restore

@@ -104,7 +104,7 @@ Open <http://localhost:8080>. Files are saved to the `downloads` folder next to 
 * **Videos that need a login:** browser cookies are not available inside the container. Export a Netscape-format `cookies.txt` with a browser extension, save it as `cookies/cookies.txt` next to `compose.yaml` (or point `COOKIES_DIR` at another folder), and tick "Use cookies.txt" in the panel. It is mounted read-only, git-ignored and never sent to the browser. Treat it like a password.
 * **Notes:** the **Notes** button opens a notepad for links and anything else to come back to. It is kept in the same `data` volume.
 * **History:** the list of past runs and their logs is kept in a Docker volume (`data`), so it survives restarts. A run that was in progress during a restart shows as failed.
-* **Playlists of your files:** under the downloaded files, name a playlist and create it, then use the playlist button next to a file to add it. These are yours, separate from a site's playlists.
+* **Playlists of your files:** name a playlist, then use the list button next to a file to add it. Reorder, play, export or import M3U8 (exported paths are relative to the downloads folder, so save the file there for other players). After a download of several files you can save them as one playlist. These are yours, separate from a site's playlists. Without the container, open files from your computer under "Play your files"; those playlists stay in your browser.
 * **Cancel** stops yt-dlp and any ffmpeg it started. **Playlists:** the panel asks before running a link that would download a whole playlist, and shows a progress bar while a file downloads.
 
 ## 🦊 Send pages from your browser
