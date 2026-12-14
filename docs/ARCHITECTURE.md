@@ -119,6 +119,7 @@ playlist files -> ffmpeg (one per file, -re, to raw PCM) -> ffmpeg (one, MP3 128
 - Env: `STREAM_ICECAST_URL`, `STREAM_SOURCE_PASSWORD` (streaming is off without both; compose supplies an internal default), `STREAM_PORT`, `STREAM_PUBLIC_URL`.
 - Gotchas: ffmpeg sends the source with no length or chunking, which Node's HTTP server rejects, so `tests/stream.test.ts` fakes Icecast with plain sockets. Windows may reserve ports or another program may hold them (8001 was taken on the first machine).
 - Publishing through a tunnel: add an ingress rule `<host> -> http://127.0.0.1:8002` as for the app (see above). `ALLOWED_HOSTS` does not apply to this port. Check the provider's terms on serving media.
+- If a new public host answers an empty 404, the tunnel client may not have applied the change: compare `version` at `http://127.0.0.1:20241/config` with the version in the dashboard, and restart the `Cloudflared` service (elevated) if it is behind. This briefly interrupts every site on the tunnel.
 
 ## Backup and restore
 
