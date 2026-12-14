@@ -120,3 +120,11 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 to #53 and #56 are
 - **Media scope (items 50 to 55):** decided: lightweight player, not a media server. Still open: embed preview yes or no; history on server or browser. See the end of [MEDIA_PLAN.md](MEDIA_PLAN.md).
 - **Git history (item 4):** rewrite and force-push `master` to replace the personal author identity, or leave it. Existing clones and forks would need to re-clone.
 - **Gemini integration (items 1, 39):** keep a bring-your-own-key client-side feature, or drop AI metadata entirely.
+
+## P2: live streaming
+
+| # | Item | Size | Notes |
+|---|------|------|-------|
+| 65 | ✅ Live streaming server in the container | M | Done: Icecast built by compose, not published. |
+| 66 | ✅ Go live: stream a playlist from the app | M | Done: go live, skip, stop. Not built: broadcasting from an outside program. |
+| 67 | Share a listen link for the live stream | M | Built: secret link on a listen-only port (8002). Open: add the public route and set `STREAM_PUBLIC_URL`. |

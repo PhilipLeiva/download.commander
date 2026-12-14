@@ -23,6 +23,10 @@ Exposure follows who makes the copy and who distributes the downloading code. A 
 - **Keep the framing neutral:** a general `yt-dlp` command builder (it supports many sites, including lecture, news and archive sites), not a music-ripping tool. No marketing around circumventing protections, bypassing paywalls or removing DRM. The responsible-use notice (README and the page footer) must stay.
 - No telemetry, accounts or storage of users' links on any hosted copy. The "Recent" list lives only in the browser.
 
+## Live stream of your own playlists
+
+Decided 2026-12-14 by the owner: the container can broadcast a playlist to people who have a secret link, including over the internet. It does not let listeners choose, browse or save files, and it is not a download service. It does send audio to others, which can need a licence: the user is the broadcaster and is told so in the app and README. Do not add public listing or directory announcement without new advice.
+
 ## Options considered
 
 | Option | Verdict |
