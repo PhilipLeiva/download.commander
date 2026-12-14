@@ -3,6 +3,7 @@ import { HiArrowUturnLeft, HiChevronRight, HiMagnifyingGlass, HiMusicalNote } fr
 import type { Candidate, LookupResult } from '../lib/lookup';
 import { lookupTags, saveTags } from '../lib/runner';
 import { MAX_TAG_LENGTH, TAG_FIELDS, type MediaInfo, type Tags } from '../lib/tags';
+import { button } from './ui';
 
 interface Props {
   file: string;
@@ -14,8 +15,7 @@ interface Props {
 /** Fields behind "More fields": rarely filled in, so they do not crowd the common ones. */
 const EXTRA: readonly string[] = ['album_artist', 'composer', 'comment'];
 const WIDE: readonly string[] = ['title', 'comment'];
-const SECONDARY =
-  'flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-slate-200 hover:bg-white/20 cursor-pointer transition active:scale-95 disabled:opacity-40 disabled:cursor-default disabled:active:scale-100';
+const SECONDARY = button('secondary', 'sm');
 
 /** Cover art and the file's tags, editable. Give it a `key` per file so the form starts fresh. */
 const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
@@ -161,11 +161,7 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
           </p>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="submit"
-            disabled={!dirty || busy}
-            className="rounded-full bg-emerald-500 px-4 py-2 font-semibold text-slate-950 hover:bg-emerald-400 cursor-pointer transition active:scale-95 disabled:bg-white/10 disabled:text-slate-500 disabled:cursor-default disabled:active:scale-100"
-          >
+          <button type="submit" disabled={!dirty || busy} className={button('primary')}>
             {busy ? 'Saving…' : 'Save to file'}
           </button>
           <button

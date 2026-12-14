@@ -10,14 +10,14 @@ import {
   type VideoQuality,
 } from '../types';
 import Checkbox from './Checkbox';
+import { FIELD } from './ui';
 
 interface Props {
   config: AppConfig;
   updateConfig: <K extends keyof AppConfig>(key: K, value: AppConfig[K]) => void;
 }
 
-const field =
-  'w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-blue-500 focus:outline-none aria-[invalid=true]:border-red-500';
+const field = `${FIELD} w-full px-3 py-2 text-sm`;
 const label = 'block text-xs font-semibold text-slate-300 mb-1';
 
 const QUALITY_LABEL: Record<VideoQuality, string> = {
@@ -58,7 +58,7 @@ const Text: React.FC<{
       placeholder={placeholder}
       aria-invalid={!valid}
       aria-describedby={`${id}-hint`}
-      className={`${field} disabled:opacity-40`}
+      className={field}
     />
     <p id={`${id}-hint`} className={`mt-1 text-xs ${valid ? 'text-slate-400' : 'text-red-400'}`}>
       {valid ? hint : `Not valid, so it is left out of the command. ${hint}`}
@@ -83,7 +83,7 @@ const AdvancedOptions: React.FC<Props> = ({ config, updateConfig }) => {
               value={config.videoQuality}
               disabled={audio || off}
               onChange={(e) => updateConfig('videoQuality', e.target.value as VideoQuality)}
-              className={`${field} disabled:opacity-40`}
+              className={field}
             >
               {VIDEO_QUALITIES.map((q) => (
                 <option key={q} value={q}>
@@ -101,7 +101,7 @@ const AdvancedOptions: React.FC<Props> = ({ config, updateConfig }) => {
               value={config.videoContainer}
               disabled={audio || off}
               onChange={(e) => updateConfig('videoContainer', e.target.value as VideoContainer)}
-              className={`${field} disabled:opacity-40`}
+              className={field}
             >
               {VIDEO_CONTAINERS.map((c) => (
                 <option key={c} value={c}>
@@ -119,7 +119,7 @@ const AdvancedOptions: React.FC<Props> = ({ config, updateConfig }) => {
               value={config.playlistMode}
               disabled={off}
               onChange={(e) => updateConfig('playlistMode', e.target.value as PlaylistMode)}
-              className={`${field} disabled:opacity-40`}
+              className={field}
             >
               {PLAYLIST_MODES.map((m) => (
                 <option key={m} value={m}>

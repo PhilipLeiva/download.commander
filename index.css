@@ -114,3 +114,13 @@ body {
   scrollbar-width: thin;
   scrollbar-color: #334155 transparent;
 }
+
+/* Drop-down lists are drawn by the browser; keep them dark like the fields. */
+select {
+  color-scheme: dark;
+}
+
+select option {
+  background: #0f172a;
+  color: #e2e8f0;
+}

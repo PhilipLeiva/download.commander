@@ -1,14 +1,13 @@
 import React, { useEffect } from 'react';
 import type { NotesState } from '../../hooks/useNotes';
 import { NOTES_MAX_CHARS, findLinks } from '../../lib/notes';
+import { button, FIELD } from '../ui';
 
 interface Props {
   notes: NotesState;
   /** Put a link into the generator's URL box. */
   onUse: (url: string) => void;
 }
-
-const button = 'px-3 py-1 rounded text-xs font-medium bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer';
 
 const NotesView: React.FC<Props> = ({ notes, onUse }) => {
   const { text, setText, place, locked, unsaved, problem, reload, keepMine } = notes;
@@ -36,7 +35,7 @@ const NotesView: React.FC<Props> = ({ notes, onUse }) => {
         disabled={!place}
         maxLength={NOTES_MAX_CHARS}
         rows={14}
-        className="mt-4 w-full bg-slate-900 border border-slate-700 rounded-lg p-3 font-mono text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"
+        className={`${FIELD} mt-4 w-full p-3 font-mono text-sm resize-y`}
       />
       <p role="status" className="mt-2 text-xs text-slate-400">
         {problem === 'load' && 'Could not load your notes.'}
@@ -46,16 +45,16 @@ const NotesView: React.FC<Props> = ({ notes, onUse }) => {
         {!problem && place && (unsaved ? 'Saving…' : place === 'server' ? 'Saved on the server.' : 'Saved in this browser only.')}
       </p>
       {problem === 'load' && (
-        <button onClick={() => void reload()} className={`mt-2 ${button}`}>
+        <button onClick={() => void reload()} className={`mt-2 ${button()}`}>
           Try again
         </button>
       )}
       {problem === 'conflict' && (
         <div className="mt-2 flex gap-2">
-          <button onClick={() => void reload(true)} className={button}>
+          <button onClick={() => void reload(true)} className={button()}>
             Load the other version
           </button>
-          <button onClick={() => void keepMine()} className={button}>
+          <button onClick={() => void keepMine()} className={button()}>
             Keep mine
           </button>
         </div>
@@ -69,7 +68,7 @@ const NotesView: React.FC<Props> = ({ notes, onUse }) => {
                 <a href={link} target="_blank" rel="noreferrer" className="min-w-0 truncate text-sm text-blue-300 hover:underline">
                   {link}
                 </a>
-                <button onClick={() => onUse(link)} aria-label={`Use ${link}`} className={`shrink-0 ${button}`}>
+                <button onClick={() => onUse(link)} aria-label={`Use ${link}`} className={`shrink-0 ${button()}`}>
                   Use
                 </button>
               </li>

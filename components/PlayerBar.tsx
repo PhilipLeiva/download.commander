@@ -23,14 +23,14 @@ import PlayerPanel, { type Panel } from './PlayerPanel';
 import QueueList from './QueueList';
 import SeekBar from './SeekBar';
 import TrackDetails from './TrackDetails';
+import { button } from './ui';
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const SKIP_SECONDS = 10;
 const SAVE_EVERY_MS = 5000;
 /** Matches the exit animation in index.css. */
 const PANEL_EXIT_MS = 180;
-const BUTTON =
-  'px-3 py-1.5 rounded-full bg-white/10 text-slate-200 hover:bg-white/20 aria-expanded:bg-white aria-expanded:text-slate-900 cursor-pointer transition active:scale-95 disabled:opacity-40 disabled:cursor-default disabled:active:scale-100';
+const BUTTON = `${button()} aria-expanded:bg-white aria-expanded:text-slate-900`;
 const ICON_BUTTON =
   'shrink-0 p-1.5 rounded text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer disabled:opacity-30 disabled:cursor-default';
 

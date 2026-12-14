@@ -1,0 +1,109 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { HiArrowDownTray, HiCheck, HiDocument, HiPlay, HiPlus } from 'react-icons/hi2';
+import { trackFromFile, type Player } from '../hooks/usePlayer';
+import { mediaType } from '../lib/media';
+import { fileUrl, type FileInfo } from '../lib/runner';
+import Thumb from './Thumb';
+import { ICON_BUTTON } from './ui';
+
+/** How long the tick stays after a file was queued. */
+const ADDED_MS = 1500;
+const TILE = 'relative grid place-items-center w-11 h-11 shrink-0 overflow-hidden rounded-lg bg-slate-800';
+
+/** The downloads folder: media rows play on a tap, and every file can be saved. */
+const FileList: React.FC<{ files: FileInfo[]; player: Player }> = ({ files, player }) => {
+  const [added, setAdded] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const playable = files.filter((f) => mediaType(f.path));
+
+  const enqueue = (path: string) => {
+    player.enqueue(trackFromFile(path));
+    setAdded(path);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setAdded(null), ADDED_MS);
+  };
+
+  return (
+    <ul aria-label="Downloaded files" className="panel-scroll space-y-1 max-h-96 overflow-y-auto">
+      {files.map((f) => {
+        const slash = f.path.lastIndexOf('/');
+        const name = f.path.slice(slash + 1);
+        const media = Boolean(mediaType(f.path));
+        const current = player.current?.file === f.path;
+        const details = [
+          current ? 'In the player' : '',
+          name.includes('.') ? name.split('.').pop()!.toUpperCase() : '',
+          `${(f.size / 1_048_576).toFixed(1)} MB`,
+          f.path.slice(0, Math.max(0, slash)),
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const text = (
+          <span className="min-w-0">
+            <span className={`line-clamp-2 break-words text-sm ${current ? 'font-semibold text-emerald-300' : 'text-slate-200'}`}>
+              {name}
+            </span>
+            <span className="block truncate text-xs text-slate-500">{details}</span>
+          </span>
+        );
+        return (
+          <li
+            key={f.path}
+            className={`flex items-center gap-1 rounded-xl p-1.5 transition-colors ${current ? 'bg-emerald-400/10' : 'bg-white/[0.03] hover:bg-white/[0.07]'}`}
+          >
+            {media ? (
+              <button
+                type="button"
+                aria-label={`Play ${f.path}`}
+                title={f.path}
+                onClick={() =>
+                  player.play(
+                    playable.map((p) => trackFromFile(p.path)),
+                    playable.indexOf(f),
+                  )
+                }
+                className="group flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+              >
+                <span className={TILE}>
+                  <Thumb src={trackFromFile(f.path).artworkUrl} />
+                  {/* Always shown on touch screens, where there is no hover to reveal it. */}
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 grid place-items-center bg-black/35 transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                  >
+                    <HiPlay className="w-5 h-5 text-white" />
+                  </span>
+                </span>
+                {text}
+              </button>
+            ) : (
+              <div className="flex min-w-0 flex-1 items-center gap-3" title={f.path}>
+                <span className={TILE}>
+                  <HiDocument aria-hidden="true" className="w-4 h-4 text-slate-500" />
+                </span>
+                {text}
+              </div>
+            )}
+            {media && (
+              <button
+                type="button"
+                onClick={() => enqueue(f.path)}
+                aria-label={`Add ${f.path} to queue`}
+                title={added === f.path ? 'Added to queue' : 'Add to queue'}
+                className={`${ICON_BUTTON} ${added === f.path ? 'text-emerald-300' : ''}`}
+              >
+                {added === f.path ? <HiCheck className="panel-swap w-5 h-5" /> : <HiPlus className="w-5 h-5" />}
+              </button>
+            )}
+            <a href={fileUrl(f.path)} download aria-label={`Download ${f.path}`} title="Download" className={ICON_BUTTON}>
+              <HiArrowDownTray className="w-5 h-5" />
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+export default FileList;

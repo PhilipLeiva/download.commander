@@ -1,6 +1,7 @@
 import React from 'react';
 import { HiQuestionMarkCircle } from 'react-icons/hi2';
 import type { OS } from '../../constants';
+import { button } from '../ui';
 
 const INSTALL: Record<'mac' | 'windows' | 'linux', { note?: string; ytdlp: string; ffmpeg: string }> = {
   mac: { ytdlp: 'brew install yt-dlp', ffmpeg: 'brew install ffmpeg' },
@@ -91,10 +92,7 @@ const HelpView: React.FC<HelpViewProps> = ({ container, os, onConfirmInstall }) 
               change the status indicator to "yt-dlp ready". If the tools are installed elsewhere, please provide the full paths in the{' '}
               <strong>Settings</strong> panel.
             </p>
-            <button
-              onClick={onConfirmInstall}
-              className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold rounded-lg transition-colors"
-            >
+            <button onClick={onConfirmInstall} className={button('ai', 'md')}>
               I have installed the required tools
             </button>
           </div>

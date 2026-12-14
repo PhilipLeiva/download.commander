@@ -3,6 +3,7 @@ import { GEMINI_MODEL } from '../constants';
 import { fetchMetadataSuggestions } from '../lib/gemini';
 import { MAX_BATCH_URLS, parseUrlList } from '../lib/urls';
 import type { AppConfig, MetadataFields } from '../types';
+import { button, FIELD } from './ui';
 
 type Row = { url: string; state: 'waiting' | 'running' | 'done' | 'error'; fields?: Partial<MetadataFields>; error?: string };
 
@@ -55,7 +56,7 @@ const BatchMetadata: React.FC<Props> = ({ config, setMetadata }) => {
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={4}
-          className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-xs font-mono text-slate-300 focus:border-purple-500 focus:outline-none"
+          className={`${FIELD} w-full px-3 py-2 text-xs font-mono`}
         />
         <p className="text-xs text-slate-400">
           {parsed.urls.length} link{parsed.urls.length === 1 ? '' : 's'} ready
@@ -64,18 +65,11 @@ const BatchMetadata: React.FC<Props> = ({ config, setMetadata }) => {
           model only sees the link, so check every result before using it.
         </p>
         <div className="flex gap-2">
-          <button
-            onClick={start}
-            disabled={running}
-            className="px-4 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded disabled:opacity-50 cursor-pointer"
-          >
+          <button onClick={start} disabled={running} className={button('ai')}>
             {running ? 'Analyzing...' : 'Analyze all'}
           </button>
           {running && (
-            <button
-              onClick={() => (stopRef.current = true)}
-              className="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold rounded cursor-pointer"
-            >
+            <button onClick={() => (stopRef.current = true)} className={button()}>
               Stop after this one
             </button>
           )}
@@ -102,10 +96,7 @@ const BatchMetadata: React.FC<Props> = ({ config, setMetadata }) => {
                   </div>
                 </div>
                 {r.state === 'done' && r.fields && (
-                  <button
-                    onClick={() => setMetadata((prev) => ({ ...prev, ...r.fields }))}
-                    className="shrink-0 px-3 py-1 rounded text-xs font-medium bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer"
-                  >
+                  <button onClick={() => setMetadata((prev) => ({ ...prev, ...r.fields }))} className={`shrink-0 ${button()}`}>
                     Load into editor
                   </button>
                 )}

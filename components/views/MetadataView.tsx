@@ -7,6 +7,7 @@ import { cleanUrl } from '../../lib/args';
 import BatchMetadata from '../BatchMetadata';
 import { ShellQuoteError, getShellKind, quoteArg } from '../../lib/shell';
 import type { AppConfig, MetadataFields } from '../../types';
+import { button, FIELD } from '../ui';
 
 const TOKEN_COLORS: Record<TokenKind, string> = { program: 'text-yellow-400', flag: 'text-blue-400', value: 'text-green-400' };
 
@@ -77,13 +78,9 @@ const MetadataView: React.FC<MetadataViewProps> = ({
               placeholder="Gemini API Key"
               value={config.apiKey}
               onChange={(e) => updateConfig('apiKey', e.target.value)}
-              className="bg-slate-900 border border-slate-700 rounded px-3 py-1 text-xs text-slate-300 w-40 focus:w-64 transition-all focus:border-purple-500 focus:outline-none"
+              className={`${FIELD} px-3 py-1 text-xs w-40 focus:w-64 transition-all`}
             />
-            <button
-              onClick={analyze}
-              disabled={isFetching || !config.url}
-              className="px-4 py-1 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
+            <button onClick={analyze} disabled={isFetching || !config.url} className={button('ai')}>
               {isFetching ? 'Analyzing...' : 'Analyze URL'}
             </button>
           </div>
@@ -105,7 +102,7 @@ const MetadataView: React.FC<MetadataViewProps> = ({
             onChange={(e) => setInfo(e.target.value)}
             rows={3}
             placeholder="Paste the output of the command below, or just the title and channel"
-            className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-xs font-mono text-slate-300 focus:border-purple-500 focus:outline-none"
+            className={`${FIELD} w-full px-3 py-2 text-xs font-mono`}
           />
           <p className="mt-1 text-xs text-slate-400">
             Without this the model only sees the link and cannot know the title. Get it by running:{' '}
@@ -124,7 +121,7 @@ const MetadataView: React.FC<MetadataViewProps> = ({
                   id={`meta-${key}`}
                   value={metadata[key as keyof MetadataFields]}
                   onChange={(e) => setMetadata((prev) => ({ ...prev, [key]: e.target.value }))}
-                  className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200 focus:border-purple-500 focus:outline-none h-24 resize-none"
+                  className={`${FIELD} w-full px-3 py-2 text-sm h-24 resize-none`}
                 />
               ) : (
                 <input
@@ -132,7 +129,7 @@ const MetadataView: React.FC<MetadataViewProps> = ({
                   type="text"
                   value={metadata[key as keyof MetadataFields]}
                   onChange={(e) => setMetadata((prev) => ({ ...prev, [key]: e.target.value }))}
-                  className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-slate-200 focus:border-purple-500 focus:outline-none"
+                  className={`${FIELD} w-full px-3 py-2 text-sm`}
                 />
               )}
             </div>
@@ -151,7 +148,7 @@ const MetadataView: React.FC<MetadataViewProps> = ({
                 type="text"
                 value={inputFilename}
                 onChange={(e) => setInputFilename(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm font-mono text-slate-300 focus:border-purple-500 focus:outline-none"
+                className={`${FIELD} w-full px-3 py-2 text-sm font-mono`}
               />
             </div>
             <div className="relative group">

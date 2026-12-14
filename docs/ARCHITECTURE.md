@@ -28,6 +28,8 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 | `server/lookup.ts`, `lib/lookup.ts` | Tag lookup: asks Apple and MusicBrainz, then orders and flags the matches. |
 | `lib/queue.ts`, `lib/resume.ts` | Pure queue logic (next/previous, repeat, shuffle) and remembered positions (`localStorage` key `dl-commander-positions`, files of 5 minutes or more, 100 kept). |
 | `components/PlayerPanel.tsx`, `components/QueueList.tsx` | The player drawer with its "Up next" and "Details" tabs; queue rows with cover thumbnails (loaded when scrolled into view), drag or arrow reordering and remove. |
+| `components/ui.ts`, `components/Thumb.tsx` | The shared button, icon-button and field styles (use these rather than new class strings), and the lazy cover thumbnail used by the queue and file list. |
+| `components/FileList.tsx` | The downloaded files: tap a media row to play, add to queue, download. |
 | `components/RunPanel.tsx` | "Run here" button and live log; renders only if `GET /api/health` succeeds. |
 | `server/app.ts` | `createApp(config)`: dependency-free `node:http` server with the JSON API, SSE log stream, sign-in, job history and static files. A factory so tests can start it with a fake yt-dlp. |
 | `server/index.ts` | Entry point: `configFromEnv`, listen, shutdown. Runs directly under Node >= 22.18 (type stripping). |

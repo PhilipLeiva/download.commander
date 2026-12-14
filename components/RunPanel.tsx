@@ -5,7 +5,6 @@ import { looksLikePlaylist } from '../lib/args';
 import { latestProgress, ytDlpAgeDays } from '../lib/progress';
 import {
   cancelJob,
-  fileUrl,
   getJobLog,
   listFiles,
   listJobs,
@@ -17,9 +16,10 @@ import {
   type JobStatus,
   type JobSummary,
 } from '../lib/runner';
-import { mediaType } from '../lib/media';
 import Checkbox from './Checkbox';
-import { trackFromFile, type Player } from '../hooks/usePlayer';
+import type { Player } from '../hooks/usePlayer';
+import FileList from './FileList';
+import { button, FIELD } from './ui';
 
 const STATUS_STYLE: Record<JobStatus, string> = {
   running: 'text-yellow-400',
@@ -75,8 +75,6 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
 
   if (!health) return null;
 
-  const playable = files.filter((f) => mediaType(f.path));
-
   if (health.authRequired && !health.loggedIn) {
     const submit = async (e: React.FormEvent) => {
       e.preventDefault();
@@ -99,13 +97,9 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
             value={token}
             onChange={(e) => setToken(e.target.value)}
             autoComplete="current-password"
-            className="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-emerald-500 focus:outline-none"
+            className={`${FIELD} flex-1 px-3 py-2 text-sm`}
           />
-          <button
-            type="submit"
-            disabled={!token}
-            className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
-          >
+          <button type="submit" disabled={!token} className={button('primary', 'md')}>
             Sign in
           </button>
         </div>
@@ -180,18 +174,11 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
           )}
         </div>
         {running ? (
-          <button
-            onClick={() => jobId && cancelJob(jobId)}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold cursor-pointer"
-          >
+          <button onClick={() => jobId && cancelJob(jobId)} className={button('danger', 'md')}>
             <HiStop className="w-4 h-4" /> Cancel
           </button>
         ) : (
-          <button
-            onClick={onRunClick}
-            disabled={!config.url.trim()}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-          >
+          <button onClick={onRunClick} disabled={!config.url.trim()} className={button('primary', 'md')}>
             <HiPlay className="w-4 h-4" /> {confirmPlaylist ? 'Run the whole playlist' : 'Run here'}
           </button>
         )}
@@ -263,45 +250,8 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
       )}
       {files.length > 0 && (
         <div className="mt-4">
-          <h4 className="text-xs font-semibold text-slate-300 mb-2">Downloaded files</h4>
-          <ul className="space-y-1 max-h-48 overflow-auto">
-            {files.map((f) => (
-              <li key={f.path} className="flex items-center justify-between gap-3 text-xs bg-slate-900/60 rounded px-3 py-1.5">
-                <span className="truncate text-slate-300" title={f.path}>
-                  {f.path}
-                </span>
-                <span className="shrink-0 flex items-center gap-3 text-slate-400">
-                  {(f.size / 1_048_576).toFixed(1)} MB
-                  {mediaType(f.path) && (
-                    <button
-                      onClick={() =>
-                        player.play(
-                          playable.map((p) => trackFromFile(p.path)),
-                          playable.indexOf(f),
-                        )
-                      }
-                      aria-label={`Play ${f.path}`}
-                      className="text-emerald-400 hover:underline cursor-pointer"
-                    >
-                      Play
-                    </button>
-                  )}
-                  {mediaType(f.path) && (
-                    <button
-                      onClick={() => player.enqueue(trackFromFile(f.path))}
-                      aria-label={`Add ${f.path} to queue`}
-                      className="text-emerald-400 hover:underline cursor-pointer"
-                    >
-                      Queue
-                    </button>
-                  )}
-                  <a href={fileUrl(f.path)} download className="text-emerald-400 hover:underline">
-                    Download
-                  </a>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <h4 className="text-xs font-semibold text-slate-300 mb-2">Downloaded files ({files.length})</h4>
+          <FileList files={files} player={player} />
         </div>
       )}
       {past.length > 0 && (
@@ -316,7 +266,7 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
                 <span className="shrink-0 flex items-center gap-3 text-slate-400">
                   <span className={STATUS_STYLE[j.status]}>{j.status}</span>
                   {new Date(j.startedAt).toLocaleString()}
-                  <button onClick={() => showPast(j)} className="text-emerald-400 hover:underline cursor-pointer">
+                  <button onClick={() => showPast(j)} className={button('quiet')}>
                     View log
                   </button>
                 </span>

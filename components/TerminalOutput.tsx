@@ -3,6 +3,7 @@ import { HiClipboard, HiCheck } from 'react-icons/hi2';
 import { CommandConfig } from '../types';
 import { OS, WindowsTerminal } from '../constants';
 import { buildYtDlpCommand, isPlaceholder } from '../lib/commands';
+import { button } from './ui';
 
 interface TerminalOutputProps {
   config: CommandConfig;
@@ -52,11 +53,7 @@ const TerminalOutput: React.FC<TerminalOutputProps> = ({ config, os, winTerminal
         <button
           onClick={handleCopy}
           disabled={isPlaceholder(command)}
-          className={`
-            flex items-center space-x-2 px-3 py-1 rounded text-xs font-medium transition-colors
-            ${copied ? 'bg-green-500/20 text-green-400' : 'bg-slate-700 text-slate-300 hover:bg-slate-600 hover:text-white'}
-            ${isPlaceholder(command) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
-          `}
+          className={`${button()} ${copied ? '!bg-emerald-500/20 !text-emerald-300' : ''}`}
         >
           {copied ? <HiCheck className="w-3 h-3" /> : <HiClipboard className="w-3 h-3" />}
           <span aria-live="polite">{copied ? 'Copied' : 'Copy Command'}</span>
