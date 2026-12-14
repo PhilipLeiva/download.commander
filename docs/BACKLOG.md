@@ -107,6 +107,7 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50, #51 and #56 are d
 | # | Item | Size | Notes |
 |---|------|------|-------|
 | 62 | ✅ Send the current page from the browser | S | Done: `#url=` pre-fills the URL box; Firefox extension in `extension/` and a bookmarklet. Signing it for a permanent install is the owner's step. |
+| 64 | Install the extension from a button in the app | S | Button and server support built. Waiting for the owner to sign the extension and add `public/send-to-download-commander.xpi`; then try a real install in Firefox. |
 
 ## P2: player polish
 

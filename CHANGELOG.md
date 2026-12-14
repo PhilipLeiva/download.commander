@@ -5,6 +5,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ## [Unreleased]
 
 ### Added
+- An "Install extension" button on the Help page in Firefox, shown once a signed copy is in `public/`.
 - Send the current page or a link to the app: a Firefox extension (`extension/`) and a bookmarklet, both using the new `#url=` address that fills the URL box.
 - Player controls no longer jump when the track changes, including between covers of different shapes, tracks without art and videos.
 - Container: "Look up tags" in the player's Details panel finds album, genre, year and track number on Apple and MusicBrainz; you pick a match and save it.

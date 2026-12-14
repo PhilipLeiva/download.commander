@@ -121,6 +121,8 @@ javascript:(()=>{window.open('http://localhost:8080/#url='+encodeURIComponent(lo
 * **Try it:** open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on" and pick `extension/manifest.json`. It is removed when Firefox restarts.
 * **Keep it:** regular Firefox installs only signed add-ons. Zip the folder, then submit it at [addons.mozilla.org/developers](https://addons.mozilla.org/developers/) as "On your own" (not listed publicly), download the signed `.xpi` and open it in Firefox.
 
+* **Install button:** save the signed file as `public/send-to-download-commander.xpi` and rebuild. The Help page then shows "Install extension" in Firefox.
+
 ```powershell
 New-Item -ItemType Directory -Force dist-extension | Out-Null; Compress-Archive -Path extension\* -DestinationPath dist-extension\send-to-download-commander.zip -Force
 ```
