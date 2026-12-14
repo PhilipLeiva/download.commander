@@ -66,21 +66,21 @@ const MetadataView: React.FC<MetadataViewProps> = ({
   return (
     <div className="space-y-6 view-enter">
       <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-2 text-purple-400">
-            <HiSparkles className="w-5 h-5" />
+            <HiSparkles className="w-5 h-5 shrink-0" />
             <h3 className="font-semibold text-sm uppercase tracking-wider">AI Metadata Assistant</h3>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 w-full sm:w-auto">
             <input
               type="password"
               aria-label="Gemini API key"
               placeholder="Gemini API Key"
               value={config.apiKey}
               onChange={(e) => updateConfig('apiKey', e.target.value)}
-              className={`${FIELD} px-3 py-1 text-xs w-40 focus:w-64 transition-all`}
+              className={`${FIELD} px-3 py-1 text-xs flex-1 min-w-0 sm:flex-none sm:w-40 sm:focus:w-64 transition-all`}
             />
-            <button onClick={analyze} disabled={isFetching || !config.url} className={button('ai')}>
+            <button onClick={analyze} disabled={isFetching || !config.url} className={`${button('ai')} shrink-0 whitespace-nowrap`}>
               {isFetching ? 'Analyzing...' : 'Analyze URL'}
             </button>
           </div>
