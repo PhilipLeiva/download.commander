@@ -108,6 +108,12 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50, #51 and #56 are d
 |---|------|------|-------|
 | 62 | ✅ Send the current page from the browser | S | Done: `#url=` pre-fills the URL box; Firefox extension in `extension/` and a bookmarklet. Signing it for a permanent install is the owner's step. |
 
+## P2: player polish
+
+| # | Item | Size | Notes |
+|---|------|------|-------|
+| 63 | ✅ Player controls jump when the track changes | S | Done: the old cover stays until the next loads, the full window keeps a fixed-size layout, and the open Details panel no longer collapses. |
+
 ## Decisions needed
 
 - **Media scope (items 50 to 55):** decided: lightweight player, not a media server. Still open: embed preview yes or no; history on server or browser. See the end of [MEDIA_PLAN.md](MEDIA_PLAN.md).

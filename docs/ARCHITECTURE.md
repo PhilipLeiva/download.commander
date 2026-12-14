@@ -135,6 +135,13 @@ Decisions and why:
 
 Gotchas: bump `version` in `manifest.json` for every signed build (Mozilla refuses a repeat), and keep `gecko.id` unchanged or Firefox treats it as a different add-on. The folder is excluded from the Docker image.
 
+## Player layout stability
+
+Changing track must not move the controls. When touching the player, keep these:
+
+- Tags and art arrive after the track changes. `useArtwork` (`components/Artwork.tsx`) keeps the old picture until the new one has loaded; while tags are pending, the Details form of the previous file stays, `inert`.
+- In the full window the cover sits in a square slot whatever its shape (or without one), the title row has a fixed height, a video uses the same square, and video keeps an invisible seek bar as a spacer. In the bar, video is 16:9.
+
 ## Container server
 
 API (all JSON except the event stream):
