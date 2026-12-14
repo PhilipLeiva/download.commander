@@ -14,6 +14,10 @@ services:
     # Bound to localhost only: the server can start downloads, so do not expose it to your network.
     ports:
       - '127.0.0.1:8080:8080'
+      # Live stream listeners only (no app, no Icecast admin). A tunnel can publish this one.
+      - '127.0.0.1:${STREAM_PORT:-8002}:${STREAM_PORT:-8002}'
+    depends_on:
+      - icecast
     volumes:
       - ${DOWNLOADS_DIR:-./downloads}:/downloads
       # Read-only. The app only reads cookies.txt from here when you tick "Use cookies.txt".
@@ -32,6 +36,12 @@ services:
       BACKUP_DIR: /backups
       HOST_BACKUP_HINT: ${BACKUP_DIR:-./backups}
       COOKIES_FILE: /cookies/cookies.txt
+      STREAM_PORT: ${STREAM_PORT:-8002}
+      STREAM_ICECAST_URL: http://icecast:8000
+      # Only used between these two containers; Icecast's port is not published.
+      STREAM_SOURCE_PASSWORD: ${STREAM_SOURCE_PASSWORD:-internal-source}
+      # Public address of port 8002 (e.g. https://radio.example.com), shown in the listen link.
+      STREAM_PUBLIC_URL: ${STREAM_PUBLIC_URL:-}
       # Empty means no sign-in. Set a long random value if anyone else can reach the port.
       AUTH_TOKEN: ${AUTH_TOKEN:-}
       # Host names the server answers to. Add a public name (e.g. one routed by a Cloudflare tunnel) here.
@@ -41,6 +51,20 @@ services:
     read_only: true
     tmpfs:
       - /tmp:exec,mode=1777 # yt-dlp unpacks itself here, so it must be executable
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  # Relays the live stream. Reachable only by the app above.
+  icecast:
+    image: dl-commander-icecast
+    build: ./icecast
+    environment:
+      SOURCE_PASSWORD: ${STREAM_SOURCE_PASSWORD:-internal-source}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true

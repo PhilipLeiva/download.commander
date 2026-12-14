@@ -14,6 +14,7 @@ import { NOTES_MAX_CHARS, type Notes } from '../lib/notes.ts';
 import { parsePlaylists, PLAYLISTS_MAX_CHARS, type Playlists } from '../lib/playlists.ts';
 import { EDIT_PREFIX, parseTagChanges, readArtwork, readInfo, TagError, writeTags } from './tags.ts';
 import { DEFAULT_SOURCES, lookup, parseLookup, type LookupSources } from './lookup.ts';
+import { createListenServer, createStation } from './stream.ts';
 import { parseRunRequest } from './validate.ts';
 
 export interface ServerConfig {
@@ -46,6 +47,12 @@ export interface ServerConfig {
   backupDir: string;
   /** Shown in the UI: where backupDir lives on the user's machine. */
   hostBackupHint: string;
+  /** Icecast server for the live stream; empty (or no password) disables streaming. */
+  icecastUrl: string;
+  icecastPassword: string;
+  /** Listener-only port, and the address it has for people elsewhere (empty: this computer). */
+  streamPort: number;
+  streamPublicUrl: string;
 }
 
 export const configFromEnv = (env: NodeJS.ProcessEnv): ServerConfig => ({
@@ -67,6 +74,10 @@ export const configFromEnv = (env: NodeJS.ProcessEnv): ServerConfig => ({
   dataDir: env.DATA_DIR ?? '',
   backupDir: env.BACKUP_DIR ?? '',
   hostBackupHint: env.HOST_BACKUP_HINT ?? '',
+  icecastUrl: env.STREAM_ICECAST_URL ?? '',
+  icecastPassword: env.STREAM_SOURCE_PASSWORD ?? '',
+  streamPort: Number(env.STREAM_PORT ?? 8002),
+  streamPublicUrl: (env.STREAM_PUBLIC_URL ?? '').replace(/\/+$/, ''),
 });
 
 const MAX_LOG_LINES = 5000;
@@ -172,6 +183,8 @@ const isStatus = (v: unknown): v is Status => v === 'running' || v === 'done' ||
 
 export interface App {
   server: Server;
+  /** Serves the live stream and nothing else; only when streaming is configured. */
+  listener?: Server;
   jobs: Map<string, Job>;
   /** Stop all jobs (process groups) and close the server. */
   close: () => Promise<void>;
@@ -292,6 +305,43 @@ export const createApp = (cfg: ServerConfig): App => {
     writeFileSync(`${playlistsFile}.tmp`, JSON.stringify(next));
     renameSync(`${playlistsFile}.tmp`, playlistsFile);
     return send(res, 200, next);
+  };
+
+  // ---- live stream ----
+  const station =
+    cfg.icecastUrl && cfg.icecastPassword
+      ? createStation({
+          ffmpeg: cfg.ffmpegBin,
+          icecastUrl: cfg.icecastUrl,
+          password: cfg.icecastPassword,
+          tokenFile: cfg.dataDir ? join(cfg.dataDir, 'stream.json') : '',
+          resolve: async (item) => (mediaType(item) ? (await resolveInside(item))?.real : undefined),
+        })
+      : undefined;
+  const listener = station && createListenServer(station);
+
+  /** GET: what is on. POST `{ action }`: start a playlist, skip, stop, or make a new listen link. */
+  const handleStream = async (req: IncomingMessage, res: ServerResponse) => {
+    if (!station) return send(res, 404, { error: 'Streaming is not set up' });
+    const reply = () => send(res, 200, { ...station.status(), port: cfg.streamPort, publicUrl: cfg.streamPublicUrl || null });
+    if (req.method === 'GET') return reply();
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
+      return send(res, 415, { error: 'Content-Type must be application/json' });
+    let body: { action?: unknown; playlistId?: unknown } | null;
+    try {
+      body = (await readJson(req)) as typeof body;
+    } catch (e) {
+      return send(res, 400, { error: (e as Error).message });
+    }
+    if (body?.action === 'start') {
+      const playlist = playlistsFile ? readPlaylists().playlists.find((p) => p.id === body.playlistId) : undefined;
+      if (!playlist?.items.length) return send(res, 400, { error: 'Choose a playlist with files in it' });
+      station.start(playlist.name, playlist.items);
+    } else if (body?.action === 'skip') station.skip();
+    else if (body?.action === 'stop') station.stop();
+    else if (body?.action === 'newLink') station.newLink();
+    else return send(res, 400, { error: 'Unknown action' });
+    return reply();
   };
 
   // ---- auth ----
@@ -683,6 +733,7 @@ export const createApp = (cfg: ServerConfig): App => {
         hostDownloadDir: cfg.hostDownloadHint || null,
         cookiesFile: Boolean(cfg.cookiesFile && existsSync(cfg.cookiesFile)),
         backup: Boolean(cfg.backupDir),
+        stream: Boolean(station),
         hostBackupDir: cfg.hostBackupHint || null,
       });
     }
@@ -712,6 +763,7 @@ export const createApp = (cfg: ServerConfig): App => {
 
     if (path === '/api/notes' && (method === 'GET' || method === 'POST')) return await handleNotes(req, res);
     if (path === '/api/playlists' && (method === 'GET' || method === 'POST')) return await handlePlaylists(req, res);
+    if (path === '/api/stream' && (method === 'GET' || method === 'POST')) return await handleStream(req, res);
     if (path === '/api/backup' && method === 'POST') return await handleBackup(req, res);
     if (path === '/api/lookup' && method === 'POST') return await handleLookup(req, res);
     if (path === '/api/jobs' && method === 'GET') return send(res, 200, [...jobs.values()].map(summary).reverse());
@@ -813,9 +865,12 @@ export const createApp = (cfg: ServerConfig): App => {
         clearTimeout(j.retry);
         if (j.child) killGroup(j.child, 'SIGTERM');
       }
+      station?.stop();
+      listener?.closeAllConnections();
+      listener?.close();
       server.closeAllConnections();
       server.close(() => ok());
     });
 
-  return { server, jobs, close };
+  return { server, listener, jobs, close };
 };

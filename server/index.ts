@@ -9,6 +9,8 @@ app.server.listen(cfg.port, cfg.host, () => {
   if (cfg.authToken) console.log('Sign-in is required (AUTH_TOKEN is set).');
 });
 
+app.listener?.listen(cfg.streamPort, cfg.host, () => console.log(`Live stream listeners on port ${cfg.streamPort}`));
+
 const shutdown = () => {
   void app.close().then(() => process.exit(0));
   setTimeout(() => process.exit(0), 3000).unref();
