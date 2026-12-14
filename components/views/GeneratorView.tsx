@@ -73,7 +73,7 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
   }, [isHovering]);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 view-enter">
       {/* Main Controls */}
       <div
         className="lg:col-span-12 space-y-6 text-center md:text-left"

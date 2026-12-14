@@ -30,6 +30,7 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 | `components/PlayerPanel.tsx`, `components/QueueList.tsx` | The player drawer with its "Up next" and "Details" tabs; queue rows with cover thumbnails (loaded when scrolled into view), drag or arrow reordering and remove. |
 | `components/ui.ts`, `components/Thumb.tsx` | The shared button, icon-button and field styles (use these rather than new class strings), and the lazy cover thumbnail used by the queue and file list. |
 | `components/FileList.tsx` | The downloaded files: tap a media row to play, add to queue, download. |
+| `index.css` motion | `.view-enter` brings a screen in (fill `backwards`, so no transform lingers to trap fixed children); `details::details-content` animates every collapsible where the browser supports it. Tailwind `animate-in` classes need a plugin this project does not have, so do not use them. |
 | `components/RunPanel.tsx` | "Run here" button and live log; renders only if `GET /api/health` succeeds. |
 | `server/app.ts` | `createApp(config)`: dependency-free `node:http` server with the JSON API, SSE log stream, sign-in, job history and static files. A factory so tests can start it with a fake yt-dlp. |
 | `server/index.ts` | Entry point: `configFromEnv`, listen, shutdown. Runs directly under Node >= 22.18 (type stripping). |

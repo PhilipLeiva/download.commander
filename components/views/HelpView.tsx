@@ -43,7 +43,7 @@ interface HelpViewProps {
 }
 
 const HelpView: React.FC<HelpViewProps> = ({ container, os, onConfirmInstall }) => (
-  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+  <div className="space-y-6 view-enter">
     <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-8">
       <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
         <HiQuestionMarkCircle className="w-8 h-8 text-emerald-400" />

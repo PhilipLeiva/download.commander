@@ -64,7 +64,7 @@ const MetadataView: React.FC<MetadataViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+    <div className="space-y-6 view-enter">
       <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2 text-purple-400">
