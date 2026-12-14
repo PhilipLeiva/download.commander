@@ -1,5 +1,6 @@
 // Browser-side client for the container API (server/index.ts).
 import type { LookupResult } from './lookup';
+import type { Playlists } from './playlists';
 import { IS_DEMO } from '../constants';
 import type { CommandConfig } from '../types';
 import type { MediaInfo, Tags } from './tags';
@@ -144,4 +145,24 @@ export const listJobs = async (): Promise<JobSummary[]> => {
 export const getJobLog = async (id: string): Promise<string[]> => {
   const res = await fetch(`/api/jobs/${id}`);
   return res.ok ? (((await res.json()) as { lines: string[] }).lines ?? []) : [];
+};
+
+export const getPlaylists = async (): Promise<Playlists> => {
+  const res = await fetch('/api/playlists');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
+};
+
+/** null: someone else saved first, so load the newer list and try again. */
+export const savePlaylists = async (next: Playlists): Promise<Playlists | null> => {
+  const res = await fetch('/api/playlists', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(next),
+  });
+  if (res.status === 409) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
 };

@@ -19,6 +19,8 @@ import {
 import Checkbox from './Checkbox';
 import type { Player } from '../hooks/usePlayer';
 import FileList from './FileList';
+import PlaylistSection from './PlaylistSection';
+import { usePlaylists } from '../hooks/usePlaylists';
 import { button, FIELD } from './ui';
 
 const STATUS_STYLE: Record<JobStatus, string> = {
@@ -53,6 +55,7 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
   const [loginError, setLoginError] = useState<string | null>(null);
   const sourceRef = useRef<EventSource | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
+  const playlists = usePlaylists(Boolean(health?.loggedIn));
 
   const refresh = () => {
     listFiles().then(setFiles);
@@ -251,9 +254,10 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
       {files.length > 0 && (
         <div className="mt-4">
           <h4 className="text-xs font-semibold text-slate-300 mb-2">Downloaded files ({files.length})</h4>
-          <FileList files={files} player={player} />
+          <FileList files={files} player={player} playlists={playlists} />
         </div>
       )}
+      {playlists.available && <PlaylistSection files={files} player={player} store={playlists} />}
       {past.length > 0 && (
         <details className="mt-4">
           <summary className="text-xs font-semibold text-slate-300 cursor-pointer select-none">Past runs ({past.length})</summary>

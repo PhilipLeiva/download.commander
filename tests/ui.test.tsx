@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import FileList from '../components/FileList';
+import PlaylistSection from '../components/PlaylistSection';
+import { usePlaylists } from '../hooks/usePlaylists';
 import PlayerBar from '../components/PlayerBar';
 import { trackFromFile, usePlayer } from '../hooks/usePlayer';
 import { mediaType } from '../lib/media';
@@ -412,5 +414,43 @@ describe('extension install button', () => {
     render(<InstallExtension />);
     await act(async () => {});
     expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
+describe('playlists', () => {
+  const Harness = () => {
+    const player = usePlayer();
+    const store = usePlaylists(true);
+    const files = [{ path: 'a/one.mp3', size: 1, modified: 1 }];
+    return (
+      <>
+        <FileList files={files} player={player} playlists={store} />
+        {store.available && <PlaylistSection files={files} player={player} store={store} />}
+      </>
+    );
+  };
+
+  it('creates a playlist with a custom name, adds a file and renames it', async () => {
+    let saved = { playlists: [] as unknown[], rev: 0 };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') saved = { ...JSON.parse(init.body as string), rev: saved.rev + 1 };
+        return { ok: true, status: 200, json: async () => saved };
+      }),
+    );
+    render(<Harness />);
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Playlist name' }), 'Road trip{Enter}');
+    expect(await screen.findByRole('button', { name: 'Play playlist Road trip' })).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add a/one.mp3 to a playlist' }));
+    await userEvent.click(within(screen.getByRole('group')).getByRole('button', { name: 'Road trip' }));
+    expect(await screen.findByText('1 file')).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Rename Road trip' }));
+    const box = screen.getByRole('textbox', { name: 'New name for Road trip' });
+    await userEvent.clear(box);
+    await userEvent.type(box, 'Commute{Enter}');
+    expect(await screen.findByRole('button', { name: 'Play playlist Commute' })).toBeTruthy();
   });
 });
