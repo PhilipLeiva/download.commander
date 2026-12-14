@@ -1,0 +1,77 @@
+import React, { useState } from 'react';
+import { HiForward, HiSignal, HiStop } from 'react-icons/hi2';
+import type { Station } from '../hooks/useStation';
+import { button, FIELD } from './ui';
+
+/** The live stream: what is on, and the link to give listeners. */
+const LiveStation: React.FC<{ station: Station }> = ({ station }) => {
+  const { status, error, send } = station;
+  const [copied, setCopied] = useState(false);
+  if (!status) return null;
+  const link = `${status.publicUrl ?? `${window.location.protocol}//${window.location.hostname}:${status.port}`}${status.path}`;
+  const problem = error || status.error;
+
+  return (
+    <section aria-label="Live stream" className="mt-4 space-y-2 rounded-xl bg-white/[0.03] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="flex items-center gap-2 text-xs font-semibold text-slate-200">
+          <HiSignal aria-hidden="true" className={`w-4 h-4 ${status.live ? 'text-red-400 animate-pulse' : 'text-slate-500'}`} />
+          {status.live ? `Live: ${status.name}` : 'Live stream is off'}
+        </h4>
+        {status.live && (
+          <div className="flex gap-2">
+            <button type="button" onClick={() => send({ action: 'skip' })} className={button('secondary')}>
+              <HiForward className="w-3.5 h-3.5" /> Skip
+            </button>
+            <button type="button" onClick={() => send({ action: 'stop' })} className={button('danger')}>
+              <HiStop className="w-3.5 h-3.5" /> Stop stream
+            </button>
+          </div>
+        )}
+      </div>
+      <p className="text-xs text-slate-400">
+        {status.live
+          ? `${status.title || 'Starting'} · ${status.index + 1} of ${status.count} · ${status.listeners} listening`
+          : 'Press the broadcast button on a playlist to go live. It repeats until you stop it.'}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <input
+          readOnly
+          aria-label="Listen link"
+          value={link}
+          onFocus={(e) => e.target.select()}
+          className={`${FIELD} min-w-0 basis-full px-3 py-1.5 text-xs font-mono sm:basis-0 sm:grow`}
+        />
+        <button
+          type="button"
+          onClick={() => navigator.clipboard?.writeText(link).then(() => setCopied(true))}
+          className={button('secondary')}
+        >
+          {copied ? 'Copied' : 'Copy link'}
+        </button>
+        <button
+          type="button"
+          title="Make a new link and cut off the old one"
+          onClick={() => {
+            setCopied(false);
+            void send({ action: 'newLink' });
+          }}
+          className={button('quiet')}
+        >
+          New link
+        </button>
+      </div>
+      <p className="text-xs text-slate-500">
+        Anyone with the link can listen. Only broadcast audio you have the right to share.
+        {!status.publicUrl && ' This link works on this computer only until a public address is set (STREAM_PUBLIC_URL).'}
+      </p>
+      {problem && (
+        <p role="alert" className="text-xs text-red-400">
+          {problem}
+        </p>
+      )}
+    </section>
+  );
+};
+
+export default LiveStation;

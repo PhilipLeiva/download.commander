@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { HiArrowDownTray, HiChevronDown, HiChevronUp, HiPencil, HiPlay, HiTrash, HiXMark } from 'react-icons/hi2';
+import { HiArrowDownTray, HiChevronDown, HiChevronUp, HiPencil, HiPlay, HiSignal, HiTrash, HiXMark } from 'react-icons/hi2';
 import { IS_DEMO } from '../constants';
 import { trackFromFile, type Player } from '../hooks/usePlayer';
 import type { PlaylistStore } from '../hooks/usePlaylists';
@@ -33,6 +33,8 @@ interface Props {
   store: PlaylistStore;
   /** Set when `files` are the ones opened on this computer: names are kept, and play once their file is open. */
   local?: (path: string) => Track | undefined;
+  /** Set when the container can broadcast. */
+  onGoLive?: (playlistId: string) => void;
 }
 
 const download = (playlist: Playlist) => {
@@ -44,7 +46,7 @@ const download = (playlist: Playlist) => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-const Row: React.FC<Props & { playlist: Playlist }> = ({ playlist, files, player, store, local }) => {
+const Row: React.FC<Props & { playlist: Playlist }> = ({ playlist, files, player, store, local, onGoLive }) => {
   const [mode, setMode] = useState<'closed' | 'open' | 'rename' | 'delete'>('closed');
   const [error, setError] = useState<string | null>(null);
   const known = new Set(files.map((f) => f.path));
@@ -87,6 +89,18 @@ const Row: React.FC<Props & { playlist: Playlist }> = ({ playlist, files, player
             className={`w-4 h-4 shrink-0 text-slate-500 transition-transform ${mode === 'open' ? 'rotate-180' : ''}`}
           />
         </button>
+        {onGoLive && (
+          <button
+            type="button"
+            aria-label={`Go live with ${name}`}
+            title="Go live: stream this playlist"
+            disabled={!playable.length}
+            onClick={() => onGoLive(playlist.id)}
+            className={`${ICON_BUTTON} ${DIMMED}`}
+          >
+            <HiSignal className="w-4 h-4" />
+          </button>
+        )}
         {!IS_DEMO && (
           <button
             type="button"

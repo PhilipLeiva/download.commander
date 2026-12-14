@@ -84,6 +84,12 @@ const HelpView: React.FC<HelpViewProps> = ({ container, os, onConfirmInstall }) 
               Name a playlist, add files with the list button next to them, then play, reorder, or export it as M3U8. These are your own
               lists, not the playlists on a site that yt-dlp downloads.
             </p>
+            {container && (
+              <p>
+                The broadcast button on a playlist starts a live stream that repeats until you stop it. Anyone with the listen link can hear
+                it, so share only audio you have the right to share.
+              </p>
+            )}
             <p>
               {container
                 ? 'They hold downloaded files and are saved by the container. After a download of several files you can save them all as one playlist.'
