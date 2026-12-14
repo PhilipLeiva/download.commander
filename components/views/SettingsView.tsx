@@ -78,7 +78,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
     setShareMessage(error ? { ok: false, text: error } : { ok: true, text: 'Settings imported.' });
   };
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+    <div className="space-y-6 view-enter">
       {container && (
         <div className="bg-slate-800/50 rounded-xl border border-emerald-500/30 p-6 text-left">
           <h3 className="font-semibold text-emerald-400 mb-2">You are connected to your container</h3>
@@ -125,7 +125,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             </select>
           </div>
           {os === 'windows' && (
-            <div className="animate-in fade-in duration-300">
+            <div className="view-enter">
               <label htmlFor="terminal-select" className="block text-xs font-semibold text-slate-400 mb-2">
                 Windows Terminal
                 <CopyOnly show={container} />
