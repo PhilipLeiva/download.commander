@@ -134,6 +134,7 @@ Decisions and why:
 - **Opens the app instead of calling the API.** The server refuses other origins and the sign-in cookie is `SameSite=Strict`; posting to `/api/jobs` would mean loosening both on a server that can start downloads.
 - **Pre-fill only.** Any website can link to a local app, so a link must never start a job.
 - **Fragment, not query.** It is not sent to the server, so it stays out of server and tunnel logs.
+- **Install button.** `components/InstallExtension.tsx` (Help page) shows only in Firefox and only when `HEAD /send-to-download-commander.xpi` answers `application/x-xpinstall`. The signed file lives in `public/`; the server sends that type and answers 404, not the page, when it is missing. It is served without sign-in, like the rest of the page. Replace it after each signed version.
 - **A new tab each time.** Reusing an open one needs broader permissions.
 
 Gotchas: bump `version` in `manifest.json` for every signed build (Mozilla refuses a repeat), and keep `gecko.id` unchanged or Firefox treats it as a different add-on. The folder is excluded from the Docker image.
