@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { HiArrowDownTray, HiCheck, HiDocument, HiPlay, HiPlus } from 'react-icons/hi2';
+import { HiArrowDownTray, HiCheck, HiDocument, HiPlay, HiPlus, HiQueueList } from 'react-icons/hi2';
 import { trackFromFile, type Player } from '../hooks/usePlayer';
 import { mediaType } from '../lib/media';
 import { fileUrl, type FileInfo } from '../lib/runner';
+import type { PlaylistStore } from '../hooks/usePlaylists';
+import PlaylistPicker from './PlaylistPicker';
 import Thumb from './Thumb';
 import { ICON_BUTTON } from './ui';
 
@@ -11,7 +13,9 @@ const ADDED_MS = 1500;
 const TILE = 'relative grid place-items-center w-11 h-11 shrink-0 overflow-hidden rounded-lg bg-slate-800';
 
 /** The downloads folder: media rows play on a tap, and every file can be saved. */
-const FileList: React.FC<{ files: FileInfo[]; player: Player }> = ({ files, player }) => {
+const FileList: React.FC<{ files: FileInfo[]; player: Player; playlists?: PlaylistStore }> = ({ files, player, playlists }) => {
+  /** The file whose "Add to playlist" choices are open. */
+  const [picking, setPicking] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -50,7 +54,7 @@ const FileList: React.FC<{ files: FileInfo[]; player: Player }> = ({ files, play
         return (
           <li
             key={f.path}
-            className={`flex items-center gap-1 rounded-xl p-1.5 transition-colors ${current ? 'bg-emerald-400/10' : 'bg-white/[0.03] hover:bg-white/[0.07]'}`}
+            className={`flex flex-wrap items-center gap-1 rounded-xl p-1.5 transition-colors ${current ? 'bg-emerald-400/10' : 'bg-white/[0.03] hover:bg-white/[0.07]'}`}
           >
             {media ? (
               <button
@@ -96,9 +100,22 @@ const FileList: React.FC<{ files: FileInfo[]; player: Player }> = ({ files, play
                 {added === f.path ? <HiCheck className="panel-swap w-5 h-5" /> : <HiPlus className="w-5 h-5" />}
               </button>
             )}
+            {media && playlists?.available && (
+              <button
+                type="button"
+                onClick={() => setPicking(picking === f.path ? null : f.path)}
+                aria-expanded={picking === f.path}
+                aria-label={`Add ${f.path} to a playlist`}
+                title="Add to playlist"
+                className={ICON_BUTTON}
+              >
+                <HiQueueList className="w-5 h-5" />
+              </button>
+            )}
             <a href={fileUrl(f.path)} download aria-label={`Download ${f.path}`} title="Download" className={ICON_BUTTON}>
               <HiArrowDownTray className="w-5 h-5" />
             </a>
+            {picking === f.path && playlists && <PlaylistPicker path={f.path} store={playlists} />}
           </li>
         );
       })}
