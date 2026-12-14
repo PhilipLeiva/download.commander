@@ -142,9 +142,10 @@ export const listJobs = async (): Promise<JobSummary[]> => {
   return res.ok ? ((await res.json()) as JobSummary[]) : [];
 };
 
-export const getJobLog = async (id: string): Promise<string[]> => {
+export const getJob = async (id: string): Promise<{ lines: string[]; files: string[] }> => {
   const res = await fetch(`/api/jobs/${id}`);
-  return res.ok ? (((await res.json()) as { lines: string[] }).lines ?? []) : [];
+  const data = res.ok ? ((await res.json()) as { lines?: string[]; files?: string[] }) : {};
+  return { lines: data.lines ?? [], files: data.files ?? [] };
 };
 
 export const getPlaylists = async (): Promise<Playlists> => {

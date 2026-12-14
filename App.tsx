@@ -9,6 +9,7 @@ import NotesView from './components/views/NotesView';
 import SettingsView from './components/views/SettingsView';
 import { useHealth } from './hooks/useHealth';
 import { useIncomingUrl } from './hooks/useIncomingUrl';
+import { useLocalFiles } from './hooks/useLocalFiles';
 import { useNotes } from './hooks/useNotes';
 import { usePlayer } from './hooks/usePlayer';
 import { useSettings } from './hooks/useSettings';
@@ -31,6 +32,8 @@ const App = () => {
   const { health, reload: reloadHealth } = useHealth();
   const container = Boolean(health);
   const player = usePlayer();
+  // Kept here so files you opened stay open while you switch tabs.
+  const localFiles = useLocalFiles();
   const notes = useNotes(health);
   const resolvedTheme = useResolvedTheme(config.theme);
   // Kept here so the AI Metadata tab keeps its content while you switch tabs.
@@ -101,6 +104,7 @@ const App = () => {
               health={health}
               reloadHealth={reloadHealth}
               player={player}
+              localFiles={localFiles}
             />
           )}
         </main>

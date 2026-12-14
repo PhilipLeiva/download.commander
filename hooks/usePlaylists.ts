@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Change, Playlists } from '../lib/playlists';
-import { getPlaylists, savePlaylists } from '../lib/runner';
+import type { PlaylistStorage } from '../lib/playlistStore';
 
 /** The saved playlists. `apply` answers with a message when the change could not be made. */
-export const usePlaylists = (ready: boolean) => {
+export const usePlaylists = (storage: PlaylistStorage | null) => {
   const [data, setData] = useState<Playlists | null>(null);
   const latest = useRef<Playlists | null>(null);
   /** Saves run one after another, so quick clicks do not conflict with each other. */
@@ -15,23 +15,23 @@ export const usePlaylists = (ready: boolean) => {
   }, []);
 
   useEffect(() => {
-    if (ready) getPlaylists().then(keep, () => keep(null));
-  }, [ready, keep]);
+    storage?.load().then(keep, () => keep(null));
+  }, [storage, keep]);
 
   const save = async (change: Change): Promise<string | null> => {
     try {
       // A second round if another device saved in between: make the same change to the newer list.
       for (let attempt = 0; attempt < 2; attempt++) {
         const current = latest.current;
-        if (!current) return 'Playlists are not available';
+        if (!current || !storage) return 'Playlists are not available';
         const next = change(current.playlists);
         if (typeof next === 'string') return next;
-        const saved = await savePlaylists({ playlists: next, rev: current.rev });
+        const saved = await storage.save({ playlists: next, rev: current.rev });
         if (saved) {
           keep(saved);
           return null;
         }
-        keep(await getPlaylists());
+        keep(await storage.load());
       }
       return 'The playlists were changed somewhere else. Try again.';
     } catch (e) {
@@ -46,7 +46,7 @@ export const usePlaylists = (ready: boolean) => {
   };
 
   // Signed out: show nothing, though the last copy is still held.
-  return { available: ready && data !== null, playlists: data?.playlists ?? [], apply };
+  return { available: storage !== null && data !== null, playlists: data?.playlists ?? [], apply };
 };
 
 export type PlaylistStore = ReturnType<typeof usePlaylists>;

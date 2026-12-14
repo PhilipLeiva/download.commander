@@ -4,6 +4,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import FileList from '../components/FileList';
 import PlaylistSection from '../components/PlaylistSection';
 import { usePlaylists } from '../hooks/usePlaylists';
+import LocalLibrary from '../components/LocalLibrary';
+import { useLocalFiles } from '../hooks/useLocalFiles';
+import { serverStorage } from '../lib/playlistStore';
 import PlayerBar from '../components/PlayerBar';
 import { trackFromFile, usePlayer } from '../hooks/usePlayer';
 import { mediaType } from '../lib/media';
@@ -420,7 +423,7 @@ describe('extension install button', () => {
 describe('playlists', () => {
   const Harness = () => {
     const player = usePlayer();
-    const store = usePlaylists(true);
+    const store = usePlaylists(serverStorage);
     const files = [{ path: 'a/one.mp3', size: 1, modified: 1 }];
     return (
       <>
@@ -452,5 +455,32 @@ describe('playlists', () => {
     await userEvent.clear(box);
     await userEvent.type(box, 'Commute{Enter}');
     expect(await screen.findByRole('button', { name: 'Play playlist Commute' })).toBeTruthy();
+  });
+});
+
+describe('playlists without the container', () => {
+  const Harness = () => <LocalLibrary local={useLocalFiles()} player={usePlayer()} />;
+
+  it('keeps a playlist in the browser, and plays it once its file is opened again', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    const song = new File(['x'], 'song.mp3', { type: 'audio/mpeg' });
+    const first = render(<Harness />);
+    await userEvent.upload(screen.getByLabelText('Open files'), song);
+    await userEvent.click(screen.getByRole('button', { name: 'Add song.mp3 to a playlist' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'New playlist name' }), 'Mine{Enter}');
+    await screen.findByRole('button', { name: 'Play playlist Mine' });
+    first.unmount();
+
+    render(<Harness />);
+    const play = (await screen.findByRole('button', { name: 'Play playlist Mine' })) as HTMLButtonElement;
+    expect(play.disabled).toBe(true);
+    await userEvent.upload(screen.getByLabelText('Open files'), song);
+    expect(play.disabled).toBe(false);
+  });
+  it('imports an M3U8 file', async () => {
+    render(<Harness />);
+    const file = new File(['#EXTM3U\n#PLAYLIST:From elsewhere\nmusic/a.mp3\n'], 'x.m3u8');
+    await userEvent.upload(await screen.findByLabelText('Import M3U8'), file);
+    expect(await screen.findByRole('button', { name: 'Play playlist From elsewhere' })).toBeTruthy();
   });
 });

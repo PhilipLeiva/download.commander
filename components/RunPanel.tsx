@@ -5,7 +5,7 @@ import { looksLikePlaylist } from '../lib/args';
 import { latestProgress, ytDlpAgeDays } from '../lib/progress';
 import {
   cancelJob,
-  getJobLog,
+  getJob,
   listFiles,
   listJobs,
   login,
@@ -20,6 +20,8 @@ import Checkbox from './Checkbox';
 import type { Player } from '../hooks/usePlayer';
 import FileList from './FileList';
 import PlaylistSection from './PlaylistSection';
+import SaveAsPlaylist from './SaveAsPlaylist';
+import { serverStorage } from '../lib/playlistStore';
 import { usePlaylists } from '../hooks/usePlaylists';
 import { button, FIELD } from './ui';
 
@@ -55,7 +57,9 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
   const [loginError, setLoginError] = useState<string | null>(null);
   const sourceRef = useRef<EventSource | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
-  const playlists = usePlaylists(Boolean(health?.loggedIn));
+  const playlists = usePlaylists(health?.loggedIn ? serverStorage : null);
+  /** Media files of the run on screen, once it has ended. */
+  const [made, setMade] = useState<string[]>([]);
 
   const refresh = () => {
     listFiles().then(setFiles);
@@ -121,7 +125,9 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
     sourceRef.current = es;
     es.addEventListener('line', (e) => setLines((prev) => [...prev.slice(-1999), JSON.parse((e as MessageEvent).data)]));
     es.addEventListener('end', (e) => {
-      setStatus(JSON.parse((e as MessageEvent).data).status);
+      const end = JSON.parse((e as MessageEvent).data);
+      setStatus(end.status);
+      setMade(end.files ?? []);
       es.close();
       refresh();
     });
@@ -134,6 +140,7 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
   const run = async () => {
     setError(null);
     setLines([]);
+    setMade([]);
     setWarnedKey(null);
     try {
       const { id } = await startJob(config, useCookies && Boolean(health.cookiesFile));
@@ -156,7 +163,9 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
     setJobId(j.id);
     setStatus(j.status);
     setError(null);
-    setLines(await getJobLog(j.id));
+    const job = await getJob(j.id);
+    setLines(job.lines);
+    setMade(job.files);
     if (j.status === 'running') attach(j.id);
   };
 
@@ -251,6 +260,7 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
           {lines.join('\n')}
         </pre>
       )}
+      {playlists.available && made.length > 1 && <SaveAsPlaylist key={jobId} files={made} store={playlists} />}
       {files.length > 0 && (
         <div className="mt-4">
           <h4 className="text-xs font-semibold text-slate-300 mb-2">Downloaded files ({files.length})</h4>

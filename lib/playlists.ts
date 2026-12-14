@@ -71,6 +71,72 @@ export const removeFromPlaylist =
   (all) =>
     all.map((p) => (p.id === id ? { ...p, items: p.items.filter((i) => i !== path) } : p));
 
+/** One step up (-1) or down (1). By path, so it can be replayed on a newer copy of the list. */
+export const movePlaylistItem =
+  (id: string, path: string, step: -1 | 1): Change =>
+  (all) =>
+    all.map((p) => {
+      const from = p.id === id ? p.items.indexOf(path) : -1;
+      const to = from + step;
+      if (from < 0 || to < 0 || to >= p.items.length) return p;
+      const items = [...p.items];
+      [items[from], items[to]] = [items[to], items[from]];
+      return { ...p, items };
+    });
+
+const oneLine = (text: string) => text.replace(/[\r\n]+/g, ' ');
+const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+
+/** An extended M3U file. Paths are relative to the downloads folder, so save it there to play it elsewhere. */
+export const toM3u8 = (p: Pick<Playlist, 'name' | 'items'>): string =>
+  [
+    '#EXTM3U',
+    `#PLAYLIST:${oneLine(p.name)}`,
+    ...p.items.flatMap((path) => [`#EXTINF:-1,${oneLine(baseName(path).replace(/\.[^.]+$/, ''))}`, path]),
+    '',
+  ].join('\n');
+
+export const parseM3u8 = (text: string): { name?: string; entries: string[] } => {
+  const lines = text
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return {
+    name: lines
+      .find((l) => l.startsWith('#PLAYLIST:'))
+      ?.slice('#PLAYLIST:'.length)
+      .trim(),
+    entries: lines.filter((l) => !l.startsWith('#')).map((l) => l.replace(/\\/g, '/').replace(/^\.\//, '')),
+  };
+};
+
+/**
+ * Turn the entries of an imported file into playlist items. With `known` (the downloads folder) an entry must match a
+ * file there, by path or else by a file name only one of them has. Without it, the file name is kept, to be matched
+ * when that file is opened.
+ */
+export const matchEntries = (entries: string[], known?: string[]): { items: string[]; skipped: number } => {
+  const items: string[] = [];
+  let skipped = 0;
+  for (const entry of entries) {
+    const named = known?.filter((k) => baseName(k) === baseName(entry)) ?? [];
+    const found = !known ? baseName(entry) : known.includes(entry) ? entry : named.length === 1 ? named[0] : undefined;
+    if (!found || !isItem(found) || items.length >= PLAYLIST_ITEMS_MAX) skipped++;
+    else if (!items.includes(found)) items.push(found);
+  }
+  return { items, skipped };
+};
+
+/** `name`, or `name (2)` and so on if a playlist already has it. */
+export const freeName = (all: Playlist[], name: string): string => {
+  const base = cleanName(name).slice(0, PLAYLIST_NAME_MAX - 6) || 'Imported playlist';
+  const taken = new Set(all.map((p) => p.name.toLowerCase()));
+  let out = base;
+  for (let n = 2; taken.has(out.toLowerCase()); n++) out = `${base} (${n})`;
+  return out;
+};
+
 const isItem = (v: unknown): v is string =>
   typeof v === 'string' && v.length <= 1000 && !v.startsWith('/') && !v.split('/').includes('..') && Boolean(mediaType(v));
 
