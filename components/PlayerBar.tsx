@@ -17,7 +17,7 @@ import { nextIndex, previousIndex } from '../lib/queue';
 import { resumeAt, savePosition } from '../lib/resume';
 import { getMediaInfo } from '../lib/runner';
 import type { MediaInfo } from '../lib/tags';
-import Artwork, { type ArtworkShape } from './Artwork';
+import Artwork, { useArtwork } from './Artwork';
 import FullControls from './FullControls';
 import PlayerPanel, { type Panel } from './PlayerPanel';
 import QueueList from './QueueList';
@@ -51,13 +51,13 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [speed, setSpeed] = useState(1);
   const [size, setSize] = useState<Size>('bar');
-  const [shape, setShape] = useState<{ src: string; value: ArtworkShape } | null>(null);
   /** What our own controls show (minimized and full window); the bar uses the browser's. */
   const [status, setStatus] = useState({ paused: true, muted: false, time: 0, duration: 0 });
   const [panel, setPanel] = useState<Panel | null>(null);
   const [closing, setClosing] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const [loaded, setLoaded] = useState<{ file: string; info: MediaInfo } | null>(null);
+  /** Tags of the last file read; `info` is null if reading failed. */
+  const [loaded, setLoaded] = useState<{ file: string; info: MediaInfo | null } | null>(null);
   /** Where to carry on after the file under the player was rewritten. */
   const reloadAt = useRef<{ src: string; at: number } | null>(null);
 
@@ -79,15 +79,18 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
     let live = true;
     getMediaInfo(file)
       .then((info) => live && setLoaded({ file, info }))
-      .catch(() => undefined); // no tags: the file name is shown instead
+      .catch(() => live && setLoaded({ file, info: null })); // no tags: the file name is shown instead
     return () => {
       live = false;
     };
   }, [file]);
-  const info = loaded && loaded.file === file ? loaded.info : undefined;
+  const pending = Boolean(file) && loaded?.file !== file;
+  const info = (!pending && file && loaded?.info) || undefined;
   const title = info?.tags.title || current?.title || '';
   const byline = [info?.tags.artist, info?.tags.album, info?.tags.genre].filter(Boolean).join(' · ');
   const art = info?.hasArtwork ? current?.artworkUrl : undefined;
+  // What is on screen: the last picture stays until the next track's is ready.
+  const picture = useArtwork(pending ? null : art);
 
   // A paused reload switches autoplay off; a new track must have it on again.
   useEffect(() => {
@@ -220,7 +223,11 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
     },
   };
 
-  const backdrop = full && art && shape?.src === art ? shape.value.backdrop : undefined;
+  const backdrop = full ? picture?.backdrop : undefined;
+  /** The full window shows music as a large cover; everything else has the small one beside the title. */
+  const cover = full && !current.video;
+  // While the next track is read, its predecessor's form stays (inert) so the open panel does not collapse.
+  const details = file && loaded?.info ? { file: loaded.file, info: loaded.info } : undefined;
   const playPause = () => (status.paused ? void mediaRef.current?.play() : mediaRef.current?.pause());
   const seek = (time: number) => {
     if (mediaRef.current) mediaRef.current.currentTime = time;
@@ -299,8 +306,15 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
               onRemove={player.remove}
               onClear={clearQueue}
             />
-          ) : info && file ? (
-            <TrackDetails key={file} file={file} info={info} artworkUrl={current.artworkUrl} onSaved={onSaved} />
+          ) : details && (pending || info) ? (
+            <div key={details.file} inert={pending} className="flex flex-col min-h-0">
+              <TrackDetails
+                file={details.file}
+                info={details.info}
+                artworkUrl={pending ? picture?.src : current.artworkUrl}
+                onSaved={onSaved}
+              />
+            </div>
           ) : (
             <p className="px-5 pb-4 text-slate-400">No details could be read for this file.</p>
           )}
@@ -314,14 +328,14 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
               : `max-w-4xl mx-auto px-4 ${mini ? 'py-2' : 'py-3'}`
           }
         >
-          {full && !current.video && art && (
-            <div key={art} className="player-rise mb-5">
-              <Artwork src={art} playing={!status.paused} onShape={(value) => setShape({ src: art, value })} />
+          {cover && (
+            <div className="mb-5">
+              <Artwork picture={picture} playing={!status.paused} />
             </div>
           )}
-          <div className={`flex items-center gap-3 ${mini ? '' : 'mb-2'} ${full ? 'px-5 sm:px-0' : ''}`}>
-            {full && !current.video && art ? null : art ? (
-              <img src={art} alt="" className={`${mini ? 'w-9 h-9' : 'w-14 h-14'} shrink-0 rounded object-cover bg-black`} />
+          <div className={`flex items-center gap-3 ${mini ? '' : 'mb-2'} ${full ? 'h-14 px-5 sm:px-0' : ''}`}>
+            {cover ? null : picture ? (
+              <img src={picture.src} alt="" className={`${mini ? 'w-9 h-9' : 'w-14 h-14'} shrink-0 rounded object-cover bg-black`} />
             ) : (
               <span
                 aria-hidden="true"
@@ -332,7 +346,8 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
             )}
             <div className="min-w-0 flex-1" title={current.id}>
               <div className={`truncate ${full ? 'text-2xl font-bold text-white' : 'text-sm text-slate-200'}`}>{title}</div>
-              {byline && <div className={`truncate text-slate-400 ${full ? 'text-sm mt-0.5' : ''}`}>{byline}</div>}
+              {/* The full window keeps this line even when empty, so nothing below it moves. */}
+              {(byline || full) && <div className={`truncate text-slate-400 ${full ? 'text-sm mt-0.5 h-5' : ''}`}>{byline}</div>}
             </div>
             {mini && (
               <div className="flex items-center">
@@ -372,8 +387,12 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
             </div>
           </div>
           {mini && <SeekBar time={status.time} duration={status.duration} onSeek={seek} />}
+          {/* A fixed shape, so loading the next video does not resize it. Full window: the same square as cover art. */}
           {current.video ? (
-            <video {...mediaProps} className={`w-full rounded bg-black ${mini ? 'hidden' : full ? 'max-h-[60vh]' : 'max-h-64'}`} />
+            <video
+              {...mediaProps}
+              className={`w-full rounded ${mini ? 'hidden' : full ? 'aspect-square mb-5' : 'aspect-video max-h-64 bg-black'}`}
+            />
           ) : (
             <audio {...mediaProps} className={size === 'bar' ? 'w-full' : 'hidden'} />
           )}
