@@ -1,6 +1,7 @@
 import React from 'react';
 import { HiQuestionMarkCircle } from 'react-icons/hi2';
 import type { OS } from '../../constants';
+import InstallExtension from '../InstallExtension';
 import { button } from '../ui';
 
 const INSTALL: Record<'mac' | 'windows' | 'linux', { note?: string; ytdlp: string; ffmpeg: string }> = {
@@ -44,6 +45,7 @@ interface HelpViewProps {
 
 const HelpView: React.FC<HelpViewProps> = ({ container, os, onConfirmInstall }) => (
   <div className="space-y-6 view-enter">
+    <InstallExtension />
     <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-8">
       <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
         <HiQuestionMarkCircle className="w-8 h-8 text-emerald-400" />

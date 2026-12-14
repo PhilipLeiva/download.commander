@@ -8,6 +8,7 @@ import { mediaType } from '../lib/media';
 import userEvent from '@testing-library/user-event';
 import App from '../App';
 import Checkbox from '../components/Checkbox';
+import InstallExtension from '../components/InstallExtension';
 import ErrorBoundary from '../components/ErrorBoundary';
 
 beforeEach(() => {
@@ -385,5 +386,31 @@ describe('link passed in the address', () => {
     expect((screen.getByRole('textbox', { name: 'Media URL' }) as HTMLInputElement).value).toBe('https://example.com/clip');
     expect(window.location.hash).toBe('');
     expect(vi.mocked(fetch).mock.calls.every(([path]) => path === '/api/health')).toBe(true);
+  });
+});
+
+describe('extension install button', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const reply = (type: string) => vi.fn().mockResolvedValue({ ok: true, headers: new Headers({ 'content-type': type }) });
+  const asFirefox = () => vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 Gecko/20100101 Firefox/140.0');
+
+  it('shows in Firefox when the server has the signed file', async () => {
+    asFirefox();
+    vi.stubGlobal('fetch', reply('application/x-xpinstall'));
+    render(<InstallExtension />);
+    const link = await screen.findByRole('link', { name: 'Install extension' });
+    expect(link.getAttribute('href')).toBe('/send-to-download-commander.xpi');
+  });
+  it('stays hidden without the file, or in another browser', async () => {
+    const other = reply('application/x-xpinstall');
+    vi.stubGlobal('fetch', other);
+    render(<InstallExtension />);
+    expect(other).not.toHaveBeenCalled();
+    cleanup();
+    asFirefox();
+    vi.stubGlobal('fetch', reply('text/html'));
+    render(<InstallExtension />);
+    await act(async () => {});
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

@@ -103,6 +103,8 @@ const MIME: Record<string, string> = {
   '.ico': 'image/x-icon',
   '.json': 'application/json',
   '.map': 'application/json',
+  // Firefox offers to install the extension only with this type.
+  '.xpi': 'application/x-xpinstall',
 };
 
 /** One `bytes=a-b`, `bytes=a-` or `bytes=-n` range. undefined: no header (send all); 'invalid': answer 416. */
@@ -707,7 +709,14 @@ export const createApp = (cfg: ServerConfig): App => {
       res.writeHead(403).end();
       return;
     }
-    if (!existsSync(file) || statSync(file).isDirectory()) file = join(cfg.staticDir, 'index.html'); // SPA fallback
+    if (!existsSync(file) || statSync(file).isDirectory()) {
+      // A missing extension must not come back as the page, which Firefox would report as a broken add-on.
+      if (extname(file) === '.xpi') {
+        res.writeHead(404).end('Not found');
+        return;
+      }
+      file = join(cfg.staticDir, 'index.html'); // SPA fallback
+    }
     if (!existsSync(file)) {
       res.writeHead(404).end('Frontend not built. Run `npm run build`.');
       return;
