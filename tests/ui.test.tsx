@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import FileList from '../components/FileList';
 import PlayerBar from '../components/PlayerBar';
 import { trackFromFile, usePlayer } from '../hooks/usePlayer';
 import { mediaType } from '../lib/media';
@@ -183,6 +184,31 @@ describe('PlayerBar', () => {
     expect(mediaType('page.html')).toBeUndefined();
     expect(mediaType('image.svg')).toBeUndefined();
     expect(mediaType('noext')).toBeUndefined();
+  });
+});
+
+describe('FileList', () => {
+  const files = ['sets/one.mp3', 'notes.txt', 'clip.mp4'].map((path) => ({ path, size: 2_097_152, modified: 0 }));
+  const Harness = () => {
+    const player = usePlayer();
+    return (
+      <>
+        <FileList files={files} player={player} />
+        <output>{player.queue.tracks.map((t) => t.title).join()}</output>
+      </>
+    );
+  };
+
+  it('plays and queues media files, and only offers to save the others', async () => {
+    render(<Harness />);
+    expect(screen.queryByRole('button', { name: 'Play notes.txt' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Download notes.txt' }).getAttribute('href')).toBe('/api/file?path=notes.txt');
+    await userEvent.click(screen.getByRole('button', { name: 'Play sets/one.mp3' }));
+    expect(screen.getByRole('status').textContent).toBe('one,clip');
+    expect(screen.getByText('In the player · MP3 · 2.0 MB · sets')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Add clip.mp4 to queue' }));
+    expect(screen.getByRole('status').textContent).toBe('one,clip,clip');
+    expect(screen.getByRole('button', { name: 'Add clip.mp4 to queue' }).title).toBe('Added to queue');
   });
 });
 

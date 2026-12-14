@@ -1,5 +1,6 @@
 import React from 'react';
 import type { HistoryEntry } from '../lib/history';
+import { button } from './ui';
 
 interface Props {
   history: HistoryEntry[];
@@ -25,10 +26,7 @@ const HistoryPanel: React.FC<Props> = ({ history, onUse, onClear }) => {
                   {e.via === 'run' ? 'Run in container' : 'Copied'} · {new Date(e.at).toLocaleString()}
                 </div>
               </div>
-              <button
-                onClick={() => onUse(e.url)}
-                className="shrink-0 px-3 py-1 rounded text-xs font-medium bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer"
-              >
+              <button onClick={() => onUse(e.url)} className={`shrink-0 ${button()}`}>
                 Use again
               </button>
             </li>
@@ -36,7 +34,7 @@ const HistoryPanel: React.FC<Props> = ({ history, onUse, onClear }) => {
         </ul>
         <p className="mt-3 text-xs text-slate-400">
           Stored only in this browser.{' '}
-          <button onClick={onClear} className="underline hover:text-slate-200 cursor-pointer">
+          <button onClick={onClear} className={button('quietDanger')}>
             Clear history
           </button>
         </p>

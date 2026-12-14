@@ -46,7 +46,7 @@ const Header: React.FC<HeaderProps> = ({ view, setView, hasConfirmedInstall, con
         <button
           onClick={() => setView(view === 'help' ? 'generator' : 'help')}
           aria-pressed={view === 'help'}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border cursor-pointer ${view === 'help' ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg shadow-emerald-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
+          className={`flex items-center space-x-2 px-4 py-2 rounded-full active:scale-95 transition-all duration-200 border cursor-pointer ${view === 'help' ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg shadow-emerald-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
         >
           <HiQuestionMarkCircle className="w-4 h-4" />
           <span className="font-medium text-sm">{view === 'help' ? 'Close Help' : 'Help'}</span>
@@ -54,7 +54,7 @@ const Header: React.FC<HeaderProps> = ({ view, setView, hasConfirmedInstall, con
         <button
           onClick={() => setView(view === 'notes' ? 'generator' : 'notes')}
           aria-pressed={view === 'notes'}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border cursor-pointer ${view === 'notes' ? 'bg-amber-700 border-amber-600 text-white shadow-lg shadow-amber-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
+          className={`flex items-center space-x-2 px-4 py-2 rounded-full active:scale-95 transition-all duration-200 border cursor-pointer ${view === 'notes' ? 'bg-amber-700 border-amber-600 text-white shadow-lg shadow-amber-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
         >
           <HiPencilSquare className="w-4 h-4" />
           <span className="font-medium text-sm">{view === 'notes' ? 'Close Notes' : 'Notes'}</span>
@@ -63,7 +63,7 @@ const Header: React.FC<HeaderProps> = ({ view, setView, hasConfirmedInstall, con
           <button
             onClick={() => setView(view === 'metadata' ? 'generator' : 'metadata')}
             aria-pressed={view === 'metadata'}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border cursor-pointer ${view === 'metadata' ? 'bg-purple-600 border-purple-500 text-white shadow-lg shadow-purple-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
+            className={`flex items-center space-x-2 px-4 py-2 rounded-full active:scale-95 transition-all duration-200 border cursor-pointer ${view === 'metadata' ? 'bg-purple-600 border-purple-500 text-white shadow-lg shadow-purple-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
           >
             <HiSparkles className="w-4 h-4" />
             <span className="font-medium text-sm">{view === 'metadata' ? 'Close AI Meta' : 'AI Metadata'}</span>
@@ -72,7 +72,7 @@ const Header: React.FC<HeaderProps> = ({ view, setView, hasConfirmedInstall, con
         <button
           onClick={() => setView(view === 'settings' ? 'generator' : 'settings')}
           aria-pressed={view === 'settings'}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-all duration-200 border cursor-pointer ${view === 'settings' ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
+          className={`flex items-center space-x-2 px-4 py-2 rounded-full active:scale-95 transition-all duration-200 border cursor-pointer ${view === 'settings' ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-500/20' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'}`}
         >
           <HiCog6Tooth className="w-4 h-4" />
           <span className="font-medium text-sm">{view === 'settings' ? 'Close Settings' : 'Settings'}</span>

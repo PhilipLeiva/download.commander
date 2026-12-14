@@ -4,6 +4,7 @@ import { BROWSERS, IS_DEMO, type OS, type WindowsTerminal } from '../../constant
 import type { AppConfig, Theme } from '../../types';
 import BackupPanel from '../BackupPanel';
 import Checkbox from '../Checkbox';
+import { button, FIELD } from '../ui';
 
 const TEMPLATE_VARIABLES = [
   { label: 'Title', value: '%(title)s' },
@@ -116,7 +117,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               id="os-select"
               value={os}
               onChange={(e) => setTarget(e.target.value as OS, terminal)}
-              className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-cyan-500 focus:outline-none"
+              className={`${FIELD} w-full px-3 py-2 text-sm`}
             >
               <option value="mac">macOS</option>
               <option value="windows">Windows</option>
@@ -133,7 +134,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                 id="terminal-select"
                 value={terminal}
                 onChange={(e) => setTarget(os, e.target.value as WindowsTerminal)}
-                className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-cyan-500 focus:outline-none"
+                className={`${FIELD} w-full px-3 py-2 text-sm`}
               >
                 <option value="native">Command Prompt (CMD)</option>
                 <option value="powershell">PowerShell</option>
@@ -159,7 +160,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             id="theme-select"
             value={config.theme}
             onChange={(e) => updateConfig('theme', e.target.value as Theme)}
-            className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-blue-500 focus:outline-none"
+            className={`${FIELD} w-full px-3 py-2 text-sm`}
           >
             <option value="system">Match system</option>
             <option value="vivid">Vivid</option>
@@ -186,7 +187,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               value={config.apiKey}
               onChange={(e) => updateConfig('apiKey', e.target.value)}
               placeholder="Enter your Gemini API Key"
-              className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-purple-500 focus:outline-none"
+              className={`${FIELD} w-full px-3 py-2 text-sm`}
             />
             <p className="text-xs text-slate-400 mt-1">
               Required for AI Metadata features. The key is sent only to Google's API from your browser.
@@ -227,7 +228,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               id="cookies-select"
               value={config.cookiesBrowser}
               onChange={(e) => updateConfig('cookiesBrowser', e.target.value)}
-              className="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-slate-200 focus:border-orange-500 focus:outline-none"
+              className={`${FIELD} w-full px-3 py-2 text-sm`}
             >
               {BROWSERS.map((b) => (
                 <option key={b.value} value={b.value}>
@@ -278,16 +279,10 @@ const SettingsView: React.FC<SettingsViewProps> = ({
           <h3 className="font-semibold text-slate-200 mb-1">Share or back up settings</h3>
           <p className="text-xs text-slate-400 mb-4">Export your options and paths to a file, or load one from another computer.</p>
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              onClick={download}
-              className="px-3 py-1.5 rounded text-xs font-medium bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer"
-            >
+            <button onClick={download} className={button()}>
               Export settings
             </button>
-            <label
-              htmlFor="import-settings"
-              className="px-3 py-1.5 rounded text-xs font-medium bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer focus-within:ring-2 focus-within:ring-blue-400"
-            >
+            <label htmlFor="import-settings" className={`${button()} focus-within:ring-2 focus-within:ring-emerald-400`}>
               Import settings
               <input
                 id="import-settings"
@@ -329,7 +324,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               } else setConfirmReset(true);
             }}
             onBlur={() => setConfirmReset(false)}
-            className="text-xs text-red-400 hover:text-red-300 underline"
+            className={button('quietDanger')}
           >
             {confirmReset ? 'Click again to confirm reset' : 'Reset Defaults'}
           </button>
@@ -346,7 +341,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               type="text"
               value={config.binaryPath}
               onChange={(e) => updateConfig('binaryPath', e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-xs font-mono text-slate-300 focus:border-blue-500 focus:outline-none"
+              className={`${FIELD} w-full px-3 py-2 text-xs font-mono`}
             />
           </div>
           <div className="space-y-1">
@@ -359,7 +354,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               type="text"
               value={config.ffmpegPath}
               onChange={(e) => updateConfig('ffmpegPath', e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-xs font-mono text-slate-300 focus:border-blue-500 focus:outline-none"
+              className={`${FIELD} w-full px-3 py-2 text-xs font-mono`}
             />
           </div>
           <div className="space-y-1">
@@ -372,7 +367,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               type="text"
               value={config.outputPath}
               onChange={(e) => updateConfig('outputPath', e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-xs font-mono text-slate-300 focus:border-blue-500 focus:outline-none"
+              className={`${FIELD} w-full px-3 py-2 text-xs font-mono`}
             />
           </div>
           <div className="space-y-1">
@@ -403,14 +398,14 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               type="text"
               value={config.outputTemplate}
               onChange={(e) => updateConfig('outputTemplate', e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-xs font-mono text-slate-300 focus:border-blue-500 focus:outline-none"
+              className={`${FIELD} w-full px-3 py-2 text-xs font-mono`}
             />
             <div className="flex flex-wrap gap-1.5 mt-2">
               {TEMPLATE_VARIABLES.map((v) => (
                 <button
                   key={v.label}
                   onClick={() => updateConfig('outputTemplate', config.outputTemplate + v.value)}
-                  className="px-2 py-1 text-xs bg-slate-700/50 hover:bg-slate-700 border border-slate-600 rounded text-slate-400 hover:text-slate-200 transition-colors"
+                  className={button()}
                   title={`Append ${v.value}`}
                 >
                   {v.label}

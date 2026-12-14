@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { HiBars2, HiChevronDown, HiChevronUp, HiMusicalNote, HiXMark } from 'react-icons/hi2';
+import { HiBars2, HiChevronDown, HiChevronUp, HiXMark } from 'react-icons/hi2';
 import type { Queue, Track } from '../lib/queue';
+import Thumb from './Thumb';
 
 /** Row height plus the gap, for when the page cannot be measured. */
 const ROW = 56;
@@ -15,24 +16,6 @@ interface Props {
   onRemove: (index: number) => void;
   onClear: () => void;
 }
-
-/** Cover art when the file has some, a note when it does not. Loaded only once scrolled into view. */
-const Thumb: React.FC<{ track: Track }> = ({ track }) => {
-  const [missing, setMissing] = useState(false);
-  return missing || !track.artworkUrl ? (
-    <HiMusicalNote aria-hidden="true" className="w-4 h-4 text-slate-500" />
-  ) : (
-    <img
-      src={track.artworkUrl}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      draggable={false}
-      onError={() => setMissing(true)}
-      className="w-full h-full object-cover"
-    />
-  );
-};
 
 const kind = (track: Track) => (track.file ?? track.src).split('.').pop()?.toUpperCase();
 
@@ -168,7 +151,7 @@ const QueueList: React.FC<Props> = ({ queue, playing, onPlay, onMove, onRemove, 
                 className="flex min-w-0 flex-1 items-center gap-3 self-stretch text-left cursor-pointer"
               >
                 <span className="relative grid place-items-center w-10 h-10 shrink-0 overflow-hidden rounded-lg bg-slate-800">
-                  <Thumb track={t} />
+                  <Thumb src={t.artworkUrl} />
                   {active && (
                     <span aria-hidden="true" className={`eq absolute inset-0 ${playing ? '' : 'eq-paused'}`}>
                       <i />

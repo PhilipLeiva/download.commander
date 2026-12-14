@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { backUpNow } from '../lib/runner';
+import { button } from './ui';
 
 /** Settings section for the container's "Back up now". */
 const BackupPanel: React.FC<{ folder: string | null; exportText: () => string }> = ({ folder, exportText }) => {
@@ -27,11 +28,7 @@ const BackupPanel: React.FC<{ folder: string | null; exportText: () => string }>
         on the computer running the container, checks every file, and keeps the 2 newest. Your API key and{' '}
         <span className="font-mono">.env</span> files are not included.
       </p>
-      <button
-        onClick={() => void run()}
-        disabled={busy}
-        className="px-3 py-1.5 rounded text-xs font-medium bg-slate-700 text-slate-200 hover:bg-slate-600 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
-      >
+      <button onClick={() => void run()} disabled={busy} className={button()}>
         {busy ? 'Backing up…' : 'Back up now'}
       </button>
       {message && (
