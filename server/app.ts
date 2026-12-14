@@ -3,7 +3,8 @@
 import { spawn, execFile, type ChildProcess } from 'node:child_process';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { basename, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { runBackup } from './backup.ts';
@@ -88,6 +89,8 @@ interface Job {
   startedAt: number;
   exitCode: number | null;
   lines: string[];
+  /** Media files this run produced, relative to the download folder, in the order they were finished. */
+  files: string[];
   child?: ChildProcess;
   cancelRequested?: boolean;
   /** Set while waiting to run yt-dlp again. */
@@ -191,6 +194,7 @@ export const createApp = (cfg: ServerConfig): App => {
         startedAt: j.startedAt,
         exitCode: j.exitCode,
         lines: j.lines.slice(-SAVED_LOG_LINES),
+        files: j.files,
       }));
       writeFileSync(`${jobsFile}.tmp`, JSON.stringify(data));
       renameSync(`${jobsFile}.tmp`, jobsFile);
@@ -213,6 +217,7 @@ export const createApp = (cfg: ServerConfig): App => {
           startedAt: Number(r.startedAt) || 0,
           exitCode: typeof r.exitCode === 'number' ? r.exitCode : null,
           lines,
+          files: Array.isArray(r.files) ? r.files.filter((f: unknown) => typeof f === 'string') : [],
           listeners: new Set(),
         });
       }
@@ -331,12 +336,29 @@ export const createApp = (cfg: ServerConfig): App => {
     emit(job, 'line', line);
   };
 
+  /** yt-dlp appends each finished file's path here (--print-to-file). */
+  const producedList = (id: string) => join(tmpdir(), `dlc-files-${id}`);
+  const collectFiles = (job: Job) => {
+    try {
+      const paths = readFileSync(producedList(job.id), 'utf8')
+        .split(/\r?\n/)
+        .filter(Boolean)
+        .map((line) => relative(cfg.downloadDir, resolve(cfg.downloadDir, line)).split(sep).join('/'))
+        .filter((path) => !path.startsWith('../') && mediaType(path));
+      job.files = [...new Set(paths)];
+      rmSync(producedList(job.id), { force: true });
+    } catch {
+      // Nothing was finished.
+    }
+  };
+
   const finish = (job: Job, status: Status, code: number | null) => {
     if (job.status !== 'running') return;
     job.status = status;
     job.exitCode = code;
     job.child = undefined;
-    emit(job, 'end', { status, exitCode: code });
+    collectFiles(job);
+    emit(job, 'end', { status, exitCode: code, files: job.files });
     for (const l of job.listeners) l.end();
     job.listeners.clear();
     const finished = [...jobs.values()].filter((j) => j.status !== 'running');
@@ -374,11 +396,14 @@ export const createApp = (cfg: ServerConfig): App => {
   const startJob = (body: unknown): Job => {
     const { useCookiesFile, ...opts } = parseRunRequest(body); // throws on invalid input
     if (useCookiesFile && !(cfg.cookiesFile && existsSync(cfg.cookiesFile))) throw new Error('No cookies file is mounted in the container');
+    const id = randomUUID();
+    const report = ['--print-to-file', 'after_move:filepath', producedList(id)];
     const argv = [
       ...cfg.ytDlpPrefix,
       '--newline',
       '--color',
       'never',
+      ...report,
       ...argValues(
         buildYtDlpArgs({
           ...opts,
@@ -390,12 +415,13 @@ export const createApp = (cfg: ServerConfig): App => {
       ),
     ];
     const job: Job = {
-      id: randomUUID(),
+      id,
       url: opts.url,
       status: 'running',
       startedAt: Date.now(),
       exitCode: null,
       lines: [],
+      files: [],
       listeners: new Set(),
     };
     jobs.set(job.id, job);
@@ -403,7 +429,13 @@ export const createApp = (cfg: ServerConfig): App => {
       job.retry = undefined;
       const end = argv.lastIndexOf('--'); // options must come before the URL separator
       const args = attempt === 1 ? argv : [...argv.slice(0, end), ...RETRY_ARGS, ...argv.slice(end)];
-      addLine(job, `$ ${cfg.ytDlpBin} ${args.slice(cfg.ytDlpPrefix.length).join(' ')}`);
+      addLine(
+        job,
+        `$ ${cfg.ytDlpBin} ${args
+          .slice(cfg.ytDlpPrefix.length)
+          .filter((a) => !report.includes(a))
+          .join(' ')}`,
+      );
       const child = spawn(cfg.ytDlpBin, args, {
         cwd: cfg.downloadDir,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -718,14 +750,14 @@ export const createApp = (cfg: ServerConfig): App => {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
       for (const l of job.lines) res.write(`event: line\ndata: ${JSON.stringify(l)}\n\n`);
       if (job.status !== 'running') {
-        res.write(`event: end\ndata: ${JSON.stringify({ status: job.status, exitCode: job.exitCode })}\n\n`);
+        res.write(`event: end\ndata: ${JSON.stringify({ status: job.status, exitCode: job.exitCode, files: job.files })}\n\n`);
         return res.end();
       }
       job.listeners.add(res);
       req.on('close', () => job.listeners.delete(res));
       return;
     }
-    if (job && !m![2] && method === 'GET') return send(res, 200, { ...summary(job), lines: job.lines });
+    if (job && !m![2] && method === 'GET') return send(res, 200, { ...summary(job), lines: job.lines, files: job.files });
     if (job && !m![2] && method === 'DELETE') {
       cancel(job);
       return send(res, 202, summary(job));
