@@ -10,6 +10,7 @@ import { runBackup } from './backup.ts';
 import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { mediaType } from '../lib/media.ts';
 import { NOTES_MAX_CHARS, type Notes } from '../lib/notes.ts';
+import { parsePlaylists, PLAYLISTS_MAX_CHARS, type Playlists } from '../lib/playlists.ts';
 import { EDIT_PREFIX, parseTagChanges, readArtwork, readInfo, TagError, writeTags } from './tags.ts';
 import { DEFAULT_SOURCES, lookup, parseLookup, type LookupSources } from './lookup.ts';
 import { parseRunRequest } from './validate.ts';
@@ -251,6 +252,41 @@ export const createApp = (cfg: ServerConfig): App => {
     writeFileSync(`${notesFile}.tmp`, JSON.stringify(next));
     renameSync(`${notesFile}.tmp`, notesFile);
     return send(res, 200, { rev: next.rev });
+  };
+
+  // ---- playlists ----
+  const playlistsFile = cfg.dataDir ? join(cfg.dataDir, 'playlists.json') : '';
+  /** Throws if the file exists but cannot be read, so that it is never overwritten with an empty list. */
+  const readPlaylists = (): Playlists => {
+    if (!existsSync(playlistsFile)) return { playlists: [], rev: 0 };
+    const raw = JSON.parse(readFileSync(playlistsFile, 'utf8')) as Partial<Playlists> | null;
+    const playlists = parsePlaylists(raw?.playlists);
+    if (!playlists || typeof raw?.rev !== 'number') throw new Error('playlists.json is not valid');
+    return { playlists, rev: raw.rev };
+  };
+
+  const handlePlaylists = async (req: IncomingMessage, res: ServerResponse) => {
+    if (!playlistsFile) return send(res, 404, { error: 'No data folder to keep playlists in' });
+    if (req.method === 'GET') return send(res, 200, readPlaylists());
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
+      return send(res, 415, { error: 'Content-Type must be application/json' });
+    let body: Partial<Playlists> | null;
+    try {
+      // Room for the longest list with every character escaped.
+      body = (await readJson(req, PLAYLISTS_MAX_CHARS * 6 + 1024)) as Partial<Playlists> | null;
+    } catch (e) {
+      return send(res, 400, { error: (e as Error).message });
+    }
+    const playlists = parsePlaylists(body?.playlists);
+    if (!playlists) return send(res, 400, { error: 'Invalid playlists' });
+    // No await between reading and writing: two saves cannot interleave.
+    const current = readPlaylists();
+    if (body?.rev !== current.rev) return send(res, 409, { error: 'The playlists were changed somewhere else' });
+    const next: Playlists = { playlists, rev: current.rev + 1 };
+    mkdirSync(cfg.dataDir, { recursive: true });
+    writeFileSync(`${playlistsFile}.tmp`, JSON.stringify(next));
+    renameSync(`${playlistsFile}.tmp`, playlistsFile);
+    return send(res, 200, next);
   };
 
   // ---- auth ----
@@ -643,6 +679,7 @@ export const createApp = (cfg: ServerConfig): App => {
     if (!authed) return send(res, 401, { error: 'Sign in required' });
 
     if (path === '/api/notes' && (method === 'GET' || method === 'POST')) return await handleNotes(req, res);
+    if (path === '/api/playlists' && (method === 'GET' || method === 'POST')) return await handlePlaylists(req, res);
     if (path === '/api/backup' && method === 'POST') return await handleBackup(req, res);
     if (path === '/api/lookup' && method === 'POST') return await handleLookup(req, res);
     if (path === '/api/jobs' && method === 'GET') return send(res, 200, [...jobs.values()].map(summary).reverse());
