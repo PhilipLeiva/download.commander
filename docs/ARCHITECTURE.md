@@ -103,6 +103,23 @@ Behaviour:
 - "Save as playlist" after a run: the server passes `--print-to-file after_move:filepath <temp file>` (this keeps the normal log) and returns the media files as `files` on the job and its `end` event. Offered for two or more files.
 - Playlist ids do not use `crypto.randomUUID`, which is missing over plain HTTP on a LAN address.
 
+## Live stream
+
+`server/stream.ts`, `icecast/`, `hooks/useStation.ts`, `components/LiveStation.tsx`.
+
+```
+playlist files -> ffmpeg (one per file, -re, to raw PCM) -> ffmpeg (one, MP3 128k) -> icecast -> app listener port -> listeners
+```
+
+- **Why Icecast, not SHOUTcast:** open source and built by compose from Alpine's package; official SHOUTcast is closed source with its own licence. Listener players treat them alike (ICY titles).
+- **Why two ffmpegs:** the encoder keeps one connection to Icecast, so listeners stay on across tracks. Only whole PCM frames are passed on, so a skip cannot shift channels.
+- **Only the listener port is published** (`STREAM_PORT`, 8002, on 127.0.0.1). Icecast has no published port; the listener server answers `GET|HEAD /listen/<token>.mp3` and 404 to everything else, so a public route cannot reach the app, Icecast's admin pages or the source login. It has no sign-in: the random token is the secret, kept in `DATA_DIR/stream.json`. At most 25 listeners.
+- A playlist is copied at "Go live" (later edits apply next time) and repeats. Missing files are skipped; if none can be played it stops. A restart of the app ends the stream.
+- API: `GET /api/stream`; `POST /api/stream` `{ action: "start", playlistId } | { action: "skip" | "stop" | "newLink" }`. Signed-in only. `health.stream` says whether it is set up.
+- Env: `STREAM_ICECAST_URL`, `STREAM_SOURCE_PASSWORD` (streaming is off without both; compose supplies an internal default), `STREAM_PORT`, `STREAM_PUBLIC_URL`.
+- Gotchas: ffmpeg sends the source with no length or chunking, which Node's HTTP server rejects, so `tests/stream.test.ts` fakes Icecast with plain sockets. Windows may reserve ports or another program may hold them (8001 was taken on the first machine).
+- Publishing through a tunnel: add an ingress rule `<host> -> http://127.0.0.1:8002` as for the app (see above). `ALLOWED_HOSTS` does not apply to this port. Check the provider's terms on serving media.
+
 ## Backup and restore
 
 There are two kinds of backup. Each keeps its **2 newest**, verifies every copied file by SHA-256 before keeping it (writing `manifest.sha256`), and prunes only after a good run.

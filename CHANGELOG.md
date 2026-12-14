@@ -5,6 +5,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ## [Unreleased]
 
 ### Added
+- Container: broadcast a playlist as a live stream (Icecast) with a listen link to share; skip, stop, or replace the link.
 - Playlists with your own names: create, rename and delete them, add, remove and reorder files, play one, and export or import M3U8.
 - Container: after a download of several files, save them as a playlist in download order.
 - Without the container: play audio and video files from your computer, with playlists kept in the browser.
