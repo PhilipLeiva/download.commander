@@ -29,6 +29,7 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 | `lib/queue.ts`, `lib/resume.ts` | Pure queue logic (next/previous, repeat, shuffle) and remembered positions (`localStorage` key `dl-commander-positions`, files of 5 minutes or more, 100 kept). |
 | `components/PlayerPanel.tsx`, `components/QueueList.tsx` | The player drawer with its "Up next" and "Details" tabs; queue rows with cover thumbnails (loaded when scrolled into view), drag or arrow reordering and remove. |
 | `components/ui.ts`, `components/Thumb.tsx` | The shared button, icon-button and field styles (use these rather than new class strings), and the lazy cover thumbnail used by the queue and file list. |
+| `lib/playlists.ts`, `hooks/usePlaylists.ts`, `components/Playlist*.tsx` | The user's named playlists of downloaded files (container only). See "Playlists" below. |
 | `components/FileList.tsx` | The downloaded files: tap a media row to play, add to queue, download. |
 | `index.css` motion | `.view-enter` brings a screen in (fill `backwards`, so no transform lingers to trap fixed children); `details::details-content` animates every collapsible where the browser supports it. Tailwind `animate-in` classes need a plugin this project does not have, so do not use them. |
 | `components/RunPanel.tsx` | "Run here" button and live log; renders only if `GET /api/health` succeeds. |
@@ -85,6 +86,15 @@ One notepad of at most 100,000 characters (`NOTES_MAX_CHARS`). The state lives i
 - Without a server (dev page, static demo), or if the server has no `DATA_DIR`: `localStorage` key `dl-commander-notes`, this browser only.
 - Each server save carries the revision it started from, so a page left open elsewhere gets a 409 and a choice ("Load the other version" or "Keep mine") instead of overwriting newer notes. An unreadable `notes.json` is never overwritten: requests answer 500 until it is fixed or removed.
 - Notes are not part of the settings export. Back them up with `docker compose cp app:/data/notes.json notes-backup.json`; restore with the same command reversed, then reload the page.
+
+## Playlists
+
+The user's own playlists of downloaded files; unrelated to yt-dlp's playlist options. Container only: `DATA_DIR/playlists.json`, so they are shared by every browser and covered by both backups.
+
+- Names are chosen by the user: trimmed, 1 to 80 characters, unique ignoring case. Items are paths relative to the downloads folder; a file appears once per playlist. Limits are in `lib/playlists.ts`.
+- The server stores the whole list with a revision, like notes. The browser applies each change as a function of the list, so on a 409 it reloads and applies the same change again.
+- A file that is gone shows "file not found" and is skipped when playing; it is not removed. Not judged when the file list is at its 500 limit.
+- Playlist ids do not use `crypto.randomUUID`, which is missing over plain HTTP on a LAN address.
 
 ## Backup and restore
 
@@ -159,6 +169,7 @@ API (all JSON except the event stream):
 | `GET /api/jobs/:id/events` | Server-sent events: `line` and a final `end`. |
 | `DELETE /api/jobs/:id` | Cancel: SIGTERM to the job's whole process group (yt-dlp, its PyInstaller child, ffmpeg), SIGKILL after 5 s. Jobs are spawned `detached` so they have their own group; on Windows (development only) just the child is signalled. |
 | `GET /api/notes`, `POST /api/notes` | Read and save the notepad (`{ text, rev }`). 409 if `rev` is not the current one; 404 without `DATA_DIR`. |
+| `GET /api/playlists`, `POST /api/playlists` | Read and save all playlists (`{ playlists, rev }`). 409 if `rev` is not the current one; 404 without `DATA_DIR`. |
 | `POST /api/backup` | Back up to the mounted folder (see "Backup and restore"). |
 | `GET /api/files` | Files under the download directory, newest first (max 500, depth 4, partial files hidden). |
 | `GET /api/media?path=<relative path>` (also `HEAD`) | Stream a downloaded media file inline for the player. Only extensions in `lib/media.ts` (415 otherwise); fixed `Content-Type`, `Accept-Ranges` and single-range `206`/`416` replies so seeking works, `nosniff`, `Content-Security-Policy: sandbox`. Same `realpath` containment as `/api/file`. |
