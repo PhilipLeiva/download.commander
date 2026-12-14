@@ -41,7 +41,10 @@ const PILL =
 /** The full-window player's controls. Video keeps the browser's own seek bar and volume on the picture itself. */
 const FullControls: React.FC<Props> = (p) => (
   <div className="mt-4 flex flex-col gap-4 text-slate-200">
-    {!p.video && <SeekBar time={p.status.time} duration={p.status.duration} onSeek={p.onSeek} large />}
+    {/* Hidden but still taking its space for video, so the buttons stay put between a song and a video. */}
+    <div className={p.video ? 'invisible' : undefined}>
+      <SeekBar time={p.status.time} duration={p.status.duration} onSeek={p.onSeek} large />
+    </div>
     <div className="flex items-center justify-between sm:justify-center sm:gap-6">
       <button
         aria-label={`Shuffle: ${p.shuffle ? 'on' : 'off'}`}

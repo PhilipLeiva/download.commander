@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import PlayerBar from '../components/PlayerBar';
 import { trackFromFile, usePlayer } from '../hooks/usePlayer';
 import { mediaType } from '../lib/media';
@@ -94,6 +94,32 @@ describe('PlayerBar', () => {
     await userEvent.click(save);
     expect(await screen.findByRole('status')).toBeTruthy();
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ tags: { artist: 'Someone Else' } });
+  });
+  it('keeps the old cover on screen until the next one has loaded', async () => {
+    const images: { src: string; onload?: () => void }[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        src = '';
+        constructor() {
+          images.push(this);
+        }
+      },
+    );
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ tags: {}, hasArtwork: true }) }));
+    render(<Harness />);
+    await userEvent.click(screen.getByText('start'));
+    await userEvent.click(screen.getByRole('button', { name: 'Maximize player' }));
+    const cover = () => screen.queryByRole('img', { name: 'Cover art' })?.getAttribute('src');
+    const load = (track: string) => act(async () => images.find((i) => i.src.endsWith(`%2F${track}.mp3`))!.onload!());
+    await waitFor(() => expect(images).toHaveLength(1));
+    await load('one');
+    expect(cover()).toBe('/api/artwork?path=a%2Fone.mp3');
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(images).toHaveLength(2));
+    expect(cover()).toBe('/api/artwork?path=a%2Fone.mp3');
+    await load('two');
+    expect(cover()).toBe('/api/artwork?path=a%2Ftwo.mp3');
   });
   it('reorders the queue with the arrows and by dragging, without restarting playback', async () => {
     render(<Harness />);
