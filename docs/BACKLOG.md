@@ -127,4 +127,4 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 to #53 and #56 are
 |---|------|------|-------|
 | 65 | ✅ Live streaming server in the container | M | Done: Icecast built by compose, not published. |
 | 66 | ✅ Go live: stream a playlist from the app | M | Done: go live, skip, stop. Not built: broadcasting from an outside program. |
-| 67 | Share a listen link for the live stream | M | Built: secret link on a listen-only port (8002); public route, DNS record and `STREAM_PUBLIC_URL` added 2026-12-14. Open: restart the tunnel client, then listen from the public address. |
+| 67 | ✅ Share a listen link for the live stream | M | Done: secret link on a listen-only port (8002), published through the tunnel and tested from the public address 2026-12-14. |
