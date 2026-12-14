@@ -120,6 +120,21 @@ Restore, from the repo folder, with `<backup>` being one of the dated folders:
 
 `cleanUrl` (`lib/args.ts`) is used for both the copyable command and container runs. YouTube hosts keep only `v` (or only `list` on `/playlist`); other sites lose known tracking parameters (`utm_*`, `fbclid`, `si`, ...) and keep the rest.
 
+## Sending links from the browser
+
+`lib/incoming.ts` and `hooks/useIncomingUrl.ts` read `#url=<link>`, on load and on `hashchange`, put it in the URL box, switch to the generator and remove it from the address. Only http(s) links up to 4000 characters are accepted.
+
+`extension/` is a Manifest V3 Firefox add-on (no build step) that opens a tab at that address. `target.js` holds the pure helpers, `background.js` the toolbar button and context menu, `options.js` the server address (`storage.local`). `tests/extension.test.ts` runs the background script against a fake `browser` object.
+
+Decisions and why:
+
+- **Opens the app instead of calling the API.** The server refuses other origins and the sign-in cookie is `SameSite=Strict`; posting to `/api/jobs` would mean loosening both on a server that can start downloads.
+- **Pre-fill only.** Any website can link to a local app, so a link must never start a job.
+- **Fragment, not query.** It is not sent to the server, so it stays out of server and tunnel logs.
+- **A new tab each time.** Reusing an open one needs broader permissions.
+
+Gotchas: bump `version` in `manifest.json` for every signed build (Mozilla refuses a repeat), and keep `gecko.id` unchanged or Firefox treats it as a different add-on. The folder is excluded from the Docker image.
+
 ## Container server
 
 API (all JSON except the event stream):

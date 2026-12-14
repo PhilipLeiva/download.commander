@@ -106,6 +106,25 @@ Open <http://localhost:8080>. Files are saved to the `downloads` folder next to 
 * **History:** the list of past runs and their logs is kept in a Docker volume (`data`), so it survives restarts. A run that was in progress during a restart shows as failed.
 * **Cancel** stops yt-dlp and any ffmpeg it started. **Playlists:** the panel asks before running a link that would download a whole playlist, and shows a progress bar while a file downloads.
 
+## 🦊 Send pages from your browser
+
+The app fills the URL box from its own address, `http://localhost:8080/#url=<encoded link>`. It never starts a download by itself: check the options and press Run.
+
+**Bookmarklet (any browser):** make a new bookmark and use this as its address. Change the server address if yours differs.
+
+```text
+javascript:(()=>{window.open('http://localhost:8080/#url='+encodeURIComponent(location.href),'_blank','noopener')})()
+```
+
+**Firefox extension** (`extension/`, Firefox 140 or newer): a toolbar button and `Alt+Shift+D` send the current page, and right-clicking a page, link, video or audio offers "Send to Download Commander". Set a different server address in the add-on's preferences. It reads a page's address only when you use it, and collects nothing.
+
+* **Try it:** open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on" and pick `extension/manifest.json`. It is removed when Firefox restarts.
+* **Keep it:** regular Firefox installs only signed add-ons. Zip the folder, then submit it at [addons.mozilla.org/developers](https://addons.mozilla.org/developers/) as "On your own" (not listed publicly), download the signed `.xpi` and open it in Firefox.
+
+```powershell
+New-Item -ItemType Directory -Force dist-extension | Out-Null; Compress-Archive -Path extension\* -DestinationPath dist-extension\send-to-download-commander.zip -Force
+```
+
 ## 🛠️ Local Setup
 
 **Prerequisites:**
