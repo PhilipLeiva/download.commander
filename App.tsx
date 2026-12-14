@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import Footer from './components/Footer';
 import Header, { type View } from './components/Header';
 import PlayerBar from './components/PlayerBar';
@@ -8,6 +8,7 @@ import MetadataView from './components/views/MetadataView';
 import NotesView from './components/views/NotesView';
 import SettingsView from './components/views/SettingsView';
 import { useHealth } from './hooks/useHealth';
+import { useIncomingUrl } from './hooks/useIncomingUrl';
 import { useNotes } from './hooks/useNotes';
 import { usePlayer } from './hooks/usePlayer';
 import { useSettings } from './hooks/useSettings';
@@ -18,6 +19,15 @@ const App = () => {
   const [view, setView] = useState<View>('generator');
   const { settings, config, updateConfig, setTarget, reset, setRememberApiKey, exportText, importFrom } = useSettings();
   const { os, terminal } = settings;
+  useIncomingUrl(
+    useCallback(
+      (url: string) => {
+        updateConfig('url', url);
+        setView('generator');
+      },
+      [updateConfig],
+    ),
+  );
   const { health, reload: reloadHealth } = useHealth();
   const container = Boolean(health);
   const player = usePlayer();
