@@ -75,14 +75,14 @@ Size: S (under 1h), M (half a day), L (a day or more).
 
 ## P3: media player, playlists, saved history
 
-Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50, #51 and #56 are done; the rest are not started.
+Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50, #51 and #56 are done; #53 is partly done; the rest are not started.
 
 | # | Item | Size | Notes |
 |---|------|------|-------|
 | 50 | ✅ Container: inline streaming endpoint and play button | M | Done: `GET /api/media` with Range requests, media-extension allow-list, `nosniff`, CSP sandbox; HTML/SVG never served inline. "Play" in the file list opens a native audio/video player. |
 | 51 | ✅ Mini-player, queue, Media Session, resume position | M | Done: bottom bar that keeps playing across tabs; previous/next, shuffle, repeat, speed, queue view with drag or arrow reordering; minimized, normal and full-window sizes (custom controls, bar-free artwork); media keys; files of 5 minutes or more resume. |
 | 52 | Non-container: play local files (picker, drop, optional folder memory) | M | Same player; works in the static page and demo. |
-| 53 | Playlists with M3U8 export/import | M | Server-side in the container, browser-side otherwise; "playlist from this download". |
+| 53 | Playlists with M3U8 export/import | M | Done: named playlists in the container (create, rename, delete, add and remove files, play). Open: reorder within a playlist, M3U8 export/import, browser-side playlists (needs #52), "playlist from this download". |
 | 54 | Lookups and saved history | M | `--dump-single-json` lookup, titles and thumbnails, pin, option snapshots, "Keep history" setting. |
 | 55 | Player extras (optional) | L | ffmpeg remux for unsupported formats, sidecar thumbnails or replacing cover art, delete files, opt-in embed preview. |
 | 56 | ✅ Cover art and tag editing in the player | M | Done: embedded art in the bar and Details panel; view and edit title, artist, album, album artist, genre, date, track, composer and comment, written into the file. |

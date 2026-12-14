@@ -5,6 +5,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ## [Unreleased]
 
 ### Added
+- Container: playlists with your own names. Create, rename and delete them, add or remove downloaded files, and play one.
 - An "Install extension" button on the Help page in Firefox, shown once a signed copy is in `public/`.
 - Send the current page or a link to the app: a Firefox extension (`extension/`) and a bookmarklet, both using the new `#url=` address that fills the URL box.
 - Player controls no longer jump when the track changes, including between covers of different shapes, tracks without art and videos.

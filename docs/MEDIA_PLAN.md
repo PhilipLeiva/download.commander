@@ -1,6 +1,6 @@
 # Media player, playlists and saved history: options and plan
 
-Status: #50 built (2026-12-11) #51 and #56 (2026-12-13); #52 to #55 are proposals. Backlog items #50 to #55 track the phases. Written 2026-12-11.
+Status: #50 built (2026-12-11) #51 and #56 (2026-12-13); #52, #54 and #55 are proposals; #53 is partly built (container playlists, shown under the downloaded files rather than in a Library tab). Backlog items #50 to #55 track the phases. Written 2026-12-11.
 
 ## Where we start
 
