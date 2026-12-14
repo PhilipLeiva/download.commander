@@ -128,6 +128,14 @@ describe('container server with a fake yt-dlp', () => {
     expect((await s.call('/api/media?path=song.mp3')).status).toBe(401);
   });
 
+  it('reports the media files a run produced, in order', async () => {
+    const s = await start();
+    const { id } = await (await s.post('/api/jobs', { url: 'https://example.com/two-tracks' })).json();
+    const job = await s.waitDone(id);
+    expect(job.files).toEqual(['1 first.mp3', '2 second.mp3']);
+    expect(job.lines[0]).not.toContain('--print-to-file');
+  });
+
   it('marks a failing job as failed with its exit code', async () => {
     const s = await start();
     const { id } = await (await s.post('/api/jobs', { url: 'https://example.com/fail' })).json();
