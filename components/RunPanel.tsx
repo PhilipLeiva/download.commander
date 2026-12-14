@@ -21,6 +21,8 @@ import type { Player } from '../hooks/usePlayer';
 import FileList from './FileList';
 import PlaylistSection from './PlaylistSection';
 import SaveAsPlaylist from './SaveAsPlaylist';
+import LiveStation from './LiveStation';
+import { useStation } from '../hooks/useStation';
 import { serverStorage } from '../lib/playlistStore';
 import { usePlaylists } from '../hooks/usePlaylists';
 import { button, FIELD } from './ui';
@@ -58,6 +60,7 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
   const sourceRef = useRef<EventSource | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
   const playlists = usePlaylists(health?.loggedIn ? serverStorage : null);
+  const station = useStation(Boolean(health?.loggedIn && health.stream));
   /** Media files of the run on screen, once it has ended. */
   const [made, setMade] = useState<string[]>([]);
 
@@ -267,7 +270,15 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
           <FileList files={files} player={player} playlists={playlists} />
         </div>
       )}
-      {playlists.available && <PlaylistSection files={files} player={player} store={playlists} />}
+      <LiveStation station={station} />
+      {playlists.available && (
+        <PlaylistSection
+          files={files}
+          player={player}
+          store={playlists}
+          onGoLive={station.status ? (playlistId) => void station.send({ action: 'start', playlistId }) : undefined}
+        />
+      )}
       {past.length > 0 && (
         <details className="mt-4">
           <summary className="text-xs font-semibold text-slate-300 cursor-pointer select-none">Past runs ({past.length})</summary>

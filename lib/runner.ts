@@ -17,6 +17,8 @@ export interface Health {
   cookiesFile?: boolean;
   /** A backup folder is mounted, so "Back up now" works. */
   backup?: boolean;
+  /** A streaming server is set up, so playlists can be broadcast. */
+  stream?: boolean;
   hostBackupDir?: string | null;
 }
 
@@ -167,3 +169,27 @@ export const savePlaylists = async (next: Playlists): Promise<Playlists | null> 
   if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
   return data;
 };
+
+export interface StreamStatus {
+  live: boolean;
+  name: string;
+  title: string;
+  index: number;
+  count: number;
+  listeners: number;
+  path: string;
+  error: string;
+  port: number;
+  publicUrl: string | null;
+}
+
+export type StreamCommand = { action: 'start'; playlistId: string } | { action: 'skip' | 'stop' | 'newLink' };
+
+const asStream = async (res: Response): Promise<StreamStatus> => {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
+};
+export const getStream = async () => asStream(await fetch('/api/stream'));
+export const sendStream = async (command: StreamCommand) =>
+  asStream(await fetch('/api/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) }));
