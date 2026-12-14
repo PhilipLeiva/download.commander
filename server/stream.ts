@@ -187,7 +187,9 @@ export const createStation = (opts: StationOptions) => {
     }),
     /** For the listener port. */
     listen: (req: IncomingMessage, res: ServerResponse) => {
-      const refuse = (code: number, text: string) => res.writeHead(code, { 'Content-Type': 'text/plain' }).end(text);
+      // Never cached: a CDN keeps ".mp3" addresses by default, and would go on saying "off" after the stream starts.
+      const refuse = (code: number, text: string) =>
+        res.writeHead(code, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end(text);
       const path = new URL(req.url ?? '/', 'http://x').pathname;
       if ((req.method !== 'GET' && req.method !== 'HEAD') || path !== `/listen/${token}.mp3`) return refuse(404, 'Not found');
       if (!show) return refuse(503, 'The stream is off');
