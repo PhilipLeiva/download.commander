@@ -1,0 +1,220 @@
+// Live stream of a playlist. One long-running ffmpeg encodes to the Icecast server; a short-lived ffmpeg per file
+// decodes into it, so listeners stay connected from one track to the next. Listeners reach the stream only through
+// `createListenServer`: a separate port that serves one secret address and nothing of the app or of Icecast.
+import { spawn, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { basename, dirname, extname } from 'node:path';
+
+const MOUNT = '/live.mp3';
+export const LISTENERS_MAX = 25;
+/** Raw audio between the two ffmpegs: 16-bit stereo, so 4 bytes per sample frame. */
+const PCM = ['-f', 's16le', '-ar', '44100', '-ac', '2'];
+const FRAME = 4;
+
+export interface StationOptions {
+  ffmpeg: string;
+  /** Base address of the Icecast server, e.g. http://icecast:8000. */
+  icecastUrl: string;
+  password: string;
+  /** Where the secret part of the listen address is kept; empty keeps it in memory. */
+  tokenFile: string;
+  /** Full path of a playlist item, or undefined if it is gone or outside the downloads folder. */
+  resolve: (item: string) => Promise<string | undefined>;
+}
+
+export interface StationStatus {
+  live: boolean;
+  name: string;
+  title: string;
+  index: number;
+  count: number;
+  listeners: number;
+  /** Path of the listen address on the listener port. */
+  path: string;
+  error: string;
+}
+
+interface Show {
+  name: string;
+  items: string[];
+  index: number;
+  title: string;
+  encoder: ChildProcess;
+  decoder?: ChildProcess;
+  /** Files in a row that produced no sound. */
+  failed: number;
+}
+
+const readToken = (file: string): string | undefined => {
+  try {
+    const token = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { token?: unknown }).token : undefined;
+    return typeof token === 'string' && /^[\w-]{16,}$/.test(token) ? token : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+export const createStation = (opts: StationOptions) => {
+  let show: Show | undefined;
+  let error = '';
+  let token = (opts.tokenFile && readToken(opts.tokenFile)) || '';
+  const listeners = new Set<ServerResponse>();
+
+  const newToken = () => {
+    token = randomBytes(18).toString('base64url');
+    for (const l of listeners) l.destroy(); // whoever had the old link is cut off
+    if (!opts.tokenFile) return;
+    try {
+      mkdirSync(dirname(opts.tokenFile), { recursive: true });
+      writeFileSync(`${opts.tokenFile}.tmp`, JSON.stringify({ token }));
+      renameSync(`${opts.tokenFile}.tmp`, opts.tokenFile);
+    } catch (e) {
+      console.error('Could not save the stream link:', (e as Error).message);
+    }
+  };
+  if (!token) newToken();
+
+  const auth = `Basic ${Buffer.from(`source:${opts.password}`).toString('base64')}`;
+  /** Shown by players as "now playing". Not essential, so failures are ignored. */
+  const announce = (title: string) => {
+    const url = new URL('/admin/metadata', opts.icecastUrl);
+    url.search = new URLSearchParams({ mount: MOUNT, mode: 'updinfo', song: title, charset: 'UTF-8' }).toString();
+    request(url, { headers: { Authorization: auth } }, (res) => res.resume())
+      .on('error', () => undefined)
+      .end();
+  };
+
+  const stop = (why = '') => {
+    const ending = show;
+    if (!ending) return;
+    show = undefined;
+    error = why;
+    ending.decoder?.kill('SIGKILL');
+    ending.encoder.kill('SIGKILL');
+    for (const l of listeners) l.end();
+    listeners.clear();
+  };
+
+  const play = async (current: Show): Promise<void> => {
+    const item = current.items[current.index];
+    const file = await opts.resolve(item);
+    if (show !== current) return; // stopped or replaced while looking the file up
+    if (!file) return next(current, false);
+    current.title = basename(item, extname(item));
+    announce(current.title);
+    const decoder = spawn(
+      opts.ffmpeg,
+      ['-v', 'error', '-nostdin', '-re', '-protocol_whitelist', 'file,pipe', '-i', file, '-vn', ...PCM, 'pipe:1'],
+      { stdio: ['ignore', 'pipe', 'ignore'], shell: false },
+    );
+    current.decoder = decoder;
+    const input = current.encoder.stdin!;
+    let rest = Buffer.alloc(0);
+    let heard = false;
+    decoder.stdout!.on('data', (chunk: Buffer) => {
+      // Only whole sample frames go on, so skipping mid-file cannot swap or shift the channels.
+      const data = Buffer.concat([rest, chunk]);
+      const whole = data.length - (data.length % FRAME);
+      rest = data.subarray(whole);
+      heard = true;
+      if (whole && show === current && !input.write(data.subarray(0, whole))) {
+        decoder.stdout!.pause();
+        input.once('drain', () => decoder.stdout!.resume());
+      }
+    });
+    let over = false;
+    const done = () => {
+      if (over) return;
+      over = true;
+      if (show === current) next(current, heard);
+    };
+    decoder.on('error', done);
+    decoder.on('close', done);
+  };
+
+  const next = (current: Show, played: boolean): void => {
+    current.failed = played ? 0 : current.failed + 1;
+    if (current.failed >= current.items.length) return stop('None of the files in the playlist could be played');
+    current.index = (current.index + 1) % current.items.length; // a station goes round until stopped
+    void play(current);
+  };
+
+  const start = (name: string, items: string[]) => {
+    stop();
+    error = '';
+    const target = new URL(MOUNT, opts.icecastUrl);
+    const source = `icecast://source:${encodeURIComponent(opts.password)}@${target.host}${MOUNT}`;
+    const encoder = spawn(
+      opts.ffmpeg,
+      [
+        ...['-v', 'error', ...PCM, '-i', 'pipe:0'],
+        ...['-c:a', 'libmp3lame', '-b:a', '128k', '-flush_packets', '1'],
+        ...['-content_type', 'audio/mpeg', '-ice_name', name.replace(/[^\x20-\x7e]/g, '?'), '-f', 'mp3', source],
+      ],
+      { stdio: ['pipe', 'ignore', 'pipe'], shell: false },
+    );
+    const current: Show = { name, items, index: 0, title: '', encoder, failed: 0 };
+    show = current;
+    let log = '';
+    encoder.stderr!.on('data', (d: Buffer) => (log = (log + d.toString()).slice(-2000)));
+    encoder.stdin!.on('error', () => undefined); // reported by 'close'
+    const lost = () => {
+      if (show !== current) return;
+      console.error('Stream encoder:', log.replaceAll(encodeURIComponent(opts.password), '***'));
+      stop('Lost the connection to the streaming server');
+    };
+    encoder.on('error', lost);
+    encoder.on('close', lost);
+    void play(current);
+  };
+
+  return {
+    start,
+    stop: () => stop(),
+    skip: () => show?.decoder?.kill('SIGKILL'),
+    newLink: newToken,
+    status: (): StationStatus => ({
+      live: Boolean(show),
+      name: show?.name ?? '',
+      title: show?.title ?? '',
+      index: show?.index ?? 0,
+      count: show?.items.length ?? 0,
+      listeners: listeners.size,
+      path: `/listen/${token}.mp3`,
+      error,
+    }),
+    /** For the listener port. */
+    listen: (req: IncomingMessage, res: ServerResponse) => {
+      const refuse = (code: number, text: string) => res.writeHead(code, { 'Content-Type': 'text/plain' }).end(text);
+      const path = new URL(req.url ?? '/', 'http://x').pathname;
+      if ((req.method !== 'GET' && req.method !== 'HEAD') || path !== `/listen/${token}.mp3`) return refuse(404, 'Not found');
+      if (!show) return refuse(503, 'The stream is off');
+      const headers = { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+      if (req.method === 'HEAD') return res.writeHead(200, headers).end();
+      if (listeners.size >= LISTENERS_MAX) return refuse(503, 'The stream is full');
+      listeners.add(res);
+      const icy = req.headers['icy-metadata'];
+      const upstream = request(new URL(MOUNT, opts.icecastUrl), { headers: icy ? { 'Icy-MetaData': icy } : {} }, (from) => {
+        if (from.statusCode !== 200) {
+          from.resume();
+          return refuse(503, 'The stream is starting. Try again.');
+        }
+        const extra = Object.fromEntries(Object.entries(from.headers).filter(([k]) => k.startsWith('icy-')));
+        res.writeHead(200, { ...extra, ...headers });
+        from.pipe(res);
+      });
+      upstream.on('error', () => (res.headersSent ? res.destroy() : refuse(503, 'The stream is unavailable')));
+      res.on('close', () => {
+        listeners.delete(res);
+        upstream.destroy();
+      });
+      upstream.end();
+    },
+  };
+};
+
+export type Station = ReturnType<typeof createStation>;
+
+export const createListenServer = (station: Station): Server => createServer((req, res) => station.listen(req, res));
