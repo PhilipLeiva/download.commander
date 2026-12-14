@@ -15,3 +15,5 @@ tests
 .idea
 cookies
 dist-demo
+extension
+dist-extension

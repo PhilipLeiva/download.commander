@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Send to Download Commander</title>
+    <style>
+      body {
+        font:
+          14px system-ui,
+          sans-serif;
+        margin: 1rem;
+        max-width: 28rem;
+        color-scheme: light dark;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        margin: 0.3rem 0 0.6rem;
+        padding: 0.4rem;
+      }
+    </style>
+  </head>
+  <body>
+    <form id="form">
+      <label for="server">Address of your Download Commander</label>
+      <input id="server" type="text" spellcheck="false" />
+      <button type="submit">Save</button>
+      <p id="status" role="status"></p>
+    </form>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

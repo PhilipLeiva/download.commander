@@ -6,3 +6,5 @@ package-lock.json
 *.ico
 *.md
 dist-demo
+
+dist-extension

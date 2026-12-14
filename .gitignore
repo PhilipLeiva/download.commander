@@ -40,3 +40,5 @@ backups/*
 cookies/*
 !cookies/.gitkeep
 dist-demo
+
+dist-extension
