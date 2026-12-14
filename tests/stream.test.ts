@@ -92,7 +92,8 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
 
     await post('playlists', { rev: 0, playlists: [{ id: 'p', name: 'Mix', items: ['one.mp3', 'gone.mp3', 'two.mp3'] }] });
     const { path } = await status();
-    expect((await fetch(open + path)).status).toBe(503);
+    const off = await fetch(open + path);
+    expect([off.status, off.headers.get('cache-control')]).toEqual([503, 'no-store']);
     expect((await post('stream', { action: 'start', playlistId: 'nope' })).status).toBe(400);
 
     expect((await post('stream', { action: 'start', playlistId: 'p' })).status).toBe(200);
