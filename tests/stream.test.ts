@@ -113,7 +113,8 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
       [200, 'text/html; charset=utf-8', 'no-store', 'no-referrer'],
     );
     expect(await page.text()).toContain('<audio id="audio"');
-    expect(await (await fetch(`${open}${pagePath}.json`)).json()).toMatchObject({ live: true, name: 'Mix', listeners: 1 });
+    expect(await (await fetch(`${open}${pagePath}.json`)).json()).toMatchObject({ live: true, name: 'Mix', art: false, listeners: 1 });
+    expect((await fetch(`${open}${pagePath}.art`)).status).toBe(404); // these test files carry no picture
 
     for (const other of ['/api/stream', '/', '/listen/wrong.mp3', '/listen/wrong', '/listen/wrong.json'])
       expect((await fetch(open + other)).status).toBe(404);
