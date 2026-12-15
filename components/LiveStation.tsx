@@ -8,7 +8,9 @@ const LiveStation: React.FC<{ station: Station }> = ({ station }) => {
   const { status, error, send } = station;
   const [copied, setCopied] = useState(false);
   if (!status) return null;
-  const link = `${status.publicUrl ?? `${window.location.protocol}//${window.location.hostname}:${status.port}`}${status.path}`;
+  const origin = status.publicUrl ?? `${window.location.protocol}//${window.location.hostname}:${status.port}`;
+  const link = `${origin}${status.pagePath}`;
+  const direct = `${origin}${status.path}`;
   const problem = error || status.error;
 
   return (
@@ -51,6 +53,14 @@ const LiveStation: React.FC<{ station: Station }> = ({ station }) => {
         </button>
         <button
           type="button"
+          title="The audio alone, for VLC or another player"
+          onClick={() => navigator.clipboard?.writeText(direct).then(() => setCopied(true))}
+          className={button('quiet')}
+        >
+          Copy audio link
+        </button>
+        <button
+          type="button"
           title="Make a new link and cut off the old one"
           onClick={() => {
             setCopied(false);
@@ -62,7 +72,7 @@ const LiveStation: React.FC<{ station: Station }> = ({ station }) => {
         </button>
       </div>
       <p className="text-xs text-slate-500">
-        Anyone with the link can listen. Only broadcast audio you have the right to share.
+        Anyone with the link can listen, right in their browser. Only broadcast audio you have the right to share.
         {!status.publicUrl && ' This link works on this computer only until a public address is set (STREAM_PUBLIC_URL).'}
       </p>
       {problem && (

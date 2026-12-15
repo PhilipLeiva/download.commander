@@ -9,6 +9,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Playlists with your own names: create, rename and delete them, add, remove and reorder files, play one, and export or import M3U8.
 - Container: after a download of several files, save them as a playlist in download order.
 - Without the container: play audio and video files from your computer, with playlists kept in the browser.
+- Live stream: the listen link now opens a page with a built-in player (play, volume, what is on, listener count). "Copy audio link" gives the plain stream for VLC.
 - Two main tabs: Download for everything that fetches files, Party for playlists, live radio and the listen link.
 - An "Install extension" button on the Help page in Firefox, shown once a signed copy is in `public/`.
 - Send the current page or a link to the app: a Firefox extension (`extension/`) and a bookmarklet, both using the new `#url=` address that fills the URL box.

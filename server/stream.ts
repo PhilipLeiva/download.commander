@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { basename, dirname, extname } from 'node:path';
+import { LISTENER_PAGE, LISTENER_PAGE_CSP } from './listener-page.ts';
 
 const MOUNT = '/live.mp3';
 export const LISTENERS_MAX = 25;
@@ -31,8 +32,10 @@ export interface StationStatus {
   index: number;
   count: number;
   listeners: number;
-  /** Path of the listen address on the listener port. */
+  /** Path of the audio itself on the listener port (for players such as VLC). */
   path: string;
+  /** Path of the listener page: the address to share, which plays in the browser. */
+  pagePath: string;
   error: string;
 }
 
@@ -183,6 +186,7 @@ export const createStation = (opts: StationOptions) => {
       count: show?.items.length ?? 0,
       listeners: listeners.size,
       path: `/listen/${token}.mp3`,
+      pagePath: `/listen/${token}`,
       error,
     }),
     /** For the listener port. */
@@ -191,7 +195,22 @@ export const createStation = (opts: StationOptions) => {
       const refuse = (code: number, text: string) =>
         res.writeHead(code, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end(text);
       const path = new URL(req.url ?? '/', 'http://x').pathname;
-      if ((req.method !== 'GET' && req.method !== 'HEAD') || path !== `/listen/${token}.mp3`) return refuse(404, 'Not found');
+      if (req.method !== 'GET' && req.method !== 'HEAD') return refuse(404, 'Not found');
+      const noindex = {
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+        'X-Robots-Tag': 'noindex',
+      };
+      if (path === `/listen/${token}`) {
+        const head = { ...noindex, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': LISTENER_PAGE_CSP };
+        return res.writeHead(200, head).end(req.method === 'HEAD' ? undefined : LISTENER_PAGE);
+      }
+      if (path === `/listen/${token}.json`) {
+        const body = JSON.stringify({ live: Boolean(show), name: show?.name ?? '', title: show?.title ?? '', listeners: listeners.size });
+        return res.writeHead(200, { ...noindex, 'Content-Type': 'application/json' }).end(req.method === 'HEAD' ? undefined : body);
+      }
+      if (path !== `/listen/${token}.mp3`) return refuse(404, 'Not found');
       if (!show) return refuse(503, 'The stream is off');
       const headers = { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
       if (req.method === 'HEAD') return res.writeHead(200, headers).end();
