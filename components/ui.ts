@@ -22,4 +22,4 @@ export const ICON_BUTTON =
 
 /** Text inputs, text areas and drop-downs. */
 export const FIELD =
-  'rounded-xl border border-transparent bg-white/5 text-slate-100 transition hover:border-white/10 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 aria-[invalid=true]:border-red-500 disabled:opacity-40';
+  'rounded-xl border border-white/15 bg-white/5 text-slate-100 transition hover:border-white/25 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 aria-[invalid=true]:border-red-500 disabled:opacity-40';
