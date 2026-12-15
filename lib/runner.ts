@@ -178,6 +178,7 @@ export interface StreamStatus {
   count: number;
   listeners: number;
   path: string;
+  pagePath: string;
   error: string;
   port: number;
   publicUrl: string | null;

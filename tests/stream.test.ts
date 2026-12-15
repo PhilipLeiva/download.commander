@@ -106,10 +106,21 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
     await until(() => heard > 0);
     expect((await status()).listeners).toBe(1);
 
-    for (const other of ['/api/stream', '/', '/listen/wrong.mp3']) expect((await fetch(open + other)).status).toBe(404);
+    const { pagePath } = await status();
+    expect(pagePath).toBe(path.replace(/\.mp3$/, ''));
+    const page = await fetch(open + pagePath);
+    expect([page.status, page.headers.get('content-type'), page.headers.get('cache-control'), page.headers.get('referrer-policy')]).toEqual(
+      [200, 'text/html; charset=utf-8', 'no-store', 'no-referrer'],
+    );
+    expect(await page.text()).toContain('<audio id="audio"');
+    expect(await (await fetch(`${open}${pagePath}.json`)).json()).toMatchObject({ live: true, name: 'Mix', listeners: 1 });
+
+    for (const other of ['/api/stream', '/', '/listen/wrong.mp3', '/listen/wrong', '/listen/wrong.json'])
+      expect((await fetch(open + other)).status).toBe(404);
     await post('stream', { action: 'newLink' });
     expect((await status()).path).not.toBe(path);
     expect((await fetch(open + path)).status).toBe(404);
+    expect([(await fetch(open + pagePath)).status, (await fetch(`${open}${pagePath}.json`)).status]).toEqual([404, 404]);
 
     expect((await (await post('stream', { action: 'stop' })).json()).live).toBe(false);
     req.destroy();

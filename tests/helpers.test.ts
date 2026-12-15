@@ -57,3 +57,16 @@ describe('parseUrlList', () => {
     expect(m.truncated).toBe(true);
   });
 });
+
+describe('listener page', () => {
+  it('has a policy that allows exactly its own style and script, and nothing from outside', async () => {
+    const { createHash } = await import('node:crypto');
+    const { LISTENER_PAGE, LISTENER_PAGE_CSP } = await import('../server/listener-page.ts');
+    const hash = (s: string) => `'sha256-${createHash('sha256').update(s).digest('base64')}'`;
+    const inline = (tag: string) => new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(LISTENER_PAGE)![1];
+    expect(LISTENER_PAGE_CSP).toContain(`script-src ${hash(inline('script'))}`);
+    expect(LISTENER_PAGE_CSP).toContain(`style-src ${hash(inline('style'))}`);
+    expect(LISTENER_PAGE_CSP).toContain("default-src 'none'");
+    expect(LISTENER_PAGE).not.toMatch(/<(script|link|img|iframe)[^>]+(src|href)=/);
+  });
+});
