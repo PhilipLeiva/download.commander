@@ -78,11 +78,11 @@ const HelpView: React.FC<HelpViewProps> = ({ container, os, onConfirmInstall }) 
         </section>
 
         <section>
-          <h3 className="text-lg font-semibold text-slate-200 mb-3 border-b border-slate-700 pb-2">Your playlists</h3>
+          <h3 className="text-lg font-semibold text-slate-200 mb-3 border-b border-slate-700 pb-2">Party: playlists and live radio</h3>
           <div className="bg-slate-900/50 rounded-lg p-4 border border-slate-700/50 space-y-2 text-sm text-slate-300">
             <p>
-              Name a playlist, add files with the list button next to them, then play, reorder, or export it as M3U8. These are your own
-              lists, not the playlists on a site that yt-dlp downloads.
+              On the Party tab, name a playlist, add files with the list button next to them, then play, reorder, or export it as M3U8.
+              These are your own lists, not the playlists on a site that yt-dlp downloads.
             </p>
             {container && (
               <p>
@@ -125,8 +125,8 @@ const HelpView: React.FC<HelpViewProps> = ({ container, os, onConfirmInstall }) 
           <h3 className="text-lg font-semibold text-emerald-400 mb-3 border-b border-slate-700 pb-2">3. Step-by-Step Workflow</h3>
           <ol className="space-y-4 text-sm text-slate-300 list-decimal list-inside">
             <li className="pl-2">
-              <strong className="text-slate-200">Paste URL:</strong> Copy a YouTube video or playlist link and paste it into the main input
-              field.
+              <strong className="text-slate-200">Paste URL:</strong> Copy a YouTube video or playlist link and paste it into the input on
+              the Download tab field.
             </li>
             <li className="pl-2">
               <strong className="text-slate-200">Select Options:</strong>

@@ -484,3 +484,20 @@ describe('playlists without the container', () => {
     expect(await screen.findByRole('button', { name: 'Play playlist From elsewhere' })).toBeTruthy();
   });
 });
+
+describe('main tabs', () => {
+  it('switches between Download and Party and returns to the last one', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Party' }));
+    expect(screen.queryByLabelText('Media URL')).toBeNull();
+    expect(await screen.findByRole('region', { name: 'Your files' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /Settings/ }));
+    await user.click(screen.getByRole('button', { name: /Settings/ }));
+    expect(screen.getByRole('button', { name: 'Party' }).getAttribute('aria-current')).toBe('page');
+
+    await user.click(screen.getByRole('button', { name: 'Download' }));
+    expect(screen.getByLabelText('Media URL')).toBeTruthy();
+  });
+});

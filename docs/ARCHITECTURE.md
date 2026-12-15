@@ -7,8 +7,9 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 | Path | Purpose |
 |------|---------|
 | `index.html`, `index.tsx` | Entry point; mounts `<App />`. |
-| `App.tsx` | Thin shell: tab state, `useSettings`, renders the header and the active view. |
-| `components/views/*` | `GeneratorView`, `SettingsView`, `MetadataView`, `HelpView`: one file per tab. |
+| `App.tsx` | Thin shell: tab state, `useSettings`, renders the header and the active view. Two main tabs, Download and Party, sit under the header; Help, Notes, AI Metadata and Settings open over them and close back to the last one (`home`). |
+| `components/views/*` | One file per screen. `GeneratorView` is the Download tab (link, options, command, Run here, downloaded files, history). `PartyView` is the Party tab (live radio, listen link, playlists; without the container, local files and browser playlists). |
+| `components/SignInForm.tsx` | The access-token form, shown by both main tabs until signed in. |
 | `components/Header.tsx`, `Checkbox.tsx`, `ErrorBoundary.tsx` | Shared UI. `Checkbox` keeps a real, keyboard-focusable input. |
 | `hooks/useSettings.ts` | React wrapper around `lib/settings.ts`; picks localStorage/sessionStorage or an in-memory fallback. |
 | `lib/settings.ts` | Pure settings logic: defaults, validation of stored data, per-target path profiles, legacy migration, key storage. |

@@ -10,8 +10,6 @@ import type { Player } from '../../hooks/usePlayer';
 import { buildYtDlpCommand } from '../../lib/commands';
 import ModeNotice from '../ModeNotice';
 import RunPanel from '../RunPanel';
-import LocalLibrary from '../LocalLibrary';
-import type { LocalFiles } from '../../hooks/useLocalFiles';
 import type { Health } from '../../lib/runner';
 import TerminalOutput from '../TerminalOutput';
 
@@ -26,10 +24,9 @@ interface GeneratorViewProps {
   health: Health | null | undefined;
   reloadHealth: () => void;
   player: Player;
-  localFiles: LocalFiles;
 }
 
-const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os, terminal, health, reloadHealth, player, localFiles }) => {
+const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os, terminal, health, reloadHealth, player }) => {
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [isShimmering, setIsShimmering] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
@@ -240,7 +237,6 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
             player={player}
             onRun={() => record(config.url, buildYtDlpCommand(config, os, terminal), 'run')}
           />
-          {health === null && <LocalLibrary local={localFiles} player={player} />}
           <HistoryPanel history={history} onUse={(u) => updateConfig('url', u)} onClear={clear} />
         </section>
       </div>
