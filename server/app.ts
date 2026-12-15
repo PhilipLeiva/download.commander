@@ -316,6 +316,7 @@ export const createApp = (cfg: ServerConfig): App => {
           password: cfg.icecastPassword,
           tokenFile: cfg.dataDir ? join(cfg.dataDir, 'stream.json') : '',
           resolve: async (item) => (mediaType(item) ? (await resolveInside(item))?.real : undefined),
+          artwork: (file) => readArtwork(tools, file),
         })
       : undefined;
   const listener = station && createListenServer(station);

@@ -10,6 +10,9 @@ main{width:100%;max-width:420px;text-align:center}
 .badge{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:99px;background:#ffffff14;font-size:13px;color:#c4b5fd}
 .dot{width:8px;height:8px;border-radius:50%;background:#64748b}
 .on .dot{background:#f87171;animation:pulse 1.6s ease-in-out infinite}
+#art{display:block;width:min(260px,70vw);aspect-ratio:1;object-fit:cover;margin:20px auto 0;border-radius:16px;box-shadow:0 10px 40px #0008}
+#art[hidden]{display:none}
+#sub{margin:0;font-size:14px;color:#a78bfa}
 h1{margin:20px 0 4px;font-size:28px;overflow-wrap:anywhere}
 #title{min-height:1.4em;margin:0 0 28px;color:#c4b5fd;overflow-wrap:anywhere}
 #play{width:112px;height:112px;border:0;border-radius:50%;cursor:pointer;color:#fff;background:linear-gradient(135deg,#a855f7,#6366f1);box-shadow:0 10px 40px #7c3aed66;transition:transform .15s,box-shadow .2s}
@@ -38,7 +41,9 @@ const SCRIPT = `
 const base = location.pathname.replace(/\\/$/, '');
 const $ = (id) => document.getElementById(id);
 const audio = $('audio'), play = $('play'), root = document.body;
-let live = false, wanted = false;
+let live = false, wanted = false, shown = '';
+const art = $('art');
+art.addEventListener('error', () => { art.hidden = true; });
 
 const text = (id, value) => { $(id).textContent = value; };
 const sync = () => {
@@ -75,11 +80,19 @@ const refresh = async () => {
     if (!r.ok) throw new Error();
     const s = await r.json();
     live = Boolean(s.live);
-    text('name', s.name || 'Live radio');
+    text('name', 'Live Radio');
+    text('sub', s.name && s.name.toLowerCase() !== 'radio' ? s.name : '');
+    const key = s.live && s.art ? s.title : '';
+    if (key !== shown) {
+      shown = key;
+      if (key) art.src = base + '.art?t=' + encodeURIComponent(key);
+      else art.removeAttribute('src');
+      art.hidden = !key;
+    }
     text('title', live ? s.title : 'The stream is off right now');
     text('status', live ? (s.listeners === 1 ? '1 listening' : s.listeners + ' listening') : 'Off air');
     if (!live && wanted) stop('The stream stopped.');
-    if (navigator.mediaSession) navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || s.name, artist: s.name }) : null;
+    if (navigator.mediaSession) navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || 'Live Radio', artist: 'Live Radio', artwork: s.art ? [{ src: base + '.art?t=' + encodeURIComponent(s.title) }] : [] }) : null;
   } catch {
     live = false;
     text('status', 'Cannot reach the stream');
@@ -97,6 +110,7 @@ export const LISTENER_PAGE_CSP = [
   `style-src ${hash(STYLE)}`,
   `script-src ${hash(SCRIPT)}`,
   "media-src 'self'",
+  "img-src 'self'",
   "connect-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -110,13 +124,15 @@ export const LISTENER_PAGE = `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Live radio</title>
+<title>Live Radio</title>
 <style>${STYLE}</style>
 </head>
 <body>
 <main>
   <span class="badge"><span class="dot"></span><span id="status">Checking...</span></span>
-  <h1 id="name">Live radio</h1>
+  <img id="art" alt="" hidden>
+  <h1 id="name">Live Radio</h1>
+  <p id="sub"></p>
   <p id="title"></p>
   <button id="play" type="button" aria-label="Play" disabled>
     <svg id="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>

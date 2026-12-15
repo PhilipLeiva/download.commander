@@ -23,6 +23,8 @@ export interface StationOptions {
   tokenFile: string;
   /** Full path of a playlist item, or undefined if it is gone or outside the downloads folder. */
   resolve: (item: string) => Promise<string | undefined>;
+  /** The cover picture inside a resolved file, if it has one. */
+  artwork?: (file: string) => Promise<{ type: string; data: Buffer } | undefined>;
 }
 
 export interface StationStatus {
@@ -46,6 +48,8 @@ interface Show {
   title: string;
   encoder: ChildProcess;
   decoder?: ChildProcess;
+  /** Cover picture of the file on now. */
+  art?: { type: string; data: Buffer };
   /** Files in a row that produced no sound. */
   failed: number;
 }
@@ -106,7 +110,14 @@ export const createStation = (opts: StationOptions) => {
     if (show !== current) return; // stopped or replaced while looking the file up
     if (!file) return next(current, false);
     current.title = basename(item, extname(item));
+    current.art = undefined;
     announce(current.title);
+    opts
+      .artwork?.(file)
+      .then((art) => {
+        if (show === current && current.title === basename(item, extname(item))) current.art = art;
+      })
+      .catch(() => undefined);
     const decoder = spawn(
       opts.ffmpeg,
       ['-v', 'error', '-nostdin', '-re', '-protocol_whitelist', 'file,pipe', '-i', file, '-vn', ...PCM, 'pipe:1'],
@@ -207,8 +218,20 @@ export const createStation = (opts: StationOptions) => {
         return res.writeHead(200, head).end(req.method === 'HEAD' ? undefined : LISTENER_PAGE);
       }
       if (path === `/listen/${token}.json`) {
-        const body = JSON.stringify({ live: Boolean(show), name: show?.name ?? '', title: show?.title ?? '', listeners: listeners.size });
+        const body = JSON.stringify({
+          live: Boolean(show),
+          name: show?.name ?? '',
+          title: show?.title ?? '',
+          art: Boolean(show?.art),
+          listeners: listeners.size,
+        });
         return res.writeHead(200, { ...noindex, 'Content-Type': 'application/json' }).end(req.method === 'HEAD' ? undefined : body);
+      }
+      if (path === `/listen/${token}.art`) {
+        const art = show?.art;
+        if (!art) return refuse(404, 'No cover art');
+        const head = { ...noindex, 'Content-Type': art.type, 'Content-Length': art.data.length, 'Content-Security-Policy': 'sandbox' };
+        return res.writeHead(200, head).end(req.method === 'HEAD' ? undefined : art.data);
       }
       if (path !== `/listen/${token}.mp3`) return refuse(404, 'Not found');
       if (!show) return refuse(503, 'The stream is off');

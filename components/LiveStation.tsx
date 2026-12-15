@@ -18,7 +18,7 @@ const LiveStation: React.FC<{ station: Station }> = ({ station }) => {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="flex items-center gap-2 text-xs font-semibold text-slate-200">
           <HiSignal aria-hidden="true" className={`w-4 h-4 ${status.live ? 'text-red-400 animate-pulse' : 'text-slate-500'}`} />
-          {status.live ? `Live: ${status.name}` : 'Live stream is off'}
+          {status.live ? (status.name.toLowerCase() === 'radio' ? 'Live Radio' : `Live Radio: ${status.name}`) : 'Live stream is off'}
         </h4>
         {status.live && (
           <div className="flex gap-2">
