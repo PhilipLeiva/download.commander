@@ -51,7 +51,7 @@ const MetadataView: React.FC<MetadataViewProps> = ({
   const analyze = async () => {
     setError(null);
     if (!config.apiKey) return setError('Enter a Gemini API key first.');
-    if (!config.url) return setError('Enter a URL in the main tab first.');
+    if (!config.url) return setError('Enter a URL on the Download tab first.');
     setIsFetching(true);
     try {
       const suggestions = await fetchMetadataSuggestions(config.apiKey, config.url, GEMINI_MODEL, summariseInfo(info));

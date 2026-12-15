@@ -8,7 +8,6 @@ import {
   getJob,
   listFiles,
   listJobs,
-  login,
   logout,
   startJob,
   type FileInfo,
@@ -19,13 +18,11 @@ import {
 import Checkbox from './Checkbox';
 import type { Player } from '../hooks/usePlayer';
 import FileList from './FileList';
-import PlaylistSection from './PlaylistSection';
 import SaveAsPlaylist from './SaveAsPlaylist';
-import LiveStation from './LiveStation';
-import { useStation } from '../hooks/useStation';
+import SignInForm from './SignInForm';
 import { serverStorage } from '../lib/playlistStore';
 import { usePlaylists } from '../hooks/usePlaylists';
-import { button, FIELD } from './ui';
+import { button } from './ui';
 
 const STATUS_STYLE: Record<JobStatus, string> = {
   running: 'text-yellow-400',
@@ -55,12 +52,9 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
   const [useCookies, setUseCookies] = useState(false);
   // The link and options the user was warned about; a different link or option set is a new question.
   const [warnedKey, setWarnedKey] = useState<string | null>(null);
-  const [token, setToken] = useState('');
-  const [loginError, setLoginError] = useState<string | null>(null);
   const sourceRef = useRef<EventSource | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
   const playlists = usePlaylists(health?.loggedIn ? serverStorage : null);
-  const station = useStation(Boolean(health?.loggedIn && health.stream));
   /** Media files of the run on screen, once it has ended. */
   const [made, setMade] = useState<string[]>([]);
 
@@ -85,42 +79,7 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
 
   if (!health) return null;
 
-  if (health.authRequired && !health.loggedIn) {
-    const submit = async (e: React.FormEvent) => {
-      e.preventDefault();
-      setLoginError(null);
-      const err = await login(token);
-      if (err) return setLoginError(err);
-      setToken('');
-      reload();
-    };
-    return (
-      <form onSubmit={submit} className="mt-6 bg-slate-800/50 rounded-xl border border-slate-700 p-4 text-left">
-        <label htmlFor="auth-token" className="block text-xs font-semibold text-slate-200 mb-1">
-          Sign in to run downloads in the container
-        </label>
-        <p className="text-xs text-slate-400 mb-2">This is the AUTH_TOKEN set in compose.yaml or your environment.</p>
-        <div className="flex gap-2">
-          <input
-            id="auth-token"
-            type="password"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            autoComplete="current-password"
-            className={`${FIELD} flex-1 px-3 py-2 text-sm`}
-          />
-          <button type="submit" disabled={!token} className={button('primary', 'md')}>
-            Sign in
-          </button>
-        </div>
-        {loginError && (
-          <p role="alert" className="mt-2 text-sm text-red-400">
-            {loginError}
-          </p>
-        )}
-      </form>
-    );
-  }
+  if (health.authRequired && !health.loggedIn) return <SignInForm title="Sign in to run downloads in the container" reload={reload} />;
 
   const attach = (id: string) => {
     sourceRef.current?.close();
@@ -269,15 +228,6 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
           <h4 className="text-xs font-semibold text-slate-300 mb-2">Downloaded files ({files.length})</h4>
           <FileList files={files} player={player} playlists={playlists} />
         </div>
-      )}
-      <LiveStation station={station} />
-      {playlists.available && (
-        <PlaylistSection
-          files={files}
-          player={player}
-          store={playlists}
-          onGoLive={station.status ? (playlistId) => void station.send({ action: 'start', playlistId }) : undefined}
-        />
       )}
       {past.length > 0 && (
         <details className="mt-4">
