@@ -51,20 +51,26 @@ const LyricsView: React.FC<Props> = ({ words, time, onSeek, auto, onAuto, onSave
               key={i}
               ref={i === at ? current : undefined}
               type="button"
+              dir="auto"
               aria-current={i === at ? 'true' : undefined}
               onClick={() => {
                 heldUntil.current = 0; // jumping to a line means: follow from there
                 onSeek(line.time ?? 0);
               }}
-              className={`block w-full rounded-lg px-2 py-1 text-left break-words cursor-pointer transition-colors hover:bg-white/5 ${i === at ? 'font-semibold text-white' : 'text-slate-400'}`}
+              className={`block w-full rounded-lg px-2 py-1 text-start break-words cursor-pointer transition-colors hover:bg-white/5 ${i === at ? 'font-semibold text-white' : 'text-slate-400'}`}
             >
               {line.text}
             </button>
           ))}
         </div>
       ) : (
-        <div tabIndex={0} aria-label="Lyrics" className={`${BOX} whitespace-pre-wrap break-words text-slate-100`}>
-          {words.text}
+        <div tabIndex={0} aria-label="Lyrics" className={`${BOX} break-words text-slate-100`}>
+          {/* One paragraph per line, each choosing its own direction (Arabic and Hebrew run right to left). */}
+          {words.text.split(/\r\n|\r|\n/).map((line, i) => (
+            <p key={i} dir="auto" className="min-h-[1.5em] whitespace-pre-wrap">
+              {line}
+            </p>
+          ))}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/5 px-5 py-3 text-slate-400">

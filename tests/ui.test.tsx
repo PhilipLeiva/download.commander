@@ -110,7 +110,7 @@ describe('PlayerBar', () => {
     await userEvent.click(screen.getByText('start'));
     await userEvent.click(await screen.findByRole('button', { name: 'Lyrics' }));
     const words = screen.getByLabelText('Lyrics', { selector: 'div' });
-    expect(words.textContent).toBe('First line\nSecond <b>line</b>');
+    expect([...words.querySelectorAll('p')].map((l) => l.textContent)).toEqual(['First line', 'Second <b>line</b>']);
     expect(words.querySelector('b')).toBeNull();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Open lyrics when a track has them' }));
     expect(window.localStorage.getItem('dlc.lyrics.auto')).toBe('1');
@@ -134,6 +134,19 @@ describe('PlayerBar', () => {
     expect(await screen.findByText('Saved into the file.')).toBeTruthy();
     const post = fetchMock.mock.calls.find((c) => c[1]?.method === 'POST')!;
     expect(JSON.parse((post[1] as { body: string }).body)).toEqual({ tags: { lyrics: 'First line\nSecond line' } });
+  });
+  it('lays plain lyrics out one paragraph per line, each choosing its own direction, whatever the line breaks', async () => {
+    const lyrics = 'مرحبا بك\r\nHello\r\n\r\nשלום';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ tags: { title: 'Song', lyrics }, hasArtwork: false }) }),
+    );
+    render(<Harness />);
+    await userEvent.click(screen.getByText('start'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Lyrics' }));
+    const lines = [...screen.getByLabelText('Lyrics', { selector: 'div' }).querySelectorAll('p')];
+    expect(lines.map((p) => p.textContent)).toEqual(['مرحبا بك', 'Hello', '', 'שלום']);
+    expect(lines.every((p) => p.getAttribute('dir') === 'auto')).toBe(true);
   });
   it('hides the lyrics button when the file has none', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ tags: { title: 'Song' }, hasArtwork: false }) }));
