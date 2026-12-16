@@ -175,6 +175,15 @@ describe.skipIf(!hasFfmpeg)('tag endpoints with real ffmpeg', () => {
     expect(readdirSync(dir).filter((f) => f.startsWith('.dlc-edit-'))).toEqual([]);
   });
 
+  it('saves the longest allowed lyrics, which is far bigger than any other tag', async () => {
+    const lyrics = `${'ŝ'.repeat(50)}\n`.repeat(390).trim(); // about 20,000 characters, two bytes each in JSON and UTF-8
+    expect(lyrics.length).toBeGreaterThan(19_000);
+    const res = await save('art.mp3', { lyrics });
+    expect(res.status).toBe(200);
+    expect((await read('art.mp3')).tags.lyrics).toBe(lyrics);
+    expect((await save('art.mp3', { lyrics: '' })).status).toBe(200);
+  }, 60_000);
+
   it('leaves the file alone and no temporary copy when it cannot be saved, and refuses other requests', async () => {
     expect((await save('broken.mp3', { title: 'x' })).status).toBe(422);
     expect(statSync(join(dir, 'broken.mp3')).size).toBe('not audio'.length);

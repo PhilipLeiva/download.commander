@@ -6,11 +6,14 @@ import { MAX_TAG_LENGTH, type TagKey, type Tags } from '../lib/tags.ts';
 export interface LookupSources {
   apple: string;
   musicBrainz: string;
+  /** Lyrics (see lyricsLookup.ts). */
+  lrclib: string;
 }
 
 export const DEFAULT_SOURCES: LookupSources = {
   apple: 'https://itunes.apple.com/search',
   musicBrainz: 'https://musicbrainz.org/ws/2/recording/',
+  lrclib: 'https://lrclib.net/api/search',
 };
 
 const USER_AGENT = 'media-tag-lookup/1.0';

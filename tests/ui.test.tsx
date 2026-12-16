@@ -148,6 +148,58 @@ describe('PlayerBar', () => {
     expect(lines.map((p) => p.textContent)).toEqual(['مرحبا بك', 'Hello', '', 'שלום']);
     expect(lines.every((p) => p.getAttribute('dir') === 'auto')).toBe(true);
   });
+  it('finds lyrics online, fills the box for review, and can save the timed version as an .lrc file', async () => {
+    const found = {
+      candidates: [
+        {
+          source: 'LRCLIB',
+          title: 'Song',
+          artist: 'Band',
+          album: 'LP',
+          duration: 200,
+          plain: 'one\ntwo',
+          synced: '[00:01.00]one\n[00:02.00]two',
+          titleMatches: true,
+          artistMatches: true,
+          durationMatches: true,
+        },
+        {
+          source: 'LRCLIB',
+          title: 'Song (Live)',
+          artist: 'Band',
+          plain: 'live',
+          titleMatches: false,
+          artistMatches: true,
+          durationMatches: false,
+        },
+      ],
+      unavailable: false,
+    };
+    const fetchMock = vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+      if (url.startsWith('/api/lyrics-lookup')) return { ok: true, json: async () => found };
+      if (url.startsWith('/api/lyrics') && init?.method === 'POST')
+        return { ok: true, status: 201, json: async () => ({ name: 'one.lrc' }) };
+      if (url.startsWith('/api/lyrics')) return { ok: false, json: async () => ({}) };
+      return { ok: true, json: async () => ({ tags: { title: 'Song', artist: 'Band' }, hasArtwork: false }) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<Harness />);
+    await userEvent.click(screen.getByText('start'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Find lyrics' }));
+    const list = await screen.findByRole('list', { name: 'Lyrics results' });
+    expect(list.textContent).toContain('Different title');
+    const lookup = fetchMock.mock.calls.find((c) => c[0] === '/api/lyrics-lookup')!;
+    expect(JSON.parse(lookup[1]!.body!)).toMatchObject({ artist: 'Band', title: 'Song' });
+    await userEvent.click(screen.getByRole('button', { name: 'Save the timed lyrics of Song by Band as a .lrc file' }));
+    expect(await screen.findByText(/as an .lrc file/)).toBeTruthy();
+    const saved = fetchMock.mock.calls.find((c) => c[0].startsWith('/api/lyrics?') && c[1]?.method === 'POST')!;
+    expect(JSON.parse(saved[1]!.body!)).toEqual({ lrc: '[00:01.00]one\n[00:02.00]two' });
+    await userEvent.click(screen.getByRole('button', { name: 'Find lyrics' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Use the lyrics of Song by Band' }));
+    expect((screen.getByLabelText('Lyrics', { selector: 'textarea' }) as HTMLTextAreaElement).value).toBe('one\ntwo');
+    expect((screen.getByRole('button', { name: 'Save to file' }) as HTMLButtonElement).disabled).toBe(false);
+  });
   it('hides the lyrics button when the file has none', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ tags: { title: 'Song' }, hasArtwork: false }) }));
     render(<Harness />);

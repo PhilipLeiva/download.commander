@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { cleanTitle, rank, searchTitle } from '../lib/lookup';
 import { configFromEnv, createApp, type App } from '../server/app';
+import { DEFAULT_SOURCES } from '../server/lookup';
 
 const port = (s: Server) => (s.address() as AddressInfo).port;
 const listen = (s: Server) => new Promise<void>((ok) => s.listen(0, '127.0.0.1', ok));
@@ -54,7 +55,7 @@ describe('POST /api/lookup', () => {
       ...configFromEnv({}),
       allowedHosts: ['127.0.0.1'],
       dataDir: '',
-      lookupSources: { apple: `${at}/apple`, musicBrainz: `${at}/mb` },
+      lookupSources: { ...DEFAULT_SOURCES, apple: `${at}/apple`, musicBrainz: `${at}/mb` },
     });
     await listen(app.server);
     base = `http://127.0.0.1:${port(app.server)}`;

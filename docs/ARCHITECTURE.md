@@ -28,6 +28,7 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 | `server/tags.ts`, `lib/tags.ts`, `components/TrackDetails.tsx` | Read tags and cover art (ffprobe/ffmpeg) and rewrite tags; the editable field list shared with the UI; the Details panel. |
 | `components/LyricsView.tsx`, `lib/lyricsPref.ts` | The Lyrics tab of the player panel (shown only when the file's `lyrics` tag is set) and the "open lyrics automatically" choice, kept in `localStorage` key `dlc.lyrics.auto`. Lyrics are rendered as text, never HTML, one element per line with `dir="auto"` so right-to-left lines align right (plain lyrics are split on any line-break style). Timed lines scroll to the current line; a wheel, touch, key or pointer press inside the list pauses that for 6 s so the listener can read ahead, and clicking a line resumes it. `lib/lyrics.ts` parses `.lrc` and `.srt`/`.vtt` and chooses what to show (a timed sidecar, else the tag, else an untimed sidecar); `GET /api/lyrics?path=` (`handleSidecar` in `server/app.ts`) finds the sidecar beside a track: same stem, `.lrc` first, then `.srt`/`.vtt` (including `name.en.vtt`), at most 512 KB, each candidate checked with `resolveInside`. |
 | `server/lookup.ts`, `lib/lookup.ts` | Tag lookup: asks Apple and MusicBrainz, then orders and flags the matches. |
+| `server/lyricsLookup.ts`, `lib/lyricsLookup.ts` | Lyrics lookup: asks LRCLIB (`lrclib.net/api/search`), drops instrumentals, empty and oversized answers, and ranks by recording length, title, artist and timed lyrics. |
 | `lib/queue.ts`, `lib/resume.ts` | Pure queue logic (next/previous, repeat, shuffle) and remembered positions (`localStorage` key `dl-commander-positions`, files of 5 minutes or more, 100 kept). |
 | `components/PlayerPanel.tsx`, `components/QueueList.tsx` | The player drawer with its "Up next" and "Details" tabs; queue rows with cover thumbnails (loaded when scrolled into view), drag or arrow reordering and remove. |
 | `components/ui.ts`, `components/Thumb.tsx` | The shared button, icon-button and field styles (use these rather than new class strings), and the lazy cover thumbnail used by the queue and file list. |
@@ -229,6 +230,8 @@ API (all JSON except the event stream):
 | `GET /api/tags?path=` | `{ tags, hasArtwork }` for a media file. |
 | `POST /api/tags?path=` | `{ "tags": { ... } }`: rewrite those tags in the file (empty string removes one). JSON only; only the names in `lib/tags.ts`; 409 while that file is already being saved, 422 (file untouched) if it cannot be done safely. |
 | `GET /api/artwork?path=` | Embedded cover art as JPEG or PNG (type decided from the bytes); 404 if none. |
+| `POST /api/lyrics-lookup` | `{ "artist", "title", "duration"? }` returns `{ candidates, unavailable }` with `plain` and `synced` (.lrc) text per candidate. JSON only; shares the 15-a-minute limit with `/api/lookup`. |
+| `POST /api/lyrics?path=` | `{ "lrc" }`: writes `<name>.lrc` beside the track (201). Timed text only, 512 KB at most, never replaces a file (409). |
 | `POST /api/lookup` | `{ "artist", "title" }` returns `{ candidates, unavailable }`. JSON only; 15 a minute (429). |
 | `GET /api/file?path=<relative path>` | Download one file as an attachment. The path is resolved with `realpath` and must stay inside the download directory. |
 
@@ -251,6 +254,10 @@ Env vars: `PORT` (8080), `HOST`, `DOWNLOAD_DIR`, `STATIC_DIR`, `YTDLP_BIN`, `MAX
 ## Tag lookup
 
 Runs on the server, only when the button is pressed, and sends artist and title only. Results are never applied without review, because a search for a remix returns the original. Text fields only: Apple's terms license its artwork and previews for promoting its store, so do not add them. Apple allows about 20 searches a minute. MusicBrainz asks for at most one a second and often answers 503, so that is retried once; it supplies no genre. Tests point `lookupSources` at a local fake.
+
+## Lyrics lookup
+
+"Find lyrics" in Details asks LRCLIB, a community database with an open API and no key, and sends the artist, the title and the track length only. It is a separate button from "Look up tags" so that nothing leaves the machine without a click. Lyrics are copyrighted: the lookup is for the person's own files, nothing is stored or cached on the server, and answers are shown for review. "Use lyrics" only fills the Lyrics box (written on "Save to file"); "Save timed (.lrc)" writes the sidecar, and the server refuses to overwrite one. Gotchas: answers are validated as text and size-limited like any outside data; `JSON` bodies are capped at 16 KB by default, so the tag save and the `.lrc` save pass their own larger limits (`TAG_BODY_LIMIT`, `LRC_BODY_LIMIT` in `server/app.ts`), without which a long lyric fails with "Request too large"; the result list is scrolled into view only after its slide-in animation finishes, because measuring during it is off by the slide distance. Tests point `lookupSources.lrclib` at a fake server and use invented lyrics only.
 
 ## yt-dlp config in the container
 

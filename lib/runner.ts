@@ -1,6 +1,7 @@
 // Browser-side client for the container API (server/index.ts).
 import type { HistoryEntry, HistoryOp, LinkInfo } from './history';
 import type { Sidecar } from './lyrics';
+import type { LyricsLookupResult } from './lyricsLookup';
 import type { LookupResult } from './lookup';
 import type { PartyCommand, PartyStatus } from './party';
 import type { Playlists } from './playlists';
@@ -289,3 +290,25 @@ export const convertStatus = (path: string) => convertCall(path, 'GET');
 export const cancelConvert = (path: string) => convertCall(path, 'DELETE').then(() => undefined);
 /** The converted copy, once it is done: a plain MP4 that supports seeking. */
 export const convertedUrl = (path: string) => `${mediaUrl(path)}&as=mp4`;
+
+/** Search LRCLIB for the lyrics of a song. `duration` (seconds) helps pick the right recording. */
+export const lookupLyrics = async (artist: string, title: string, duration?: number): Promise<LyricsLookupResult> => {
+  const res = await fetch('/api/lyrics-lookup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ artist, title, duration }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
+};
+
+/** Save timed lyrics as the `.lrc` file beside a track. Fails if one is already there. */
+export const saveLrc = async (path: string, lrc: string): Promise<void> => {
+  const res = await fetch(`/api/lyrics?path=${encodeURIComponent(path)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lrc }),
+  });
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
+};

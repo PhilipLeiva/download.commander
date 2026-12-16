@@ -10,6 +10,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Runs that use cookies.txt no longer end in a Python traceback ("Read-only file system"): each run uses a temporary copy of the file.
 
 ### Added
+- "Find lyrics" in the player's Details panel searches LRCLIB by artist, title and track length. "Use lyrics" fills the lyrics box for review, and "Save timed (.lrc)" writes the timed version beside the track so the player follows along.
 - Listener page: a settings button opens a panel with Keep screen on, Colours from the cover, Reduce motion and "Forget my nickname and settings". All kept on the listener's device.
 - Container: delete a downloaded file from the file list. It is moved to a `.trash` folder (not erased) and leaves every playlist.
 - Player: "Change cover" in Details puts a JPEG or PNG into an audio file's tags.

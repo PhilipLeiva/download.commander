@@ -16,11 +16,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { runBackup } from './backup.ts';
 import { argValues, buildYtDlpArgs } from '../lib/args.ts';
-import { SIDECAR_EXTENSIONS, SIDECAR_MAX_BYTES, type Sidecar } from '../lib/lyrics.ts';
+import { isTimed, parseLrc, SIDECAR_EXTENSIONS, SIDECAR_MAX_BYTES, type Sidecar } from '../lib/lyrics.ts';
 import { applyOp, parseHistory, parseOp, type HistoryEntry } from '../lib/history.ts';
 import { isVideo, mediaType } from '../lib/media.ts';
 import { NOTES_MAX_CHARS, type Notes } from '../lib/notes.ts';
@@ -40,12 +40,18 @@ import {
   writeTags,
 } from './tags.ts';
 import { DEFAULT_SOURCES, lookup, parseLookup, type LookupSources } from './lookup.ts';
+import { lookupLyrics, parseLyricsLookup } from './lyricsLookup.ts';
 import { lookupLink } from './linkinfo.ts';
 import { readBytes, readJson } from './json.ts';
 import { createParty } from './party.ts';
 import { createSchedule, MAX_AHEAD_MS } from './schedule.ts';
 import { createListenServer, createStation } from './stream.ts';
 import { parseRunRequest, type RunRequest } from './validate.ts';
+
+/** Lyrics make a tag save much larger than the other tags: 20,000 characters, each up to six bytes once JSON-escaped. */
+const TAG_BODY_LIMIT = 160 * 1024;
+/** A .lrc file of up to SIDECAR_MAX_BYTES, with its line breaks escaped. */
+const LRC_BODY_LIMIT = SIDECAR_MAX_BYTES * 2 + 1024;
 
 export interface ServerConfig {
   port: number;
@@ -889,7 +895,7 @@ export const createApp = (cfg: ServerConfig): App => {
         return send(res, 415, { error: 'Content-Type must be application/json' });
       let changes;
       try {
-        changes = parseTagChanges(await readJson(req));
+        changes = parseTagChanges(await readJson(req, TAG_BODY_LIMIT));
       } catch (e) {
         return send(res, 400, { error: (e as Error).message });
       }
@@ -934,6 +940,55 @@ export const createApp = (cfg: ServerConfig): App => {
 
   // ---- tag lookup ----
   const lookups: number[] = [];
+  /** Shared by every lookup that leaves this machine. Apple allows about 20 searches a minute. */
+  const tooManyLookups = () => {
+    const now = Date.now();
+    while (lookups.length && now - lookups[0] > 60_000) lookups.shift();
+    if (lookups.length >= 15) return true;
+    lookups.push(now);
+    return false;
+  };
+
+  /** POST /api/lyrics-lookup: lyrics for an artist and title from LRCLIB. JSON only, like the tag lookup. */
+  const handleLyricsLookup = async (req: IncomingMessage, res: ServerResponse) => {
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
+      return send(res, 415, { error: 'Content-Type must be application/json' });
+    let query;
+    try {
+      query = parseLyricsLookup(await readJson(req));
+    } catch (e) {
+      return send(res, 400, { error: (e as Error).message });
+    }
+    if (tooManyLookups()) return send(res, 429, { error: 'Too many lookups. Wait a minute.' });
+    return send(res, 200, await lookupLyrics(cfg.lookupSources.lrclib, query.artist, query.title, query.duration));
+  };
+
+  /** POST /api/lyrics?path=: write `{ lrc }` as the .lrc file beside a media file. It never replaces a file. */
+  const handleSaveLrc = async (req: IncomingMessage, res: ServerResponse, rel: string) => {
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
+      return send(res, 415, { error: 'Content-Type must be application/json' });
+    if (!mediaType(rel)) return send(res, 415, { error: 'Not a playable media file' });
+    const found = await resolveInside(rel);
+    if (!found) return send(res, 404, { error: 'Not found' });
+    let lrc: unknown;
+    try {
+      lrc = ((await readJson(req, LRC_BODY_LIMIT)) as { lrc?: unknown } | null)?.lrc;
+    } catch (e) {
+      return send(res, 400, { error: (e as Error).message });
+    }
+    if (typeof lrc !== 'string' || lrc.includes('\0') || Buffer.byteLength(lrc) > SIDECAR_MAX_BYTES || !isTimed(parseLrc(lrc))) {
+      return send(res, 400, { error: 'Not a timed lyrics file' });
+    }
+    const name = `${basename(found.real, extname(found.real))}.lrc`;
+    try {
+      await writeFile(join(dirname(found.real), name), `${lrc.replace(/\r\n?/g, '\n').trim()}\n`, { flag: 'wx' }); // wx: fail if it exists
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'EEXIST') return send(res, 409, { error: `${name} already exists beside this file` });
+      console.error('Save lrc:', (e as Error).message);
+      return send(res, 500, { error: 'Could not save the lyrics file' });
+    }
+    return send(res, 201, { name });
+  };
 
   /** POST /api/lookup. A POST with JSON, so another site cannot make the browser send searches. */
   const handleLookup = async (req: IncomingMessage, res: ServerResponse) => {
@@ -945,11 +1000,7 @@ export const createApp = (cfg: ServerConfig): App => {
     } catch (e) {
       return send(res, 400, { error: (e as Error).message });
     }
-    // Apple allows about 20 searches a minute.
-    const now = Date.now();
-    while (lookups.length && now - lookups[0] > 60_000) lookups.shift();
-    if (lookups.length >= 15) return send(res, 429, { error: 'Too many lookups. Wait a minute.' });
-    lookups.push(now);
+    if (tooManyLookups()) return send(res, 429, { error: 'Too many lookups. Wait a minute.' });
     return send(res, 200, await lookup(cfg.lookupSources, query.artist, query.title));
   };
 
@@ -1111,6 +1162,10 @@ export const createApp = (cfg: ServerConfig): App => {
     if (path === '/api/stream' && (method === 'GET' || method === 'POST')) return await handleStream(req, res);
     if (path === '/api/party' && (method === 'GET' || method === 'POST')) return await handleParty(req, res);
     if (path === '/api/backup' && method === 'POST') return await handleBackup(req, res);
+    if (path === '/api/lyrics-lookup' && method === 'POST') return await handleLyricsLookup(req, res);
+    if (path === '/api/lyrics' && method === 'POST') {
+      return await handleSaveLrc(req, res, new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '');
+    }
     if (path === '/api/lyrics' && method === 'GET') {
       return await handleSidecar(res, new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '');
     }
