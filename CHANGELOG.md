@@ -4,6 +4,9 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Changed
+- Run panel: when a download fails with "Video unavailable" or a sign-in error, it suggests using a signed-in `cookies.txt`.
+
 ### Added
 - Listener page: join while the stream is off and it starts by itself when you go live; it reconnects after a dropped connection; shows elapsed and remaining time of the track.
 - Live stream: tracks are loudness-matched so volume does not jump between them.
