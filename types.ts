@@ -46,6 +46,8 @@ export const THEMES: Theme[] = ['system', 'vivid', 'dark'];
 /** Everything the user can configure in the UI (persisted in the browser). */
 export interface AppConfig extends CommandConfig {
   apiKey: string;
+  /** Remember the links used (and what the site says about them). Off: nothing new is recorded. */
+  keepHistory: boolean;
   theme: Theme;
 }
 

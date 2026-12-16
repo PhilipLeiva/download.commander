@@ -360,7 +360,7 @@ describe('more options', () => {
     render(<App />);
     await user.type(screen.getByLabelText('Media URL'), 'https://example.com/v');
     await user.click(screen.getByRole('button', { name: /Copy Command/ }));
-    expect(screen.getByText(/Recent \(1\)/)).toBeTruthy();
+    expect(screen.getByText(/History \(1\)/)).toBeTruthy();
   });
 });
 

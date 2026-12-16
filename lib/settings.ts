@@ -47,6 +47,7 @@ export const defaultConfig = (os: OS, terminal: WindowsTerminal): AppConfig => (
   ...DEFAULT_EXTRAS,
   hasConfirmedInstall: false,
   apiKey: '',
+  keepHistory: true,
   theme: 'system',
 });
 

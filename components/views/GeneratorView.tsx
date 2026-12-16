@@ -5,9 +5,11 @@ import type { AppConfig } from '../../types';
 import AdvancedOptions from '../AdvancedOptions';
 import Checkbox from '../Checkbox';
 import HistoryPanel from '../HistoryPanel';
+import LinkCheck from '../LinkCheck';
 import { useHistory } from '../../hooks/useHistory';
 import type { Player } from '../../hooks/usePlayer';
 import { buildYtDlpCommand } from '../../lib/commands';
+import { snapshotOf, type HistoryEntry, type LinkInfo } from '../../lib/history';
 import ModeNotice from '../ModeNotice';
 import RunPanel from '../RunPanel';
 import type { Health } from '../../lib/runner';
@@ -30,7 +32,19 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [isShimmering, setIsShimmering] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
-  const { history, record, clear } = useHistory();
+  const server = Boolean(health?.ok && health.loggedIn);
+  const { history, error: historyError, record, setInfo, pin, remove, clear } = useHistory(server, config.keepHistory);
+  /** What a check just found, until the link changes. History supplies what was found before. */
+  const [checked, setChecked] = useState<{ url: string; info: LinkInfo } | null>(null);
+  const url = config.url.trim();
+  const known = checked?.url === url ? checked.info : history.find((e) => e.url === url && e.info)?.info;
+  const options = () => snapshotOf(config as unknown as Record<string, unknown>);
+  const save = (command: string, via: HistoryEntry['via']) => record(config.url, command, via, { info: known, options: options() });
+  /** Put back the link and the options it was used with. The settings that are not about the link stay as they are. */
+  const reuse = (e: HistoryEntry) => {
+    updateConfig('url', e.url);
+    for (const [key, value] of Object.entries(e.options ?? {})) updateConfig(key as keyof AppConfig, value as never);
+  };
 
   const handlePaste = async () => {
     try {
@@ -152,6 +166,17 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
           </div>
         </div>
 
+        <LinkCheck
+          url={config.url}
+          enabled={server}
+          cookies={Boolean(health?.cookiesFile)}
+          known={known}
+          onInfo={(u, info) => {
+            setChecked({ url: u, info });
+            setInfo(u, info);
+          }}
+        />
+
         {/* Mode Toggles */}
         <div className="grid grid-cols-1 gap-4">
           <div
@@ -215,7 +240,7 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
         <section>
           <ModeNotice health={health} />
           <div className="relative group">
-            <TerminalOutput config={config} os={os} winTerminal={terminal} onCopy={(c) => record(config.url, c, 'copy')} />
+            <TerminalOutput config={config} os={os} winTerminal={terminal} onCopy={(c) => save(c, 'copy')} />
             <div className="absolute top-2 right-2 text-slate-400 opacity-50 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
               <div
                 className="relative group/tooltip rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
@@ -235,9 +260,18 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
             health={health}
             reload={reloadHealth}
             player={player}
-            onRun={() => record(config.url, buildYtDlpCommand(config, os, terminal), 'run')}
+            onRun={() => save(buildYtDlpCommand(config, os, terminal), 'run')}
           />
-          <HistoryPanel history={history} onUse={(u) => updateConfig('url', u)} onClear={clear} />
+          <HistoryPanel
+            history={history}
+            where={server ? 'container' : 'browser'}
+            keep={config.keepHistory}
+            error={historyError}
+            onUse={reuse}
+            onPin={pin}
+            onRemove={remove}
+            onClear={clear}
+          />
         </section>
       </div>
     </div>

@@ -1,4 +1,5 @@
 // Browser-side client for the container API (server/index.ts).
+import type { HistoryEntry, HistoryOp, LinkInfo } from './history';
 import type { Sidecar } from './lyrics';
 import type { LookupResult } from './lookup';
 import type { PartyCommand, PartyStatus } from './party';
@@ -150,6 +151,33 @@ export const getJob = async (id: string): Promise<{ lines: string[]; files: stri
   const res = await fetch(`/api/jobs/${id}`);
   const data = res.ok ? ((await res.json()) as { lines?: string[]; files?: string[] }) : {};
   return { lines: data.lines ?? [], files: data.files ?? [] };
+};
+
+export const getHistory = async (): Promise<HistoryEntry[]> => {
+  const res = await fetch('/api/history');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return Array.isArray(data.entries) ? data.entries : [];
+};
+
+/** The server applies the change to its own copy and answers with the whole list. */
+export const sendHistoryOp = async (op: HistoryOp): Promise<HistoryEntry[]> => {
+  const res = await fetch('/api/history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(op) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return Array.isArray(data.entries) ? data.entries : [];
+};
+
+/** Ask the container what a link is. Nothing is downloaded. */
+export const checkLink = async (url: string, useCookiesFile = false): Promise<LinkInfo> => {
+  const res = await fetch('/api/linkinfo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url, useCookiesFile }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
 };
 
 export const getPlaylists = async (): Promise<Playlists> => {

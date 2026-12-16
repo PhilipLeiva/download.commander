@@ -21,12 +21,14 @@ import { basename, dirname, extname, join, normalize, relative, resolve, sep } f
 import { runBackup } from './backup.ts';
 import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { SIDECAR_EXTENSIONS, SIDECAR_MAX_BYTES, type Sidecar } from '../lib/lyrics.ts';
+import { applyOp, parseHistory, parseOp, type HistoryEntry } from '../lib/history.ts';
 import { mediaType } from '../lib/media.ts';
 import { NOTES_MAX_CHARS, type Notes } from '../lib/notes.ts';
 import { isLink, isPublicLink, cleanLine, REQUEST_MAX } from '../lib/party.ts';
 import { addToPlaylist, parsePlaylists, PLAYLISTS_MAX_CHARS, type Playlist, type Playlists } from '../lib/playlists.ts';
 import { EDIT_PREFIX, parseTagChanges, readArtwork, readDuration, readInfo, TagError, writeTags } from './tags.ts';
 import { DEFAULT_SOURCES, lookup, parseLookup, type LookupSources } from './lookup.ts';
+import { lookupLink } from './linkinfo.ts';
 import { readJson } from './json.ts';
 import { createParty } from './party.ts';
 import { createSchedule, MAX_AHEAD_MS } from './schedule.ts';
@@ -842,6 +844,79 @@ export const createApp = (cfg: ServerConfig): App => {
     return send(res, 200, await lookup(cfg.lookupSources, query.artist, query.title));
   };
 
+  // ---- saved history and link check ----
+  const historyFile = cfg.dataDir ? join(cfg.dataDir, 'history.json') : '';
+  /** Throws if the file exists but cannot be read, so that it is never overwritten with an empty list. */
+  const readHistory = (): HistoryEntry[] =>
+    existsSync(historyFile) ? parseHistory(JSON.parse(readFileSync(historyFile, 'utf8')) as unknown) : [];
+
+  /** GET: the list. POST one change (`add`, `info`, `pin`, `remove`, `clear`); the server applies it to its own copy. */
+  const handleHistory = async (req: IncomingMessage, res: ServerResponse) => {
+    if (!historyFile) return send(res, 404, { error: 'No data folder to keep history in' });
+    if (req.method === 'GET') return send(res, 200, { entries: readHistory() });
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
+      return send(res, 415, { error: 'Content-Type must be application/json' });
+    let op;
+    try {
+      op = parseOp(await readJson(req, 64 * 1024));
+    } catch (e) {
+      return send(res, 400, { error: (e as Error).message });
+    }
+    if (!op) return send(res, 400, { error: 'Invalid change' });
+    // No await between reading and writing: two changes cannot interleave.
+    const entries = applyOp(readHistory(), op);
+    mkdirSync(cfg.dataDir, { recursive: true });
+    writeFileSync(`${historyFile}.tmp`, JSON.stringify(entries));
+    renameSync(`${historyFile}.tmp`, historyFile);
+    return send(res, 200, { entries });
+  };
+
+  const webLink = (value: unknown): string | undefined => {
+    try {
+      const parsed = new URL(String(value ?? ''));
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const checks: number[] = [];
+  let checking = 0;
+  /** POST `{ url, useCookiesFile? }`: what the site says the link is. Starts no download. */
+  const handleLinkInfo = async (req: IncomingMessage, res: ServerResponse) => {
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
+      return send(res, 415, { error: 'Content-Type must be application/json' });
+    let body: { url?: unknown; useCookiesFile?: unknown } | null;
+    try {
+      body = (await readJson(req, 8 * 1024)) as { url?: unknown; useCookiesFile?: unknown } | null;
+    } catch (e) {
+      return send(res, 400, { error: (e as Error).message });
+    }
+    const url = webLink(body?.url);
+    if (!url) return send(res, 400, { error: 'Enter a web link (http or https).' });
+    const useCookies = body?.useCookiesFile === true;
+    if (useCookies && !(cfg.cookiesFile && existsSync(cfg.cookiesFile)))
+      return send(res, 400, { error: 'No cookies file is mounted in the container' });
+    const now = Date.now();
+    while (checks.length && now - checks[0] > 60_000) checks.shift();
+    if (checks.length >= 20 || checking >= 2) return send(res, 429, { error: 'Too many checks. Wait a moment.' });
+    checks.push(now);
+    checking += 1;
+    // yt-dlp may rewrite the cookie file it is given, and the mount is read-only: work on a private copy.
+    const copy = useCookies ? join(tmpdir(), `dlc-cookies-${randomUUID()}.txt`) : undefined;
+    try {
+      if (copy) {
+        copyFileSync(cfg.cookiesFile, copy);
+        chmodSync(copy, 0o600);
+      }
+      return send(res, 200, await lookupLink({ bin: cfg.ytDlpBin, prefix: cfg.ytDlpPrefix, url, cookiesFile: copy }));
+    } catch (e) {
+      return send(res, 502, { error: (e as Error).message });
+    } finally {
+      checking -= 1;
+      if (copy) rmSync(copy, { force: true });
+    }
+  };
+
   // ---- backup ----
   let backingUp = false;
 
@@ -931,6 +1006,8 @@ export const createApp = (cfg: ServerConfig): App => {
       return await handleSidecar(res, new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '');
     }
     if (path === '/api/lookup' && method === 'POST') return await handleLookup(req, res);
+    if (path === '/api/history' && (method === 'GET' || method === 'POST')) return await handleHistory(req, res);
+    if (path === '/api/linkinfo' && method === 'POST') return await handleLinkInfo(req, res);
     if (path === '/api/jobs' && method === 'GET') return send(res, 200, [...jobs.values()].map(summary).reverse());
     if (path === '/api/jobs' && method === 'POST') {
       if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
