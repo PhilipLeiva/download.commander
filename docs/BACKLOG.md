@@ -133,7 +133,7 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 to #53 and #56 are
 
 | # | Item | Size | Notes |
 |---|------|------|-------|
-| 69 | ✅ Lyrics with a language code, and lyrics from `.lrc` files | M | Done: lyrics stored the iTunes way (`lyrics-eng` and other `USLT` languages) are now read, and saving replaces that frame instead of adding a second one. `GET /api/lyrics` returns the `.lrc` (or `.srt`/`.vtt`, audio only) that shares the track's name; the Lyrics panel follows timed lines, jumps on click, and offers "Save into the file" to put the words in the tag. Not built: `SYLT` (timed lyrics inside the file), choosing among several languages, editing timings. |
+| 80 | ✅ Lyrics with a language code, and lyrics from `.lrc` files | M | Done: lyrics stored the iTunes way (`lyrics-eng` and other `USLT` languages) are now read, and saving replaces that frame instead of adding a second one. `GET /api/lyrics` returns the `.lrc` (or `.srt`/`.vtt`, audio only) that shares the track's name; the Lyrics panel follows timed lines, jumps on click, and offers "Save into the file" to put the words in the tag. Not built: `SYLT` (timed lyrics inside the file), choosing among several languages, editing timings. |
 | 68 | ✅ Lyrics in file metadata, with an option to show them | M | Done: a multi-line `lyrics` tag (up to 20,000 characters) is read and written like the other tags (ID3 USLT, m4a, FLAC and Ogg/Opus comments) from a text box in Details. A Lyrics tab and button appear in the player only for a track that has lyrics, and an opt-in checkbox ("Open lyrics when a track has them") opens the panel by itself. Not built: synced (timed) lyrics, a lyrics lookup, lyrics on the live listener page. |
 
 ## P2: live listener experience
