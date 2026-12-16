@@ -9,6 +9,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Runs that use cookies.txt no longer end in a Python traceback ("Read-only file system"): each run uses a temporary copy of the file.
 
 ### Added
+- Lyrics in Arabic, Hebrew and other right-to-left languages are right-aligned line by line, in the player and in the Details box; lyrics with Windows line breaks no longer show stray gaps.
 - Container: "Check link" shows the title, uploader and length (or item count) of a link before downloading.
 - Saved history: pin links to keep them, see their titles, restore the options they were used with, remove entries; with the container it is shared across devices. New "Keep history" setting (Settings tab).
 - Live stream: plan a start time. The listener page counts down and the stream starts by itself, also after a restart of the container.

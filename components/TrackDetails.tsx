@@ -109,6 +109,7 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
             onChange={(e) => setEdits((prev) => ({ ...prev, lyrics: e.target.value }))}
             maxLength={maxLength('lyrics')}
             rows={5}
+            dir="auto"
             placeholder="Paste the words here. One line per line."
             className={`w-full min-w-0 resize-y rounded-xl border bg-white/5 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 transition focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${'lyrics' in changes ? 'border-emerald-500/60' : 'border-transparent hover:border-white/10'}`}
           />
