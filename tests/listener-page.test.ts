@@ -443,6 +443,21 @@ describe('listener page, quality', () => {
     expect(playing()).not.toContain('64');
   });
 
+  it('connects again when the connection ends, but stays off when the listener paused it elsewhere', async () => {
+    await listen();
+    const ended = vi.spyOn(audio(), 'ended', 'get').mockReturnValue(true);
+    hear('pause'); // browsers send both, in this order
+    hear('ended');
+    expect(text('msg')).toBe('Reconnecting...');
+    ended.mockReturnValue(false);
+    await pass(1000);
+    expect(playing()).toBe('.mp3');
+    hear('playing');
+    hear('pause'); // lock screen, headphones
+    await pass(15_000);
+    expect(audio().getAttribute('src')).toBeNull();
+  });
+
   it('goes up at a new track after a calm spell if there is room, and waits longer after a try that failed', async () => {
     await listen();
     const sink = async () => {

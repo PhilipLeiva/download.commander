@@ -6,7 +6,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 
 ### Fixed
 - Live stream: music was sent slightly slower than it plays (about 6% on Docker Desktop, plus a moment per track), so every listener's player ran dry after a minute or so. It now keeps to the clock, and listeners have 8 seconds in hand instead of 4. A skip is heard that much later.
-- Listener page: High starts in under a second instead of almost five; the automatic reconnect after the music stops can no longer be cancelled by accident; the title changes when the song is heard; "Forget my nickname" now really forgets the nickname.
+- Listener page: High starts in under a second instead of almost five; the automatic reconnect after the music stops can no longer be cancelled by accident; listeners stay on when the host starts another playlist; the title changes when the song is heard; "Forget my nickname" now really forgets the nickname.
 - Listener page: tapping a reaction twice quickly no longer zooms the page on iPhone (`touch-action: manipulation`; pinch zoom still works).
 - YouTube "This content isn't available, try again later" (rate limit) on big batches: container downloads now wait 5-10 seconds between videos and 1 second between requests, set in `yt-dlp.conf`.
 - Runs that use cookies.txt no longer end in a Python traceback ("Read-only file system"): each run uses a temporary copy of the file.
