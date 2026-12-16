@@ -269,7 +269,7 @@ Env vars: `PORT` (8080), `HOST`, `DOWNLOAD_DIR`, `STATIC_DIR`, `YTDLP_BIN`, `MAX
 
 ## Tag lookup
 
-Runs on the server, only when the button is pressed, and sends artist and title only. Results are never applied without review, because a search for a remix returns the original. Text fields only: Apple's terms license its artwork and previews for promoting its store, so do not add them. Apple allows about 20 searches a minute. MusicBrainz asks for at most one a second and often answers 503, so that is retried once; it supplies no genre. Tests point `lookupSources` at a local fake.
+Runs on the server, only when the button is pressed, and sends artist and title only. Result cards have `dir="auto"` (as the lyrics results do), so an Arabic or Hebrew match is right-aligned with its button on the left, while a Latin transliteration from Apple in the same list is not. Results are never applied without review, because a search for a remix returns the original. Text fields only: Apple's terms license its artwork and previews for promoting its store, so do not add them. Apple allows about 20 searches a minute. MusicBrainz asks for at most one a second and often answers 503, so that is retried once; it supplies no genre. Tests point `lookupSources` at a local fake.
 
 ## Lyrics lookup
 
