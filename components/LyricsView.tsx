@@ -14,29 +14,48 @@ interface Props {
   message: { text: string; ok: boolean } | null;
 }
 
+/** After the listener scrolls by hand, the list stays where they put it this long before following the music again. */
+const FOLLOW_PAUSE_MS = 6000;
+
 const BOX =
   'panel-scroll min-h-0 overflow-y-auto overscroll-contain px-5 pb-3 text-base leading-relaxed focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40';
 
 /** The words of the current track as text (never markup). Timed lines follow the music and can be clicked to jump there. */
 const LyricsView: React.FC<Props> = ({ words, time, onSeek, auto, onAuto, onSave, saving, message }) => {
   const current = useRef<HTMLButtonElement | null>(null);
+  const heldUntil = useRef(0);
+  const hold = () => {
+    heldUntil.current = Date.now() + FOLLOW_PAUSE_MS;
+  };
   const at = words.timed ? activeLine(words.timed, time) : -1;
   useEffect(() => {
-    // Not scrollIntoView on the whole page: only the lyrics box moves. Missing in some test environments.
+    if (Date.now() < heldUntil.current) return; // reading ahead or back: leave it alone
+    // `scrollIntoView` is missing in some test environments.
     current.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   }, [at]);
 
   return (
     <div className="flex flex-col min-h-0">
       {words.timed ? (
-        <div tabIndex={0} aria-label="Lyrics" className={`${BOX} space-y-0.5`}>
+        <div
+          tabIndex={0}
+          aria-label="Lyrics"
+          onWheel={hold}
+          onTouchMove={hold}
+          onKeyDown={hold}
+          onPointerDown={hold}
+          className={`${BOX} space-y-0.5`}
+        >
           {words.timed.map((line, i) => (
             <button
               key={i}
               ref={i === at ? current : undefined}
               type="button"
               aria-current={i === at ? 'true' : undefined}
-              onClick={() => onSeek(line.time ?? 0)}
+              onClick={() => {
+                heldUntil.current = 0; // jumping to a line means: follow from there
+                onSeek(line.time ?? 0);
+              }}
               className={`block w-full rounded-lg px-2 py-1 text-left break-words cursor-pointer transition-colors hover:bg-white/5 ${i === at ? 'font-semibold text-white' : 'text-slate-400'}`}
             >
               {line.text}
