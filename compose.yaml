@@ -5,7 +5,7 @@
 # Update yt-dlp: npm run docker:update
 services:
   app:
-    image: dl-commander
+    image: housecast
     build:
       context: .
       args:
@@ -57,7 +57,7 @@ services:
 
   # Relays the live stream. Reachable only by the app above.
   icecast:
-    image: dl-commander-icecast
+    image: housecast-icecast
     build: ./icecast
     environment:
       SOURCE_PASSWORD: ${STREAM_SOURCE_PASSWORD:-internal-source}

@@ -12,5 +12,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: docker build --no-cache --build-arg YTDLP_VERSION=latest -t dl-commander .
-      - run: docker run --rm --entrypoint yt-dlp dl-commander --version
+      - run: docker build --no-cache --build-arg YTDLP_VERSION=latest -t housecast .
+      - run: docker run --rm --entrypoint yt-dlp housecast --version
