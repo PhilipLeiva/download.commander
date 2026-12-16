@@ -138,7 +138,7 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 to #53 and #56 are
 
 ## P2: live listener experience
 
-Ideas for friends listening together, in the order to build them. #69 to #72 are done; #73 to #82 are not started. Limits: listeners are within a few seconds of each other but not frame-exact (each browser buffers differently), and reactions, nicknames, chat and requests need a small realtime channel on the sign-in-free listener port, so each needs rate limits and text written only with `textContent`.
+Ideas for friends listening together, in the order to build them. #69 to #73 and #79 are done; the rest of #74 to #82 are not started. Limits: listeners are within a few seconds of each other but not frame-exact (each browser buffers differently), and reactions, nicknames, chat and requests need a small realtime channel on the sign-in-free listener port, so each needs rate limits and text written only with `textContent`.
 
 | # | Item | Size | Notes |
 |---|------|------|-------|
@@ -152,7 +152,7 @@ Ideas for friends listening together, in the order to build them. #69 to #72 are
 | 76 | Listener page: short chat and shout-outs | M | One-line messages to everyone, rate limited, optional. |
 | 77 | Listener requests | M | Friends send a song link or title; the host approves in the Party tab and it downloads into the playlist. |
 | 78 | Listener page: recently played and up next | M | The "what was that song?" list; host can hide up next. |
-| 79 | Listener page: colours from the cover art | S | Tint the background from the artwork. |
+| 79 | ✅ Listener page: colours from the cover art | S | Done: dominant hue of the cover (24x24 canvas) tints the background and soft text; grey or missing art keeps the default purple. Not built: a transition between tints, tinting the play button. |
 | 80 | Live stream: scheduled start with countdown | M | Host sets a time; the page counts down and the stream starts itself. |
 | 81 | ✅ Listen link: generic preview in group chats | S | Done: Open Graph tags that say "Live Radio" only, with no track data, image or `og:url` because the link is the secret. |
 | 82 | Party tab: see who is listening | S | Nicknames and join times for the host. Needs #75. |

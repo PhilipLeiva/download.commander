@@ -10,6 +10,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ### Added
 - Lyrics next to a track: a same-named `.lrc` file (or captions for audio) shows in the Lyrics tab with the current line highlighted; click a line to jump there, or save the words into the file.
 - Lyrics saved by iTunes and other taggers with a language code are now shown, and editing them replaces them rather than adding a duplicate.
+- Listener page: the background and soft text take their colour from the cover art of the track on now.
 - Listener page: a generic link preview ("Live Radio") for group chats, with no track details.
 - Listener page: play and pause from the phone's lock screen, picks the stream back up when you return to the page, and an optional "Keep screen on" while listening.
 - Listener page: shows artist, album and release date, and a Lyrics button when the track has lyrics.
