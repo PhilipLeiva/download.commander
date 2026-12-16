@@ -4,6 +4,7 @@ import { BROWSERS, DEFAULT_OUTPUT_TEMPLATE, getDefaultsForOS, type OS, type Wind
 import { DEFAULT_EXTRAS } from './args';
 import { PLAYLIST_MODES, THEMES, VIDEO_CONTAINERS, VIDEO_QUALITIES, type AppConfig, type PathSettings, type Theme } from '../types';
 
+// Stored names keep `dl-commander`, the app's name before Housecast: changing them would lose people's saved data.
 export const STORAGE_KEY = 'dl-commander-config';
 export const API_KEY_STORAGE_KEY = 'dl-commander-api-key';
 const LEGACY_OS_KEY = 'dl-commander-os';
@@ -178,7 +179,7 @@ export const exportSettings = (s: Settings): string => {
 /** Apply an exported file on top of the current settings. Throws Error with a readable message on bad input. */
 export const importSettings = (text: string, current: Settings): Settings => {
   const raw = safeParse(text);
-  if (!isRecord(raw) || raw.format !== EXPORT_FORMAT) throw new Error('This is not a Download Commander settings file.');
+  if (!isRecord(raw) || raw.format !== EXPORT_FORMAT) throw new Error('This is not a Housecast settings file.');
   const os = pickOS(raw.os, current.os);
   const terminal = pickTerminal(raw.terminal);
   const defaults = { ...defaultConfig(os, terminal), url: current.config.url, apiKey: current.config.apiKey };

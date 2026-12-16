@@ -1,18 +1,18 @@
 <div align="center">
   <br />
-  <h1 align="center">Download Commander 🚀</h1>
+  <h1 align="center">Housecast 🚀</h1>
   <p align="center">
     An intelligent web app for generating precise <code>yt-dlp</code> and <code>ffmpeg</code> commands.
   </p>
   <br />
 </div>
 <p align="center">
-  <img src="docs/screenshot.png" alt="Download Commander Screenshot" width="700">
+  <img src="docs/screenshot.png" alt="Housecast Screenshot" width="700">
 </p>
 
 ## 📋 Table of Contents
 
-* [Why Download Commander?](#why-download-commander)
+* [Why Housecast?](#why-housecast)
 * [Key Features](#-key-features)
 * [Responsible use](#️-responsible-use)
 * [Roadmap](#️-roadmap)
@@ -24,15 +24,15 @@
 
 ## ⚖️ Responsible use
 
-Download Commander is a command builder. It writes a `yt-dlp` command for you to review and run; it does not download anything itself, and this project does not host, store or distribute any media or any copy of `yt-dlp`. Use it only for content you have the right to download: your own uploads, public-domain or Creative Commons material, or material the law and the site's terms allow you to save. What you download and how you use it is your responsibility. This is an independent project, not affiliated with `yt-dlp`, YouTube or any other site, provided as is with no warranty (see [LICENSE](LICENSE)). Why the project is shaped this way, and what it will not become, is in [docs/POSITIONING.md](docs/POSITIONING.md).
+Housecast is a command builder. It writes a `yt-dlp` command for you to review and run; it does not download anything itself, and this project does not host, store or distribute any media or any copy of `yt-dlp`. Use it only for content you have the right to download: your own uploads, public-domain or Creative Commons material, or material the law and the site's terms allow you to save. What you download and how you use it is your responsibility. This is an independent project, not affiliated with `yt-dlp`, YouTube or any other site, provided as is with no warranty (see [LICENSE](LICENSE)). Why the project is shaped this way, and what it will not become, is in [docs/POSITIONING.md](docs/POSITIONING.md).
 
-## 🤔 Why Download Commander?
+## 🤔 Why Housecast?
 
-`yt-dlp` is an incredibly powerful tool for downloading media, but mastering its vast number of command-line options can be complex and time-consuming. **Download Commander** demystifies this process with a user-friendly web interface.
+`yt-dlp` is an incredibly powerful tool for downloading media, but mastering its vast number of command-line options can be complex and time-consuming. **Housecast** demystifies this process with a user-friendly web interface.
 
 This app empowers you to visually configure download settings and instantly generates the precise `yt-dlp` command you need. It also features an **AI Metadata Assistant**, powered by the Gemini API, to automatically fetch and tag your media files, and it even generates the `ffmpeg` command to apply them.
 
-Built with React and Vite, Download Commander is a modern tool designed to streamline your entire media downloading workflow.
+Built with React and Vite, Housecast is a modern tool designed to streamline your entire media downloading workflow.
 
 ## ✨ Key Features
 
@@ -51,7 +51,7 @@ Built with React and Vite, Download Commander is a modern tool designed to strea
 
 ## 🗺️ Roadmap
 
-Here are some of the planned features and improvements for future versions of Download Commander:
+Here are some of the planned features and improvements for future versions of Housecast:
 
 *   **Cross-Platform Desktop App with Tauri:** (decided against for now; see [docs/POSITIONING.md](docs/POSITIONING.md). The Docker setup covers running downloads locally.)
     *   Package the existing web application into a native desktop app for macOS, Windows, and Linux using Tauri.
@@ -119,16 +119,16 @@ The app fills the URL box from its own address, `http://localhost:8080/#url=<enc
 javascript:(()=>{window.open('http://localhost:8080/#url='+encodeURIComponent(location.href),'_blank','noopener')})()
 ```
 
-**Firefox extension** (`extension/`, Firefox 140 or newer): a toolbar button and `Alt+Shift+D` send the current page, and right-clicking a page, link, video or audio offers "Send to Download Commander". Set a different server address in the add-on's preferences. It reads a page's address only when you use it, and collects nothing.
+**Firefox extension** (`extension/`, Firefox 140 or newer): a toolbar button and `Alt+Shift+D` send the current page, and right-clicking a page, link, video or audio offers "Send to Housecast". Set a different server address in the add-on's preferences. It reads a page's address only when you use it, and collects nothing.
 
 * **Try it:** open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on" and pick `extension/manifest.json`. It is removed when Firefox restarts.
 * **Keep it:** regular Firefox installs only signed add-ons. Zip the folder, then submit it at [addons.mozilla.org/developers](https://addons.mozilla.org/developers/) as "On your own" (not listed publicly), download the signed `.xpi` and open it in Firefox.
 
 * **Bookmark instead:** the Help page also has a drag-to-bookmarks-bar button that works in any desktop browser (no install; sends the current page only).
-* **Install button:** save the signed file as `public/send-to-download-commander.xpi` and rebuild. The Help page then shows "Install extension" in Firefox.
+* **Install button:** save the signed file as `public/send-to-housecast.xpi` and rebuild. The Help page then shows "Install extension" in Firefox.
 
 ```powershell
-New-Item -ItemType Directory -Force dist-extension | Out-Null; Compress-Archive -Path extension\* -DestinationPath dist-extension\send-to-download-commander.zip -Force
+New-Item -ItemType Directory -Force dist-extension | Out-Null; Compress-Archive -Path extension\* -DestinationPath dist-extension\send-to-housecast.zip -Force
 ```
 
 ## 🛠️ Local Setup
