@@ -25,6 +25,11 @@ describe('tag input and cover art parsing', () => {
     }
     expect(() => parseTagChanges({ tags: { title: 'x'.repeat(1001) } })).toThrow();
   });
+  it('allows long multi-line lyrics and stores line breaks as \\n', () => {
+    expect(parseTagChanges({ tags: { lyrics: 'a\r\nb\rc\n' } })).toEqual({ lyrics: 'a\nb\nc' });
+    expect(parseTagChanges({ tags: { lyrics: 'x'.repeat(20000) } }).lyrics).toHaveLength(20000);
+    expect(() => parseTagChanges({ tags: { lyrics: 'x'.repeat(20001) } })).toThrow();
+  });
   it('reads an Ogg picture block and judges the type from the bytes', () => {
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
     const u32 = (n: number) => {
@@ -88,6 +93,18 @@ describe.skipIf(!hasFfmpeg)('tag endpoints with real ffmpeg', () => {
       }
       expect((await save(file, { genre: '' })).status).toBe(200);
       expect((await read(file)).tags.genre).toBeUndefined();
+    },
+    60_000,
+  );
+
+  it.each(['art.mp3', 'art.m4a', 'art.flac', 'art.opus', 'plain.opus'])(
+    'stores multi-line lyrics in %s, keeping its cover art, and removes them again',
+    async (file) => {
+      const lyrics = `Verse one, with = and ; and # and "quotes"\n\nÄ second verse\n${'la '.repeat(2000)}`.trim();
+      expect(await (await save(file, { lyrics })).json()).toMatchObject({ tags: { lyrics }, hasArtwork: file.startsWith('art') });
+      expect((await read(file)).tags.lyrics).toBe(lyrics);
+      expect((await save(file, { lyrics: '' })).status).toBe(200);
+      expect((await read(file)).tags.lyrics).toBeUndefined();
     },
     60_000,
   );

@@ -9,12 +9,17 @@ export const TAG_FIELDS = [
   { key: 'track', label: 'Track' },
   { key: 'composer', label: 'Composer' },
   { key: 'comment', label: 'Comment' },
+  { key: 'lyrics', label: 'Lyrics' },
 ] as const;
 
 export type TagKey = (typeof TAG_FIELDS)[number]['key'];
 export type Tags = Partial<Record<TagKey, string>>;
 
 export const MAX_TAG_LENGTH = 1000;
+/** Lyrics run to many lines, so they get a longer limit than the one-line tags. */
+export const MAX_LYRICS_LENGTH = 20000;
+
+export const maxLength = (key: TagKey): number => (key === 'lyrics' ? MAX_LYRICS_LENGTH : MAX_TAG_LENGTH);
 
 export interface MediaInfo {
   tags: Tags;

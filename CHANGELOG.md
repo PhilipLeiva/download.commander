@@ -5,6 +5,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ## [Unreleased]
 
 ### Added
+- Lyrics: a multi-line text box in the player's Details panel writes lyrics into the file's tags. Tracks that have lyrics get a Lyrics tab and button, and an opt-in checkbox opens them automatically.
 - Listener page shows the cover art of the track on now, is titled "Live Radio", and passes the cover to the phone's lock screen.
 - Container: broadcast a playlist as a live stream (Icecast) with a listen link to share; skip, stop, or replace the link.
 - Playlists with your own names: create, rename and delete them, add, remove and reorder files, play one, and export or import M3U8.
