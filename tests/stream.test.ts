@@ -76,6 +76,7 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
     for (const name of ['one.mp3', 'two.mp3'])
       spawnSync('ffmpeg', [
         ...['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=1'],
+        ...(name === 'one.mp3' ? ['-metadata', 'title=First song'] : []),
         ...['-metadata', 'artist=Ann', '-metadata', 'date=2020-05-01', '-metadata', 'lyrics=la la'],
         join(dir, name),
       ]);
@@ -105,7 +106,7 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
     const req = get(open + path, (res) => res.on('data', (d: Buffer) => (heard += d.length)));
     req.on('error', () => undefined);
     // one, the missing file skipped, two, then round to one again
-    await until(() => ice!.seen.titles.join(',').startsWith('one,two,one'));
+    await until(() => ice!.seen.titles.join(',').startsWith('Ann - First song,Ann - two,Ann - First song'));
     expect(ice.seen.auth).toBe(`Basic ${Buffer.from('source:pw').toString('base64')}`);
     await until(() => heard > 0);
     expect((await status()).listeners).toBe(1);
