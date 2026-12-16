@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LISTENER_PAGE } from '../server/listener-page';
 
 /** Runs the page's own script against stubbed answers, so a mistake in it shows up here and not on a phone. */
+let clocks: ReturnType<typeof setInterval>[] = [];
 const open = async (status: Record<string, unknown>) => {
+  clocks.forEach(clearInterval); // the page opened before this one would go on writing to the same document
+  clocks = [];
   document.documentElement.innerHTML = LISTENER_PAGE.replace(/<script>[\s\S]*<\/script>/, '').replace(
     /^<!doctype html>\s*<html[^>]*>/i,
     '',
@@ -15,7 +18,12 @@ const open = async (status: Record<string, unknown>) => {
       url.includes('.lyrics') ? new Response('la la\nla') : new Response(JSON.stringify(status), { status: 200 }),
     ),
   );
-  new Function(script)();
+  const page = (run: () => void, ms: number) => {
+    const id = setInterval(run, ms);
+    clocks.push(id);
+    return id;
+  };
+  new Function('setInterval', script)(page);
   await vi.waitFor(() => expect(document.getElementById('status')!.textContent).not.toBe('Checking...'));
 };
 const text = (id: string) => document.getElementById(id)!.textContent;
@@ -176,5 +184,32 @@ describe('listener page, together', () => {
     expect([floaters[0].querySelector('small')!.textContent, floaters[0].querySelector('b')]).toEqual(['<b>Ann</b>', null]);
     tell('error', {}); // the line dropped
     expect(buttons.every((b) => b.disabled)).toBe(true);
+  });
+});
+
+describe('listener page, songs and countdown', () => {
+  const songs = { recent: [{ title: 'Old <i>one</i>', artist: 'Ann', ago: 130 }], next: [{ title: 'Coming', artist: '' }] };
+
+  it('lists what was played and what is next', async () => {
+    await open({ live: true, name: 'Radio', title: 'Song', track: 1, listeners: 1, ...songs });
+    expect(document.querySelector('#played li')!.textContent).toBe('Ann \u2013 Old <i>one</i>2 min ago');
+    expect(document.querySelector('#up-next li')!.textContent).toBe('Coming');
+    expect(document.getElementById('countdown')!.hidden).toBe(true);
+    await open({ live: true, name: 'Radio', title: 'Song', track: 1, listeners: 1, recent: [], next: [] });
+    expect([document.getElementById('played')!.hidden, document.getElementById('up-next')!.hidden]).toEqual([true, true]);
+  });
+
+  it('counts down to a planned start, and back to plain off air without one', async () => {
+    await open({ live: false, name: '', title: '', listeners: 0, startsIn: 3 * 3600 + 65, ...songs, next: [] });
+    expect(document.getElementById('countdown')!.hidden).toBe(false);
+    expect(text('left')).toBe('3:01:05');
+    expect(text('when')).not.toBe('');
+    expect(text('title')).toContain('starts by itself');
+    expect(document.getElementById('played')!.hidden).toBe(false); // still there after the show
+    await open({ live: false, name: '', title: '', listeners: 0, startsIn: 2 * 86400 + 9 });
+    expect(text('left')).toBe('2 days 0:00:09');
+    await open({ live: false, name: '', title: '', listeners: 0, startsIn: null });
+    expect(document.getElementById('countdown')!.hidden).toBe(true);
+    expect(text('title')).toContain('The stream is off');
   });
 });
