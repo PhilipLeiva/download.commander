@@ -350,7 +350,8 @@ audio.addEventListener('waiting', async () => {
 audio.addEventListener('error', () => wanted && audio.getAttribute('src') && retry());
 audio.addEventListener('ended', () => wanted && retry());
 // Paused from outside the page (lock screen, headphones unplugged): the page follows, so the button tells the truth.
-audio.addEventListener('pause', () => { if (wanted && audio.getAttribute('src')) stop(''); });
+// Browsers also send this just before 'ended', when the connection closed: that one is for the reconnect.
+audio.addEventListener('pause', () => { if (wanted && !audio.ended && audio.getAttribute('src')) stop(''); });
 if (navigator.mediaSession) {
   const handlers = { play: () => { if (!wanted) start(); }, pause: () => { if (wanted) stop(''); }, stop: () => { if (wanted) stop(''); } };
   for (const [action, handler] of Object.entries(handlers)) {
