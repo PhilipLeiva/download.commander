@@ -20,7 +20,10 @@ const open = async (status: Record<string, unknown>) => {
 };
 const text = (id: string) => document.getElementById(id)!.textContent;
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 
 describe('listener page script', () => {
   it('shows artist, album, date, time and a lyrics button that opens the lyrics', async () => {
@@ -54,5 +57,27 @@ describe('listener page script', () => {
     expect(text('meta')).toBe('');
     await open({ live: false, name: '', title: '', listeners: 0 });
     expect(text('status')).toBe('Off air');
+  });
+
+  it('offers keep-screen-on only where the phone supports it, and holds a wake lock while listening', async () => {
+    const live = { live: true, name: 'Radio', title: 'Song', track: 1, listeners: 1 };
+    await open(live);
+    expect((document.getElementById('keep') as HTMLElement).hidden).toBe(true); // jsdom has no wake lock
+
+    const release = vi.fn(async () => undefined);
+    const request = vi.fn(async () => ({ release, addEventListener: () => undefined }));
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { wakeLock: { request } }));
+    localStorage.setItem('keepAwake', '1');
+    HTMLMediaElement.prototype.play = vi.fn(async () => undefined);
+    HTMLMediaElement.prototype.pause = vi.fn();
+    HTMLMediaElement.prototype.load = vi.fn();
+    await open(live);
+    expect((document.getElementById('keep') as HTMLElement).hidden).toBe(false);
+    expect((document.getElementById('awake') as HTMLInputElement).checked).toBe(true);
+    expect(request).not.toHaveBeenCalled(); // not while only looking at the page
+    document.getElementById('play')!.click();
+    await vi.waitFor(() => expect(request).toHaveBeenCalledWith('screen'));
+    document.getElementById('play')!.click(); // pause
+    await vi.waitFor(() => expect(release).toHaveBeenCalled());
   });
 });

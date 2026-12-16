@@ -145,7 +145,7 @@ Ideas for friends listening together, in the order to build them. #69 to #72 are
 | 70 | ✅ Listener page: auto-reconnect | S | Done: on an error, end or 12 s stall it retries after 1, 2, 4 ... 10 s and shows "Reconnecting..."; a stream that stops makes the page wait for it to return. |
 | 71 | ✅ Live stream: even volume between tracks | S | Done: every file goes through ffmpeg `loudnorm` (-16 LUFS) before the encoder. Single-pass, so the first second of a very quiet file can sound slightly different. |
 | 72 | ✅ Listener page: track progress bar and time | S | Done: `.json` carries `elapsed` and `length` (ffprobe); the page ticks between polls. |
-| 73 | Listener page: phone keep-alive | S | Optional screen wake lock; play/pause from the lock screen. |
+| 73 | ✅ Listener page: phone keep-alive | S | Done: play and pause from the lock screen and headphones (Media Session), and the button follows a pause made from outside; coming back to the page after the phone let go of the stream reconnects; an opt-in "Keep screen on" (Screen Wake Lock, remembered on the device, shown only where supported). Not verified on a real phone; iOS Safari has no wake lock, so there it is the lock-screen controls and background audio only. |
 | 74 | Listener page: emoji reactions | M | Tap an emoji and it floats up on everyone's screen. |
 | 75 | Listener page: nicknames and who is here | M | Nickname kept on the listener's device; names instead of a bare count. |
 | 76 | Listener page: short chat and shout-outs | M | One-line messages to everyone, rate limited, optional. |

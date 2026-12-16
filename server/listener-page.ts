@@ -86,7 +86,7 @@ $('lyrics-btn').addEventListener('click', () => {
   loadLyrics(trackId);
 });
 
-let awake = false, lock = null, lastTrack = -1;
+let awake = false, lock = null, lastTrack = '';
 const wake = async () => {
   if (!awake || !wanted || !navigator.wakeLock || document.visibilityState !== 'visible' || lock) return;
   try {
@@ -220,8 +220,8 @@ const refresh = async () => {
     text('status', live ? (s.listeners === 1 ? '1 listening' : s.listeners + ' listening') : 'Off air');
     if (!live && was && wanted) { detach(); tries = 0; text('msg', 'The stream stopped. Waiting for it to start again...'); }
     if (live && wanted && !hearing && !timer && !audio.getAttribute('src')) connect();
-    if (navigator.mediaSession && lastTrack !== (live ? s.track : -1)) {
-      lastTrack = live ? s.track : -1;
+    if (navigator.mediaSession && lastTrack !== (live ? s.track + ':' + Boolean(s.art) : '')) {
+      lastTrack = live ? s.track + ':' + Boolean(s.art) : '';
       navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || 'Live Radio', artist: s.artist || 'Live Radio', album: s.album || '', artwork: s.art ? [{ src: base + '.art?t=' + s.track }] : [] }) : null;
     }
   } catch {
