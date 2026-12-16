@@ -12,7 +12,7 @@ import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { mediaType } from '../lib/media.ts';
 import { NOTES_MAX_CHARS, type Notes } from '../lib/notes.ts';
 import { parsePlaylists, PLAYLISTS_MAX_CHARS, type Playlists } from '../lib/playlists.ts';
-import { EDIT_PREFIX, parseTagChanges, readArtwork, readInfo, TagError, writeTags } from './tags.ts';
+import { EDIT_PREFIX, parseTagChanges, readArtwork, readDuration, readInfo, TagError, writeTags } from './tags.ts';
 import { DEFAULT_SOURCES, lookup, parseLookup, type LookupSources } from './lookup.ts';
 import { createListenServer, createStation } from './stream.ts';
 import { parseRunRequest } from './validate.ts';
@@ -317,6 +317,7 @@ export const createApp = (cfg: ServerConfig): App => {
           tokenFile: cfg.dataDir ? join(cfg.dataDir, 'stream.json') : '',
           resolve: async (item) => (mediaType(item) ? (await resolveInside(item))?.real : undefined),
           artwork: (file) => readArtwork(tools, file),
+          duration: (file) => readDuration(tools, file),
         })
       : undefined;
   const listener = station && createListenServer(station);

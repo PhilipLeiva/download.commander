@@ -16,17 +16,19 @@ main{width:100%;max-width:420px;text-align:center}
 h1{margin:20px 0 4px;font-size:28px;overflow-wrap:anywhere}
 #title{min-height:1.4em;margin:0 0 28px;color:#c4b5fd;overflow-wrap:anywhere}
 #play{width:112px;height:112px;border:0;border-radius:50%;cursor:pointer;color:#fff;background:linear-gradient(135deg,#a855f7,#6366f1);box-shadow:0 10px 40px #7c3aed66;transition:transform .15s,box-shadow .2s}
-#play:hover:not(:disabled){transform:scale(1.05)}
-#play:active:not(:disabled){transform:scale(.96)}
-#play:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+#play:hover{transform:scale(1.05)}
+#play:active{transform:scale(.96)}
 #play:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #play svg{width:48px;height:48px;fill:currentColor}
 #pause,.playing #go{display:none}
 .playing #pause{display:inline}
 .bars{display:flex;justify-content:center;align-items:flex-end;gap:4px;height:28px;margin:24px 0 8px}
 .bars i{width:5px;height:6px;border-radius:3px;background:#c4b5fd;opacity:.4}
-.playing .bars i{opacity:1;animation:eq 1s ease-in-out infinite}
+.hearing .bars i{opacity:1;animation:eq 1s ease-in-out infinite}
 .bars i:nth-child(2){animation-delay:-.3s}.bars i:nth-child(3){animation-delay:-.6s}.bars i:nth-child(4){animation-delay:-.15s}.bars i:nth-child(5){animation-delay:-.45s}
+#time{display:flex;align-items:center;gap:10px;margin:0 auto 20px;max-width:300px;font-size:13px;font-variant-numeric:tabular-nums;color:#c4b5fd}
+#time[hidden]{display:none}
+#bar{flex:1;height:6px;accent-color:#a855f7}
 #msg{min-height:1.4em;margin:0;font-size:14px;color:#ddd6fe}
 .vol{display:flex;align-items:center;gap:10px;margin:20px auto 0;max-width:260px;font-size:13px;color:#c4b5fd}
 .vol input{flex:1;accent-color:#a855f7}
@@ -40,46 +42,89 @@ footer a{color:inherit}
 const SCRIPT = `
 const base = location.pathname.replace(/\\/$/, '');
 const $ = (id) => document.getElementById(id);
-const audio = $('audio'), play = $('play'), root = document.body;
-let live = false, wanted = false, shown = '';
-const art = $('art');
+const audio = $('audio'), play = $('play'), root = document.body, art = $('art');
+let live = false, wanted = false, hearing = false, shown = '', tries = 0, timer = 0, stall = 0;
+let clock = { elapsed: 0, length: 0, at: 0 };
 art.addEventListener('error', () => { art.hidden = true; });
 
 const text = (id, value) => { $(id).textContent = value; };
 const sync = () => {
   root.classList.toggle('on', live);
   root.classList.toggle('playing', wanted);
-  play.disabled = !live && !wanted;
+  root.classList.toggle('hearing', hearing);
   play.setAttribute('aria-label', wanted ? 'Pause' : 'Play');
 };
-const stop = (message) => {
-  wanted = false;
+const detach = () => {
+  clearTimeout(timer); clearTimeout(stall); timer = 0; stall = 0;
+  hearing = false;
   audio.pause();
   audio.removeAttribute('src');
   audio.load();
+};
+const stop = (message) => {
+  wanted = false; tries = 0;
+  detach();
   text('msg', message || '');
   sync();
 };
-const start = async () => {
-  text('msg', 'Connecting...');
-  audio.src = base + '.mp3';
-  wanted = true;
+const connect = async () => {
+  if (!wanted || !live) return;
+  detach();
+  text('msg', tries ? 'Reconnecting...' : 'Connecting...');
+  audio.src = base + '.mp3?r=' + Date.now();
+  try { await audio.play(); }
+  catch (e) {
+    if (e && e.name === 'NotAllowedError') stop('The stream is live. Press play to listen.');
+    else retry();
+  }
+};
+const retry = () => {
+  if (!wanted) return;
+  detach();
+  text('msg', 'Reconnecting...');
   sync();
-  try { await audio.play(); text('msg', ''); }
-  catch { stop('Could not start. Press play to try again.'); }
+  const delay = Math.min(1000 * 2 ** tries, 10000);
+  tries += 1;
+  timer = setTimeout(() => { timer = 0; connect(); }, delay);
+};
+const start = () => {
+  wanted = true; tries = 0;
+  sync();
+  if (live) connect();
+  else { text('msg', ''); text('title', 'Waiting for the host to go live...'); }
 };
 
 play.addEventListener('click', () => (wanted ? stop('') : start()));
-audio.addEventListener('error', () => wanted && stop('Lost the stream. Press play to try again.'));
-audio.addEventListener('ended', () => wanted && stop('The stream ended.'));
+audio.addEventListener('playing', () => { hearing = true; tries = 0; clearTimeout(stall); text('msg', ''); sync(); });
+audio.addEventListener('timeupdate', () => { clearTimeout(stall); stall = 0; });
+audio.addEventListener('waiting', () => { if (wanted && !stall) stall = setTimeout(retry, 12000); });
+audio.addEventListener('error', () => wanted && audio.getAttribute('src') && retry());
+audio.addEventListener('ended', () => wanted && retry());
 $('volume').addEventListener('input', (e) => { audio.volume = Number(e.target.value); });
+
+const clockText = (seconds) => {
+  const s = Math.max(0, Math.floor(seconds));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+};
+const tick = () => {
+  const has = live && clock.length > 0;
+  $('time').hidden = !has;
+  if (!has) return;
+  const at = Math.min(clock.length, clock.elapsed + (performance.now() - clock.at) / 1000);
+  $('bar').value = at / clock.length;
+  text('pos', clockText(at));
+  text('rem', '-' + clockText(clock.length - at));
+};
+setInterval(tick, 500);
 
 const refresh = async () => {
   try {
     const r = await fetch(base + '.json', { cache: 'no-store' });
     if (!r.ok) throw new Error();
     const s = await r.json();
+    const was = live;
     live = Boolean(s.live);
+    clock = { elapsed: Number(s.elapsed) || 0, length: Number(s.length) || 0, at: performance.now() };
     text('name', 'Live Radio');
     text('sub', s.name && s.name.toLowerCase() !== 'radio' ? s.name : '');
     const key = s.live && s.art ? s.title : '';
@@ -89,15 +134,17 @@ const refresh = async () => {
       else art.removeAttribute('src');
       art.hidden = !key;
     }
-    text('title', live ? s.title : 'The stream is off right now');
+    text('title', live ? s.title : wanted ? 'Waiting for the host to go live...' : 'The stream is off right now. Press play to join when it starts.');
     text('status', live ? (s.listeners === 1 ? '1 listening' : s.listeners + ' listening') : 'Off air');
-    if (!live && wanted) stop('The stream stopped.');
+    if (!live && was && wanted) { detach(); tries = 0; text('msg', 'The stream stopped. Waiting for it to start again...'); }
+    if (live && wanted && !hearing && !timer && !audio.getAttribute('src')) connect();
     if (navigator.mediaSession) navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || 'Live Radio', artist: 'Live Radio', artwork: s.art ? [{ src: base + '.art?t=' + encodeURIComponent(s.title) }] : [] }) : null;
   } catch {
     live = false;
     text('status', 'Cannot reach the stream');
   }
   sync();
+  tick();
 };
 refresh();
 setInterval(refresh, 5000);
@@ -134,7 +181,8 @@ export const LISTENER_PAGE = `<!doctype html>
   <h1 id="name">Live Radio</h1>
   <p id="sub"></p>
   <p id="title"></p>
-  <button id="play" type="button" aria-label="Play" disabled>
+  <div id="time" hidden><span id="pos">0:00</span><progress id="bar" max="1" value="0" aria-hidden="true"></progress><span id="rem">-0:00</span></div>
+  <button id="play" type="button" aria-label="Play">
     <svg id="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
     <svg id="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
   </button>
