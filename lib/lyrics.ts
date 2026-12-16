@@ -15,7 +15,7 @@ export interface Sidecar {
 export const SIDECAR_MAX_BYTES = 512 * 1024;
 export const SIDECAR_EXTENSIONS = ['.lrc', '.srt', '.vtt'] as const;
 
-const clean = (text: string) => text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+const clean = (text: string) => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text).replace(/\r\n?/g, '\n');
 
 const LRC_STAMP = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
 
