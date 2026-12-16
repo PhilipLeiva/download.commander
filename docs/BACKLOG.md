@@ -170,4 +170,4 @@ From the market review of 2026-12-15 (see [MARKET.md](MARKET.md)). The build is 
 | 88 | Reorder the listener extras by word-of-mouth effect | S | Planning only: #73, #81, #75, #74, #77 first; defer #54 and #55. |
 | 89 | Decide how the project could earn money | S | Decision. Under POSITIONING.md only donations and paid support for teams fit. A Pro licence or a managed listen-link relay needs a policy change and legal advice first. |
 | 90 | Decide whether to rename the project | S | Decision. "Download Commander" frames the product as a downloader, its riskiest part. Test a name without "Download" before any launch. |
-| 90 | ✅ Live stream: use the title tag, else the file name | S | Done: read before each file starts (3 s limit); the page, lock screen and Icecast announcement use it ("Artist - Title" for Icecast). |
+| 91 | ✅ Live stream: use the title tag, else the file name | S | Done: read before each file starts (3 s limit); the page, lock screen and Icecast announcement use it ("Artist - Title" for Icecast). |
