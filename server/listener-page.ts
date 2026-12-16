@@ -14,6 +14,11 @@ main{width:100%;max-width:420px;text-align:center}
 #art[hidden]{display:none}
 #sub{margin:0;font-size:14px;color:#a78bfa}
 h1{margin:20px 0 4px;font-size:28px;overflow-wrap:anywhere}
+#meta{min-height:1.2em;margin:-22px 0 20px;font-size:13px;color:#a78bfa;overflow-wrap:anywhere}
+#lyrics-btn{margin:-8px 0 20px;padding:6px 16px;border:1px solid #ffffff33;border-radius:99px;background:#ffffff14;color:#e9e5ff;font:inherit;font-size:13px;cursor:pointer}
+#lyrics-btn:hover{background:#ffffff24}
+#lyrics-btn[hidden],#lyrics[hidden]{display:none}
+#lyrics{max-height:40vh;overflow:auto;margin:0 0 20px;padding:14px 16px;border-radius:12px;background:#00000040;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;line-height:1.6;color:#ddd6fe}
 #title{min-height:1.4em;margin:0 0 28px;color:#c4b5fd;overflow-wrap:anywhere}
 #play{width:112px;height:112px;border:0;border-radius:50%;cursor:pointer;color:#fff;background:linear-gradient(135deg,#a855f7,#6366f1);box-shadow:0 10px 40px #7c3aed66;transition:transform .15s,box-shadow .2s}
 #play:hover{transform:scale(1.05)}
@@ -46,6 +51,37 @@ const audio = $('audio'), play = $('play'), root = document.body, art = $('art')
 let live = false, wanted = false, hearing = false, shown = '', tries = 0, timer = 0, stall = 0;
 let clock = { elapsed: 0, length: 0, at: 0 };
 art.addEventListener('error', () => { art.hidden = true; });
+
+let hasLyrics = false, lyricsOpen = false, lyricsFor = '';
+const shownDate = (d) => {
+  const m = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(d || '');
+  if (!m) return d || '';
+  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+};
+const closeLyrics = () => {
+  lyricsOpen = false; lyricsFor = '';
+  $('lyrics').hidden = true;
+  $('lyrics-btn').textContent = 'Lyrics';
+  $('lyrics-btn').setAttribute('aria-expanded', 'false');
+};
+const loadLyrics = async (title) => {
+  lyricsFor = title;
+  try {
+    const r = await fetch(base + '.lyrics?t=' + encodeURIComponent(title), { cache: 'no-store' });
+    if (!r.ok) throw new Error();
+    const body = await r.text();
+    if (lyricsFor === title && lyricsOpen) $('lyrics').textContent = body;
+  } catch { if (lyricsFor === title) $('lyrics').textContent = 'The lyrics are not available.'; }
+};
+$('lyrics-btn').addEventListener('click', () => {
+  if (lyricsOpen) return closeLyrics();
+  lyricsOpen = true;
+  $('lyrics').hidden = false;
+  $('lyrics').textContent = '';
+  $('lyrics-btn').textContent = 'Hide lyrics';
+  $('lyrics-btn').setAttribute('aria-expanded', 'true');
+  loadLyrics($('title').textContent);
+});
 
 const text = (id, value) => { $(id).textContent = value; };
 const sync = () => {
@@ -134,11 +170,17 @@ const refresh = async () => {
       else art.removeAttribute('src');
       art.hidden = !key;
     }
+    const line = [s.artist, s.album, shownDate(s.date)].filter(Boolean).join(' \u00b7 ');
+    text('meta', live ? line : '');
+    hasLyrics = live && Boolean(s.lyrics);
+    $('lyrics-btn').hidden = !hasLyrics;
+    if (!hasLyrics) closeLyrics();
+    else if (lyricsOpen && lyricsFor !== s.title) loadLyrics(s.title);
     text('title', live ? s.title : wanted ? 'Waiting for the host to go live...' : 'The stream is off right now. Press play to join when it starts.');
     text('status', live ? (s.listeners === 1 ? '1 listening' : s.listeners + ' listening') : 'Off air');
     if (!live && was && wanted) { detach(); tries = 0; text('msg', 'The stream stopped. Waiting for it to start again...'); }
     if (live && wanted && !hearing && !timer && !audio.getAttribute('src')) connect();
-    if (navigator.mediaSession) navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || 'Live Radio', artist: 'Live Radio', artwork: s.art ? [{ src: base + '.art?t=' + encodeURIComponent(s.title) }] : [] }) : null;
+    if (navigator.mediaSession) navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || 'Live Radio', artist: s.artist || 'Live Radio', album: s.album || '', artwork: s.art ? [{ src: base + '.art?t=' + encodeURIComponent(s.title) }] : [] }) : null;
   } catch {
     live = false;
     text('status', 'Cannot reach the stream');
@@ -181,6 +223,9 @@ export const LISTENER_PAGE = `<!doctype html>
   <h1 id="name">Live Radio</h1>
   <p id="sub"></p>
   <p id="title"></p>
+  <p id="meta"></p>
+  <button id="lyrics-btn" type="button" aria-expanded="false" hidden>Lyrics</button>
+  <pre id="lyrics" hidden></pre>
   <div id="time" hidden><span id="pos">0:00</span><progress id="bar" max="1" value="0" aria-hidden="true"></progress><span id="rem">-0:00</span></div>
   <button id="play" type="button" aria-label="Play">
     <svg id="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
