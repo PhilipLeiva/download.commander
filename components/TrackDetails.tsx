@@ -275,6 +275,7 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved, durati
                 {results.candidates.map((c, i) => (
                   <li
                     key={i}
+                    dir="auto" // from the title, the first text: a right-to-left song gets a mirrored card, button on the left
                     style={{ animationDelay: `${i * 30}ms` }}
                     className="panel-swap flex items-center gap-3 rounded-xl bg-white/5 px-3 py-2"
                   >

@@ -202,6 +202,43 @@ describe('PlayerBar', () => {
     expect((screen.getByLabelText('Lyrics', { selector: 'textarea' }) as HTMLTextAreaElement).value).toBe('one\ntwo');
     expect((screen.getByRole('button', { name: 'Save to file' }) as HTMLButtonElement).disabled).toBe(false);
   });
+  it('shows tag lookup results as cards that follow the direction of their title, and fills the form from one', async () => {
+    const found = {
+      candidates: [
+        {
+          source: 'MusicBrainz',
+          tags: { title: 'زيديني عشقا', artist: 'كاظم الساهر', album: 'مدرسة الحب' },
+          titleMatches: true,
+          artistMatches: true,
+        },
+        {
+          source: 'Apple',
+          tags: { title: 'Zeidini Ishqan', artist: 'Kadim Al Sahir', album: 'Madrasat Al Hob' },
+          titleMatches: false,
+          artistMatches: false,
+        },
+      ],
+      unavailable: [],
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.startsWith('/api/lookup')
+          ? { ok: true, json: async () => found }
+          : { ok: true, json: async () => ({ tags: { title: 'Song', artist: 'Band' }, hasArtwork: false }) },
+      ),
+    );
+    render(<Harness />);
+    await userEvent.click(screen.getByText('start'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Look up tags' }));
+    const cards = [...(await screen.findByRole('list', { name: 'Lookup results' })).querySelectorAll('li')];
+    expect(cards).toHaveLength(2);
+    // `auto` picks each card's direction from its title: the Arabic one mirrors, the Latin one does not (a browser decides, not jsdom).
+    expect(cards.every((li) => li.getAttribute('dir') === 'auto')).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Use زيديني عشقا from مدرسة الحب' }));
+    expect((screen.getByLabelText('Artist') as HTMLInputElement).value).toBe('كاظم الساهر');
+  });
   it('hides the lyrics button when the file has none', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ tags: { title: 'Song' }, hasArtwork: false }) }));
     render(<Harness />);
