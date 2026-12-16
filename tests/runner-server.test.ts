@@ -256,9 +256,9 @@ describe('signed extension file', () => {
     const { mkdirSync, writeFileSync } = await import('node:fs');
     mkdirSync(s.cfg.staticDir, { recursive: true });
     writeFileSync(join(s.cfg.staticDir, 'index.html'), '<html></html>');
-    expect((await s.call('/send-to-download-commander.xpi')).status).toBe(404);
-    writeFileSync(join(s.cfg.staticDir, 'send-to-download-commander.xpi'), 'x');
-    const res = await s.call('/send-to-download-commander.xpi', { method: 'HEAD' });
+    expect((await s.call('/send-to-housecast.xpi')).status).toBe(404);
+    writeFileSync(join(s.cfg.staticDir, 'send-to-housecast.xpi'), 'x');
+    const res = await s.call('/send-to-housecast.xpi', { method: 'HEAD' });
     expect(res.headers.get('content-type')).toBe('application/x-xpinstall');
   });
 

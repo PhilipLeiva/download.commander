@@ -511,7 +511,7 @@ describe('extension install button', () => {
     vi.stubGlobal('fetch', reply('application/x-xpinstall'));
     render(<InstallExtension />);
     const link = await screen.findByRole('link', { name: 'Install extension' });
-    expect(link.getAttribute('href')).toBe('/send-to-download-commander.xpi');
+    expect(link.getAttribute('href')).toBe('/send-to-housecast.xpi');
   });
   it('stays hidden without the file, or in another browser', async () => {
     const other = reply('application/x-xpinstall');
@@ -528,7 +528,7 @@ describe('extension install button', () => {
   it('always offers the bookmark, built for this address', async () => {
     vi.stubGlobal('fetch', reply('text/html'));
     render(<InstallExtension />);
-    const link = await screen.findByText('Send to Download Commander');
+    const link = await screen.findByText('Send to Housecast');
     const href = link.getAttribute('href') ?? '';
     expect(href.startsWith('javascript:')).toBe(true);
     expect(href).toContain(JSON.stringify(window.location.origin));

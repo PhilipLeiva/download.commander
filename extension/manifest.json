@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Send to Download Commander",
-  "version": "1.0.0",
-  "description": "Open the current page or a link in your own Download Commander with the URL box filled in.",
+  "name": "Send to Housecast",
+  "version": "1.0.1",
+  "description": "Open the current page or a link in your own Housecast with the URL box filled in.",
   "browser_specific_settings": {
     "gecko": {
       "id": "send-to-download-commander@PhilipLeiva",
@@ -13,7 +13,7 @@
   "permissions": ["activeTab", "contextMenus", "storage"],
   "icons": { "48": "icon.svg", "96": "icon.svg" },
   "action": {
-    "default_title": "Send this page to Download Commander",
+    "default_title": "Send this page to Housecast",
     "default_icon": "icon.svg"
   },
   "commands": {
