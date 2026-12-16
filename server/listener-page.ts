@@ -40,6 +40,30 @@ h1{margin:20px 0 4px;font-size:28px;overflow-wrap:anywhere}
 .keep[hidden]{display:none}
 .keep input{accent-color:#a855f7}
 .vol input{flex:1;accent-color:#a855f7}
+#party{margin-top:32px;padding-top:24px;border-top:1px solid #ffffff1f;text-align:left}
+#party[hidden],#party [hidden]{display:none}
+#party h2{margin:24px 0 8px;font-size:15px}
+#here{margin:0 0 4px;font-size:14px;overflow-wrap:anywhere}
+#you-line{margin:0}
+#you{font-size:13px;color:var(--t1,#c4b5fd)}
+#party form button,#party #rename{border:1px solid #ffffff33;border-radius:99px;padding:8px 16px;background:#ffffff14;color:#e9e5ff;font:inherit;font-size:14px;cursor:pointer}
+#party form button:hover{background:#ffffff24}
+#party form button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#party #rename{border:0;padding:4px 8px;background:none;font-size:13px;text-decoration:underline}
+#party form{display:flex;gap:8px;margin:8px 0 0}
+#party form input{flex:1;min-width:0;padding:8px 14px;border:1px solid #ffffff33;border-radius:99px;background:#00000040;color:#fff;font:inherit}
+#party ::placeholder{color:#e9e5ffa6}
+#chat{max-height:40vh;overflow:auto;margin:0;padding:10px 14px;border-radius:12px;background:#00000040;list-style:none;font-size:14px;color:#ddd6fe}
+#chat li{margin:4px 0;overflow-wrap:anywhere}
+#chat b{color:#fff}
+#chat .host b{color:#fcd34d}
+#chat .note{font-style:italic;opacity:.85}
+#mine{margin:8px 0 0;padding:0;list-style:none;font-size:13px;color:#ddd6fe}
+#mine li{display:flex;justify-content:space-between;gap:12px;margin:4px 0}
+#mine span:first-child{min-width:0;overflow-wrap:anywhere}
+#mine span:last-child{flex:none;opacity:.85}
+.problem:empty{display:none}
+.problem{margin:4px 0 0;font-size:13px;color:#fecaca}
 footer{margin-top:32px;font-size:12px;color:var(--t2,#a78bfa)}
 footer a{color:inherit}
 .react{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:18px 0 0}
@@ -48,9 +72,6 @@ footer a{color:inherit}
 .react button:active:not(:disabled){transform:scale(.9)}
 .react button:disabled{opacity:.35;cursor:default}
 .react button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-#here{min-height:1.2em;margin:12px 0 0;font-size:13px;color:var(--t2,#a78bfa);overflow-wrap:anywhere}
-.nick{display:flex;justify-content:center;align-items:center;gap:8px;margin:12px 0 0;font-size:13px;color:var(--t1,#c4b5fd)}
-.nick input{width:150px;padding:5px 10px;border:1px solid #ffffff33;border-radius:99px;background:#ffffff10;color:#e9e5ff;font:inherit;font-size:13px}
 #floaters{position:fixed;inset:0;overflow:hidden;pointer-events:none}
 .fl{position:absolute;bottom:-10px;display:flex;flex-direction:column;align-items:center;font-size:34px;line-height:1;animation:rise 3s ease-out forwards}
 .fl small{margin-top:3px;padding:1px 8px;border-radius:99px;background:#0006;font-size:11px;color:#fff}
@@ -275,56 +296,120 @@ const refresh = async () => {
   sync();
   tick();
 };
-const EMOJI = ['\u{1F525}', '❤️', '\u{1F64C}', '\u{1F60D}', '\u{1F389}', '\u{1F44F}'];
-let me = '';
-const post = (part, body) => {
-  if (!me) return;
-  fetch(base + '.' + part, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: me, ...body }) }).catch(() => undefined);
+refresh();
+setInterval(refresh, 5000);
+
+// ---- together: nickname, who is here, reactions, chat and requests. One event stream in, one address to send to. ----
+const store = { get: (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+let me = store.get('listenerKey');
+if (!/^[0-9a-f]{32}$/.test(me)) {
+  me = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  store.set('listenerKey', me);
+}
+const ANSWERS = { waiting: 'Waiting for the host', downloading: 'On its way', added: 'Added', declined: 'Not this time', failed: 'Did not work' };
+const el = (tag, value, cls) => { const n = document.createElement(tag); n.textContent = value; if (cls) n.className = cls; return n; };
+const say = async (type, value) => {
+  try {
+    const r = await fetch(base + '.say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: me, type, text: value }) });
+    if (r.ok) return '';
+    return (await r.json()).error || 'That did not work. Try again.';
+  } catch { return 'Could not send. Try again.'; }
 };
+const sendForm = (form, field, problem, type, done) => {
+  let busy = false;
+  $(form).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const value = $(field).value.trim();
+    if (!value || busy) return;
+    busy = true;
+    const why = await say(type, value);
+    busy = false;
+    text(problem, why);
+    if (!why) done(value);
+  });
+};
+let naming = false, restored = false;
+const showNaming = (on) => {
+  naming = on;
+  $('name-form').hidden = !on;
+  $('rename').setAttribute('aria-expanded', String(on));
+  if (on) $('nick').focus();
+};
+$('rename').addEventListener('click', () => showNaming(!naming));
+sendForm('name-form', 'nick', 'name-problem', 'name', (value) => { store.set('nickname', value); showNaming(false); $('rename').focus(); });
+sendForm('chat-form', 'line', 'chat-problem', 'chat', () => { $('line').value = ''; });
+sendForm('ask-form', 'song', 'ask-problem', 'request', () => { $('song').value = ''; });
+
+const showRoom = (s) => {
+  $('party').hidden = false;
+  buttons.forEach((b) => { b.disabled = false; });
+  const count = s.guests ? s.guests + (s.guests === 1 ? ' guest' : ' guests') : '';
+  text('here', 'Here now: ' + s.people.concat(count || []).join(', '));
+  text('you', 'You are ' + s.you.name);
+  text('rename', s.you.named ? 'Change' : 'Choose a nickname');
+  $('chat-part').hidden = !s.chat;
+  $('ask-part').hidden = !s.requests && !s.mine.length;
+  $('ask-form').hidden = !s.requests;
+  $('mine').replaceChildren(...s.mine.slice(-5).reverse().map((m) => {
+    const li = document.createElement('li');
+    li.append(el('span', m.text), el('span', ANSWERS[m.state] || ''));
+    return li;
+  }));
+  // A nickname from an earlier visit is used again, once per connection.
+  const before = store.get('nickname');
+  if (!s.you.named && before && !restored) { restored = true; say('name', before); }
+  if (!naming && !$('nick').value) $('nick').value = before;
+};
+const showChat = (list) => {
+  const box = $('chat'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  const ids = new Set(list.map((m) => String(m.id)));
+  for (const li of [...box.children]) if (!ids.has(li.dataset.id)) li.remove();
+  const have = new Set([...box.children].map((li) => li.dataset.id));
+  // Only new lines are added, so a screen reader does not read the whole chat again.
+  for (const m of list) {
+    if (have.has(String(m.id))) continue;
+    const li = document.createElement('li');
+    li.dataset.id = m.id;
+    if (m.kind !== 'person') li.className = m.kind;
+    if (m.from) li.append(el('b', m.from), ' ');
+    li.append(m.text);
+    box.append(li);
+  }
+  box.hidden = !list.length;
+  if (atEnd) box.scrollTop = box.scrollHeight;
+};
+const EMOJI = ['\u{1F525}', '❤️', '\u{1F64C}', '\u{1F60D}', '\u{1F389}', '\u{1F44F}'];
 const buttons = EMOJI.map((e, i) => {
   const b = document.createElement('button');
   b.type = 'button'; b.disabled = true; b.textContent = e;
   b.setAttribute('aria-label', 'Send ' + e);
-  b.addEventListener('click', () => post('react', { e: i }));
+  b.addEventListener('click', () => say('react', i));
   $('react').appendChild(b);
   return b;
 });
 const rise = (i, who) => {
   const box = $('floaters');
   if (!EMOJI[i] || box.children.length > 30) return;
-  const el = document.createElement('div');
-  el.className = 'fl';
-  el.style.left = 8 + Math.random() * 78 + '%';
-  el.style.setProperty('--dx', Math.round(Math.random() * 60 - 30) + 'px');
-  el.textContent = EMOJI[i];
-  if (who) { const tag = document.createElement('small'); tag.textContent = who; el.appendChild(tag); }
-  box.appendChild(el);
-  setTimeout(() => el.remove(), 3200);
+  const up = document.createElement('div');
+  up.className = 'fl';
+  up.style.left = 8 + Math.random() * 78 + '%';
+  up.style.setProperty('--dx', Math.round(Math.random() * 60 - 30) + 'px');
+  up.textContent = EMOJI[i];
+  if (who) { const tag = document.createElement('small'); tag.textContent = who; up.appendChild(tag); }
+  box.appendChild(up);
+  setTimeout(() => up.remove(), 3200);
 };
-const nick = $('nick');
-try { nick.value = localStorage.getItem('nick') || ''; } catch { /* private mode */ }
-nick.addEventListener('change', () => {
-  try { localStorage.setItem('nick', nick.value.trim()); } catch { /* private mode */ }
-  post('name', { name: nick.value });
-});
-if (window.EventSource) {
-  const room = new EventSource(base + '.events');
-  room.addEventListener('hello', (ev) => {
-    me = JSON.parse(ev.data).id;
-    buttons.forEach((b) => { b.disabled = false; });
-    if (nick.value.trim()) post('name', { name: nick.value });
-  });
-  room.addEventListener('presence', (ev) => {
-    const p = JSON.parse(ev.data);
-    const rest = p.here - p.names.length;
-    text('here', p.names.length ? p.names.join(', ') + (rest > 0 ? ' and ' + rest + ' more' : '') + ' here' : p.here + ' here');
-  });
-  room.addEventListener('reaction', (ev) => { const r = JSON.parse(ev.data); rise(r.e, r.n); });
-  room.addEventListener('error', () => { me = ''; buttons.forEach((b) => { b.disabled = true; }); });
-}
 
-refresh();
-setInterval(refresh, 5000);
+const join = () => {
+  const source = new EventSource(base + '.events?k=' + me);
+  source.addEventListener('open', () => { restored = false; });
+  source.addEventListener('room', (e) => showRoom(JSON.parse(e.data)));
+  source.addEventListener('chat', (e) => showChat(JSON.parse(e.data)));
+  // The browser reconnects by itself after a dropped line, but gives up after a refusal (full, or a replaced link).
+  source.addEventListener('reaction', (e) => { const r = JSON.parse(e.data); rise(r.e, r.n); });
+  source.addEventListener('error', () => { buttons.forEach((b) => { b.disabled = true; }); if (source.readyState === 2) { $('party').hidden = true; setTimeout(join, 15000); } });
+};
+if (window.EventSource) join();
 `;
 
 const hash = (s: string) => `'sha256-${createHash('sha256').update(s).digest('base64')}'`;
@@ -374,11 +459,27 @@ export const LISTENER_PAGE = `<!doctype html>
   <div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   <p id="msg" role="status" aria-live="polite"></p>
   <div id="react" class="react" role="group" aria-label="Reactions"></div>
-  <p id="here" role="status"></p>
-  <label class="nick">Your name <input id="nick" maxlength="20" autocomplete="nickname" placeholder="optional"></label>
   <label id="keep" class="keep" hidden><input id="awake" type="checkbox"> Keep screen on</label>
   <label class="vol">Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="1"></label>
   <audio id="audio" preload="none"></audio>
+  <section id="party" aria-label="Listening together" hidden>
+    <p id="here"></p>
+    <p id="you-line"><span id="you"></span> <button id="rename" type="button" aria-expanded="false" aria-controls="name-form">Choose a nickname</button></p>
+    <form id="name-form" hidden><input id="nick" aria-label="Nickname" placeholder="Nickname" maxlength="24" autocomplete="nickname"><button>Save</button></form>
+    <p id="name-problem" class="problem" role="alert"></p>
+    <div id="chat-part">
+      <h2>Chat</h2>
+      <ul id="chat" role="log" aria-label="Chat messages" tabindex="0" hidden></ul>
+      <form id="chat-form"><input id="line" aria-label="Message" placeholder="Say something" maxlength="280" autocomplete="off"><button>Send</button></form>
+      <p id="chat-problem" class="problem" role="alert"></p>
+    </div>
+    <div id="ask-part">
+      <h2>Request a song</h2>
+      <form id="ask-form"><input id="song" aria-label="Song title or link" placeholder="Artist and title, or a link" maxlength="200" autocomplete="off"><button>Request</button></form>
+      <p id="ask-problem" class="problem" role="alert"></p>
+      <ul id="mine" aria-label="Your requests"></ul>
+    </div>
+  </section>
   <footer>Plays in this page. No app or player needed.</footer>
 </main>
 <div id="floaters" aria-hidden="true"></div>
