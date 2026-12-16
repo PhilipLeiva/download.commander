@@ -33,6 +33,14 @@ afterEach(() => {
   localStorage.clear();
 });
 
+describe('listener page touch behaviour', () => {
+  it('turns off double-tap zoom everywhere but keeps pinch zoom', () => {
+    const style = /<style>([\s\S]*?)<\/style>/.exec(LISTENER_PAGE)![1];
+    expect(style).toMatch(/\*\{[^}]*touch-action:manipulation/);
+    expect(LISTENER_PAGE).not.toMatch(/user-scalable|maximum-scale/);
+  });
+});
+
 describe('listener page link preview', () => {
   it('carries a generic preview and no track data, image or address', () => {
     const head = /<head>([\s\S]*?)<\/head>/.exec(LISTENER_PAGE)![1];
