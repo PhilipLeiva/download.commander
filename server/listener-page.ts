@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 
 const STYLE = `
-*{box-sizing:border-box}
+*{box-sizing:border-box;touch-action:manipulation}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e9e5ff;background:linear-gradient(135deg,var(--c1,#1b1033),var(--c2,#2a1458) 55%,var(--c3,#4c1d95))}
 main{width:100%;max-width:420px;text-align:center}
 .badge{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:99px;background:#ffffff14;font-size:13px;color:var(--t1,#c4b5fd)}
