@@ -96,11 +96,10 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   const art = info?.hasArtwork ? current?.artworkUrl : undefined;
   const [sidecar, setSidecar] = useState<{ file: string; found: Sidecar | null } | null>(null);
   const [savingLyrics, setSavingLyrics] = useState(false);
-  const [lyricsMessage, setLyricsMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const [lyricsMessage, setLyricsMessage] = useState<{ file: string; text: string; ok: boolean } | null>(null);
   useEffect(() => {
     if (!file) return;
     let live = true;
-    setLyricsMessage(null);
     getSidecar(file)
       .then((found) => live && setSidecar({ file, found }))
       .catch(() => live && setSidecar({ file, found: null }));
@@ -352,7 +351,7 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
               time={status.time}
               onSeek={seek}
               saving={savingLyrics}
-              message={lyricsMessage}
+              message={lyricsMessage?.file === file ? lyricsMessage : null}
               onSave={
                 words.fromSidecar && !info?.tags.lyrics && file
                   ? async () => {
@@ -360,9 +359,9 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
                       setLyricsMessage(null);
                       try {
                         onSaved(await saveTags(file, { lyrics: words.text }));
-                        setLyricsMessage({ text: 'Saved into the file.', ok: true });
+                        setLyricsMessage({ file, text: 'Saved into the file.', ok: true });
                       } catch (err) {
-                        setLyricsMessage({ text: err instanceof Error ? err.message : 'Could not save', ok: false });
+                        setLyricsMessage({ file, text: err instanceof Error ? err.message : 'Could not save', ok: false });
                       } finally {
                         setSavingLyrics(false);
                       }
