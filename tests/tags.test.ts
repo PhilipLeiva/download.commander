@@ -109,6 +109,30 @@ describe.skipIf(!hasFfmpeg)('tag endpoints with real ffmpeg', () => {
     60_000,
   );
 
+  it('reads and replaces lyrics stored with a language, as iTunes does, without adding a second copy', async () => {
+    ffmpeg('-i', 'a.wav', '-metadata', 'lyrics-eng=Hello\nWorld', '-id3v2_version', '3', 'itunes.mp3');
+    expect((await read('itunes.mp3')).tags.lyrics).toBe('Hello\nWorld');
+    expect((await (await save('itunes.mp3', { lyrics: 'New words' })).json()).tags.lyrics).toBe('New words');
+    const keys = JSON.parse(
+      execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format_tags', '-of', 'json', join(dir, 'itunes.mp3')]).toString(),
+    ).format.tags;
+    expect(Object.keys(keys).filter((k) => k.startsWith('lyrics'))).toEqual(['lyrics-eng']);
+    expect((await save('itunes.mp3', { lyrics: '' })).status).toBe(200);
+    expect((await read('itunes.mp3')).tags.lyrics).toBeUndefined();
+  });
+
+  it('serves the .lrc or caption file beside a track, and only from inside the downloads folder', async () => {
+    writeFileSync(join(dir, 'a.lrc'), '[00:01.00]Hi');
+    writeFileSync(join(dir, 'art.mp3.x'), '');
+    writeFileSync(join(dir, 'art.en.vtt'), 'WEBVTT\n\n00:01.000 --> 00:02.000\nHi');
+    const get = async (file: string) => ({ status: 0, ...(await (await fetch(`${base}/api/lyrics?path=${file}`)).json()) });
+    expect(await get('a.wav')).toMatchObject({ kind: 'lrc', name: 'a.lrc', text: '[00:01.00]Hi' });
+    expect(await get('art.mp3')).toMatchObject({ kind: 'captions', name: 'art.en.vtt' });
+    expect((await fetch(`${base}/api/lyrics?path=plain.opus`)).status).toBe(404);
+    expect((await fetch(`${base}/api/lyrics?path=c.jpg`)).status).toBe(415);
+    expect((await fetch(`${base}/api/lyrics?path=..%2Fa.wav`)).status).toBe(404);
+  });
+
   it('leaves the file alone and no temporary copy when it cannot be saved, and refuses other requests', async () => {
     expect((await save('broken.mp3', { title: 'x' })).status).toBe(422);
     expect(statSync(join(dir, 'broken.mp3')).size).toBe('not audio'.length);

@@ -16,7 +16,9 @@ import type { Player } from '../hooks/usePlayer';
 import { nextIndex, previousIndex } from '../lib/queue';
 import { resumeAt, savePosition } from '../lib/resume';
 import { loadAutoLyrics, saveAutoLyrics } from '../lib/lyricsPref';
-import { getMediaInfo } from '../lib/runner';
+import { chooseWords, parseSidecar } from '../lib/lyrics';
+import { getMediaInfo, getSidecar, saveTags } from '../lib/runner';
+import type { Sidecar } from '../lib/lyrics';
 import type { MediaInfo } from '../lib/tags';
 import Artwork, { useArtwork } from './Artwork';
 import FullControls from './FullControls';
@@ -92,7 +94,25 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   const title = info?.tags.title || current?.title || '';
   const byline = [info?.tags.artist, info?.tags.album, info?.tags.genre].filter(Boolean).join(' · ');
   const art = info?.hasArtwork ? current?.artworkUrl : undefined;
-  const lyrics = info?.tags.lyrics;
+  const [sidecar, setSidecar] = useState<{ file: string; found: Sidecar | null } | null>(null);
+  const [savingLyrics, setSavingLyrics] = useState(false);
+  const [lyricsMessage, setLyricsMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  useEffect(() => {
+    if (!file) return;
+    let live = true;
+    setLyricsMessage(null);
+    getSidecar(file)
+      .then((found) => live && setSidecar({ file, found }))
+      .catch(() => live && setSidecar({ file, found: null }));
+    return () => {
+      live = false;
+    };
+  }, [file]);
+  // Captions belong to what is said, not sung, so they are only offered as lyrics for audio. An .lrc file always is.
+  const found = sidecar?.file === file ? sidecar?.found : null;
+  const beside = found && (found.kind === 'lrc' || !current?.video) ? found : null;
+  const words = file && !pending ? chooseWords(info?.tags.lyrics, beside ? parseSidecar(beside) : []) : null;
+  const lyrics = words?.text;
   // What is on screen: the last picture stays until the next track's is ready.
   const picture = useArtwork(pending ? null : art);
 
@@ -326,9 +346,29 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
               onRemove={player.remove}
               onClear={clearQueue}
             />
-          ) : shown === 'lyrics' && lyrics ? (
+          ) : shown === 'lyrics' && words ? (
             <LyricsView
-              lyrics={lyrics}
+              words={words}
+              time={status.time}
+              onSeek={seek}
+              saving={savingLyrics}
+              message={lyricsMessage}
+              onSave={
+                words.fromSidecar && !info?.tags.lyrics && file
+                  ? async () => {
+                      setSavingLyrics(true);
+                      setLyricsMessage(null);
+                      try {
+                        onSaved(await saveTags(file, { lyrics: words.text }));
+                        setLyricsMessage({ text: 'Saved into the file.', ok: true });
+                      } catch (err) {
+                        setLyricsMessage({ text: err instanceof Error ? err.message : 'Could not save', ok: false });
+                      } finally {
+                        setSavingLyrics(false);
+                      }
+                    }
+                  : undefined
+              }
               auto={autoLyrics}
               onAuto={(on) => {
                 setAutoLyrics(on);

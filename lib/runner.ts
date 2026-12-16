@@ -1,4 +1,5 @@
 // Browser-side client for the container API (server/index.ts).
+import type { Sidecar } from './lyrics';
 import type { LookupResult } from './lookup';
 import type { Playlists } from './playlists';
 import { IS_DEMO } from '../constants';
@@ -194,3 +195,11 @@ const asStream = async (res: Response): Promise<StreamStatus> => {
 export const getStream = async () => asStream(await fetch('/api/stream'));
 export const sendStream = async (command: StreamCommand) =>
   asStream(await fetch('/api/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) }));
+
+/** The .lrc, .srt or .vtt file beside a track, if there is one. */
+export const getSidecar = async (path: string): Promise<Sidecar | null> => {
+  const res = await fetch(`/api/lyrics?path=${encodeURIComponent(path)}`);
+  if (!res.ok) return null;
+  const data = (await res.json().catch(() => null)) as Partial<Sidecar> | null;
+  return data && (data.kind === 'lrc' || data.kind === 'captions') && typeof data.text === 'string' ? (data as Sidecar) : null;
+};

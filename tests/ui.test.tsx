@@ -100,7 +100,8 @@ describe('PlayerBar', () => {
     await userEvent.type(screen.getByLabelText('Artist'), 'Someone Else');
     await userEvent.click(save);
     expect(await screen.findByRole('status')).toBeTruthy();
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ tags: { artist: 'Someone Else' } });
+    const post = fetchMock.mock.calls.find((c) => c[1]?.method === 'POST');
+    expect(JSON.parse(post![1].body)).toEqual({ tags: { artist: 'Someone Else' } });
   });
   it('offers lyrics only for a track that has them, and can open them by itself', async () => {
     const reply = (tags: object) => ({ ok: true, json: async () => ({ tags, hasArtwork: false }) });
@@ -114,6 +115,25 @@ describe('PlayerBar', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Open lyrics when a track has them' }));
     expect(window.localStorage.getItem('dlc.lyrics.auto')).toBe('1');
     window.localStorage.removeItem('dlc.lyrics.auto');
+  });
+  it('follows a timed .lrc file beside the track, jumps on click, and can save the words into the file', async () => {
+    const lrc = '[ar:Someone]\n[00:01.00]First line\n[00:05.50]Second line';
+    const fetchMock = vi.fn(async (url: string, init?: { method?: string }) => {
+      if (url.startsWith('/api/lyrics')) return { ok: true, json: async () => ({ kind: 'lrc', name: 'one.lrc', text: lrc }) };
+      const lyrics = init?.method === 'POST' ? 'First line\nSecond line' : undefined;
+      return { ok: true, json: async () => ({ tags: { title: 'Song', ...(lyrics && { lyrics }) }, hasArtwork: false }) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+    render(<Harness />);
+    await userEvent.click(screen.getByText('start'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Lyrics' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Second line' }));
+    expect((document.querySelector('audio, video') as HTMLMediaElement).currentTime).toBe(5.5);
+    await userEvent.click(screen.getByRole('button', { name: 'Save into the file' }));
+    expect(await screen.findByText('Saved into the file.')).toBeTruthy();
+    const post = fetchMock.mock.calls.find((c) => c[1]?.method === 'POST')!;
+    expect(JSON.parse((post[1] as { body: string }).body)).toEqual({ tags: { lyrics: 'First line\nSecond line' } });
   });
   it('hides the lyrics button when the file has none', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ tags: { title: 'Song' }, hasArtwork: false }) }));
