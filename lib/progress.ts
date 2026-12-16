@@ -38,4 +38,6 @@ export const ytDlpAgeDays = (version: string | null, now: Date = new Date()): nu
 
 /** True when yt-dlp reported a video as unavailable or login-gated, which a signed-in cookies.txt often fixes. */
 export const needsLoginHint = (lines: string[]): boolean =>
-  lines.some((l) => /ERROR:.*(Video unavailable|This video is not available|Sign in to confirm|age-restricted|members-only|Private video)/i.test(l));
+  lines.some((l) =>
+    /ERROR:.*(Video unavailable|This video is not available|Sign in to confirm|age-restricted|members-only|Private video)/i.test(l),
+  );

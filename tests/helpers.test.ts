@@ -74,7 +74,9 @@ describe('listener page', () => {
 
 describe('needsLoginHint', () => {
   it('detects unavailable and login-gated errors', () => {
-    expect(needsLoginHint(['[youtube] x: Downloading webpage', 'ERROR: [youtube] x: Video unavailable. This video is not available'])).toBe(true);
+    expect(needsLoginHint(['[youtube] x: Downloading webpage', 'ERROR: [youtube] x: Video unavailable. This video is not available'])).toBe(
+      true,
+    );
     expect(needsLoginHint(["ERROR: [youtube] x: Sign in to confirm you're not a bot"])).toBe(true);
   });
   it('ignores other output', () => {
