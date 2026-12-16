@@ -116,4 +116,54 @@ describe('listener page script', () => {
     document.getElementById('play')!.click(); // pause
     await vi.waitFor(() => expect(release).toHaveBeenCalled());
   });
+
+  it('joins the room: reactions are sent by number, shown with the sender, and names are kept', async () => {
+    const sources: FakeSource[] = [];
+    class FakeSource {
+      handlers: Record<string, (e: { data: string }) => void> = {};
+      constructor() {
+        sources.push(this);
+      }
+      addEventListener(kind: string, fn: (e: { data: string }) => void) {
+        this.handlers[kind] = fn;
+      }
+      emit(kind: string, data: unknown) {
+        this.handlers[kind]({ data: JSON.stringify(data) });
+      }
+    }
+    vi.stubGlobal('EventSource', FakeSource);
+    localStorage.setItem('nick', 'Sam');
+    await open({ live: true, name: 'Radio', title: 'Song', track: 1, listeners: 1 });
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('#react button')];
+    expect(buttons).toHaveLength(6);
+    expect(buttons.every((b) => b.disabled)).toBe(true); // not until the room says hello
+    expect((document.getElementById('nick') as HTMLInputElement).value).toBe('Sam');
+
+    const fetchMock = vi.mocked(fetch);
+    sources[0].emit('hello', { id: 'abc', reactions: 6 });
+    expect(buttons.every((b) => !b.disabled)).toBe(true);
+    const posted = () =>
+      fetchMock.mock.calls
+        .filter(([, init]) => init?.method === 'POST')
+        .map(([url, init]) => [String(url), JSON.parse(String(init!.body))]);
+    expect(posted()).toContainEqual([expect.stringMatching(/\.name$/), { id: 'abc', name: 'Sam' }]);
+
+    buttons[1].click();
+    expect(posted()).toContainEqual([expect.stringMatching(/\.react$/), { id: 'abc', e: 1 }]);
+
+    sources[0].emit('presence', { here: 5, names: ['Sam', 'Ann'] });
+    expect(text('here')).toBe('Sam, Ann and 3 more here');
+    sources[0].emit('presence', { here: 1, names: [] });
+    expect(text('here')).toBe('1 here');
+
+    sources[0].emit('reaction', { e: 2, n: '<b>Ann</b>' });
+    const floater = document.querySelector('#floaters .fl')!;
+    expect(floater.querySelector('small')!.textContent).toBe('<b>Ann</b>');
+    expect(floater.querySelector('b')).toBeNull(); // text, never markup
+    sources[0].emit('reaction', { e: 99, n: '' }); // a number the page does not know is ignored
+    expect(document.querySelectorAll('#floaters .fl')).toHaveLength(1);
+
+    sources[0].emit('error', {});
+    expect(buttons.every((b) => b.disabled)).toBe(true);
+  });
 });

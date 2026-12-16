@@ -42,6 +42,19 @@ h1{margin:20px 0 4px;font-size:28px;overflow-wrap:anywhere}
 .vol input{flex:1;accent-color:#a855f7}
 footer{margin-top:32px;font-size:12px;color:var(--t2,#a78bfa)}
 footer a{color:inherit}
+.react{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:18px 0 0}
+.react button{width:46px;height:46px;border:1px solid #ffffff22;border-radius:50%;background:#ffffff12;font-size:22px;line-height:1;cursor:pointer;transition:transform .12s,background .2s}
+.react button:hover:not(:disabled){background:#ffffff24;transform:scale(1.1)}
+.react button:active:not(:disabled){transform:scale(.9)}
+.react button:disabled{opacity:.35;cursor:default}
+.react button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#here{min-height:1.2em;margin:12px 0 0;font-size:13px;color:var(--t2,#a78bfa);overflow-wrap:anywhere}
+.nick{display:flex;justify-content:center;align-items:center;gap:8px;margin:12px 0 0;font-size:13px;color:var(--t1,#c4b5fd)}
+.nick input{width:150px;padding:5px 10px;border:1px solid #ffffff33;border-radius:99px;background:#ffffff10;color:#e9e5ff;font:inherit;font-size:13px}
+#floaters{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.fl{position:absolute;bottom:-10px;display:flex;flex-direction:column;align-items:center;font-size:34px;line-height:1;animation:rise 3s ease-out forwards}
+.fl small{margin-top:3px;padding:1px 8px;border-radius:99px;background:#0006;font-size:11px;color:#fff}
+@keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}10%{opacity:1;transform:translateY(-40px) scale(1)}100%{transform:translateY(-72vh) translateX(var(--dx,0)) scale(1.1);opacity:0}}
 @keyframes eq{0%,100%{height:6px}50%{height:28px}}
 @keyframes pulse{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -262,6 +275,54 @@ const refresh = async () => {
   sync();
   tick();
 };
+const EMOJI = ['\u{1F525}', '❤️', '\u{1F64C}', '\u{1F60D}', '\u{1F389}', '\u{1F44F}'];
+let me = '';
+const post = (part, body) => {
+  if (!me) return;
+  fetch(base + '.' + part, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: me, ...body }) }).catch(() => undefined);
+};
+const buttons = EMOJI.map((e, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.disabled = true; b.textContent = e;
+  b.setAttribute('aria-label', 'Send ' + e);
+  b.addEventListener('click', () => post('react', { e: i }));
+  $('react').appendChild(b);
+  return b;
+});
+const rise = (i, who) => {
+  const box = $('floaters');
+  if (!EMOJI[i] || box.children.length > 30) return;
+  const el = document.createElement('div');
+  el.className = 'fl';
+  el.style.left = 8 + Math.random() * 78 + '%';
+  el.style.setProperty('--dx', Math.round(Math.random() * 60 - 30) + 'px');
+  el.textContent = EMOJI[i];
+  if (who) { const tag = document.createElement('small'); tag.textContent = who; el.appendChild(tag); }
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+};
+const nick = $('nick');
+try { nick.value = localStorage.getItem('nick') || ''; } catch { /* private mode */ }
+nick.addEventListener('change', () => {
+  try { localStorage.setItem('nick', nick.value.trim()); } catch { /* private mode */ }
+  post('name', { name: nick.value });
+});
+if (window.EventSource) {
+  const room = new EventSource(base + '.events');
+  room.addEventListener('hello', (ev) => {
+    me = JSON.parse(ev.data).id;
+    buttons.forEach((b) => { b.disabled = false; });
+    if (nick.value.trim()) post('name', { name: nick.value });
+  });
+  room.addEventListener('presence', (ev) => {
+    const p = JSON.parse(ev.data);
+    const rest = p.here - p.names.length;
+    text('here', p.names.length ? p.names.join(', ') + (rest > 0 ? ' and ' + rest + ' more' : '') + ' here' : p.here + ' here');
+  });
+  room.addEventListener('reaction', (ev) => { const r = JSON.parse(ev.data); rise(r.e, r.n); });
+  room.addEventListener('error', () => { me = ''; buttons.forEach((b) => { b.disabled = true; }); });
+}
+
 refresh();
 setInterval(refresh, 5000);
 `;
@@ -312,11 +373,15 @@ export const LISTENER_PAGE = `<!doctype html>
   </button>
   <div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   <p id="msg" role="status" aria-live="polite"></p>
+  <div id="react" class="react" role="group" aria-label="Reactions"></div>
+  <p id="here" role="status"></p>
+  <label class="nick">Your name <input id="nick" maxlength="20" autocomplete="nickname" placeholder="optional"></label>
   <label id="keep" class="keep" hidden><input id="awake" type="checkbox"> Keep screen on</label>
   <label class="vol">Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="1"></label>
   <audio id="audio" preload="none"></audio>
   <footer>Plays in this page. No app or player needed.</footer>
 </main>
+<div id="floaters" aria-hidden="true"></div>
 <script>${SCRIPT}</script>
 </body>
 </html>
