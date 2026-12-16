@@ -153,7 +153,7 @@ Ideas for friends listening together, in the order to build them. #69 to #72 are
 | 78 | Listener page: recently played and up next | M | The "what was that song?" list; host can hide up next. |
 | 79 | Listener page: colours from the cover art | S | Tint the background from the artwork. |
 | 80 | Live stream: scheduled start with countdown | M | Host sets a time; the page counts down and the stream starts itself. |
-| 81 | Listen link: generic preview in group chats | S | Open Graph tags that say "Live Radio" only, with no track data because the link is the secret. |
+| 81 | ✅ Listen link: generic preview in group chats | S | Done: Open Graph tags that say "Live Radio" only, with no track data, image or `og:url` because the link is the secret. |
 | 82 | Party tab: see who is listening | S | Nicknames and join times for the host. Needs #75. |
 | 83 | Verify the live listener changes on real devices | S | Not yet tried: the listener page on a real phone, a switch from wifi to mobile data while playing (does it reconnect?), and the loudness matching (#71) on the real library (do quiet and loud tracks sit at one level, and does a very quiet file start oddly?). |
 | 84 | ✅ Listener page: artist, album, release date and lyrics | S | Done: `.json` carries artist, album, date and whether there are lyrics; a Lyrics button loads them from `<token>.lyrics`. |
