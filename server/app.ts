@@ -22,14 +22,26 @@ import { runBackup } from './backup.ts';
 import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { SIDECAR_EXTENSIONS, SIDECAR_MAX_BYTES, type Sidecar } from '../lib/lyrics.ts';
 import { applyOp, parseHistory, parseOp, type HistoryEntry } from '../lib/history.ts';
-import { mediaType } from '../lib/media.ts';
+import { isVideo, mediaType } from '../lib/media.ts';
 import { NOTES_MAX_CHARS, type Notes } from '../lib/notes.ts';
 import { isLink, isPublicLink, cleanLine, REQUEST_MAX } from '../lib/party.ts';
 import { addToPlaylist, parsePlaylists, PLAYLISTS_MAX_CHARS, type Playlist, type Playlists } from '../lib/playlists.ts';
-import { EDIT_PREFIX, parseTagChanges, readArtwork, readDuration, readInfo, TagError, writeTags } from './tags.ts';
+import { cacheKey, createConverter } from './convert.ts';
+import {
+  ARTWORK_MAX_BYTES,
+  EDIT_PREFIX,
+  parseTagChanges,
+  readArtwork,
+  readDuration,
+  readHasVideo,
+  readInfo,
+  TagError,
+  writeArtwork,
+  writeTags,
+} from './tags.ts';
 import { DEFAULT_SOURCES, lookup, parseLookup, type LookupSources } from './lookup.ts';
 import { lookupLink } from './linkinfo.ts';
-import { readJson } from './json.ts';
+import { readBytes, readJson } from './json.ts';
 import { createParty } from './party.ts';
 import { createSchedule, MAX_AHEAD_MS } from './schedule.ts';
 import { createListenServer, createStation } from './stream.ts';
@@ -672,12 +684,15 @@ export const createApp = (cfg: ServerConfig): App => {
   const summary = (j: Job) => ({ id: j.id, url: j.url, status: j.status, startedAt: j.startedAt, exitCode: j.exitCode });
 
   // ---- files ----
+  /** Deleting moves a file here, inside the downloads folder, so a slip can be undone by moving it back. */
+  const TRASH = '.trash';
   const listFiles = async (): Promise<FileInfo[]> => {
     const out: FileInfo[] = [];
     const walk = async (dir: string, depth: number) => {
       for (const e of await readdir(dir, { withFileTypes: true })) {
         if (out.length >= 500) return;
         const full = join(dir, e.name);
+        if (e.isDirectory() && depth === 0 && e.name === TRASH) continue; // deleted files wait here
         if (e.isDirectory() && depth < 4) await walk(full, depth + 1);
         else if (e.isFile() && !e.name.endsWith('.part') && !e.name.endsWith('.ytdl') && !e.name.startsWith(EDIT_PREFIX)) {
           const st = await stat(full);
@@ -704,11 +719,18 @@ export const createApp = (cfg: ServerConfig): App => {
   };
 
   /** Stream a media file inline with Range support (seeking). Only allow-listed extensions, with a fixed Content-Type. */
-  const sendMedia = async (req: IncomingMessage, res: ServerResponse, rel: string) => {
-    const type = mediaType(rel);
+  const sendMedia = async (req: IncomingMessage, res: ServerResponse, rel: string, converted = false) => {
+    let type = mediaType(rel);
     if (!type) return send(res, 415, { error: 'Not a playable media file' });
-    const found = await resolveInside(rel);
+    let found = await resolveInside(rel);
     if (!found) return send(res, 404, { error: 'Not found' });
+    if (converted) {
+      // The MP4 made from this file by "Play anyway", not the file itself.
+      const copy = converter.output(await convertKey(found.real));
+      if (!copy) return send(res, 404, { error: 'Not converted yet' });
+      found = { real: copy.path, size: copy.size };
+      type = isVideo(rel) ? 'video/mp4' : 'audio/mp4';
+    }
     const range = parseRange(req.headers.range, found.size);
     const headers = {
       'Content-Type': type,
@@ -752,6 +774,64 @@ export const createApp = (cfg: ServerConfig): App => {
   const tools = { ffmpeg: cfg.ffmpegBin, ffprobe: cfg.ffprobeBin };
   const editing = new Set<string>();
 
+  // ---- play anyway: convert what the browser cannot play ----
+  const converter = createConverter({
+    ffmpeg: cfg.ffmpegBin,
+    dir: join(cfg.dataDir || tmpdir(), 'converted'),
+    duration: (file) => readDuration(tools, file),
+    hasVideo: (file) => readHasVideo(tools, file),
+  });
+  const convertKey = async (real: string) => {
+    const st = await stat(real);
+    return cacheKey(real, st.size, st.mtimeMs);
+  };
+
+  /** POST starts a conversion (or says it is done), GET reports on it, DELETE stops it. The file is named in the query. */
+  const handleConvert = async (req: IncomingMessage, res: ServerResponse) => {
+    const rel = new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '';
+    if (!mediaType(rel)) return send(res, 415, { error: 'Not a playable media file' });
+    const found = await resolveInside(rel);
+    if (!found) return send(res, 404, { error: 'Not found' });
+    const key = await convertKey(found.real);
+    if (req.method === 'DELETE') {
+      converter.cancel(key);
+      return send(res, 200, { ok: true });
+    }
+    if (req.method === 'GET') return send(res, 200, converter.status(key) ?? { state: 'none', percent: 0 });
+    const started = converter.start(key, found.real);
+    if (started === 'busy') return send(res, 429, { error: 'Another file is being converted. Try again when it is done.' });
+    return send(res, 200, started);
+  };
+
+  /** DELETE /api/file?path=: move one file to the trash folder and take it out of every playlist. */
+  const handleDeleteFile = async (res: ServerResponse, rel: string) => {
+    const found = await resolveInside(rel);
+    const root = await realpath(cfg.downloadDir).catch(() => '');
+    if (!found || !root || relative(root, found.real).split(sep)[0] === TRASH) return send(res, 404, { error: 'Not found' });
+    if (editing.has(found.real)) return send(res, 409, { error: 'This file is being saved. Try again in a moment.' });
+    const dest = join(root, TRASH, `${Date.now()}-${basename(found.real)}`);
+    try {
+      mkdirSync(dirname(dest), { recursive: true });
+      renameSync(found.real, dest);
+    } catch (e) {
+      console.error('Delete:', (e as Error).message);
+      return send(res, 500, { error: 'Could not move the file to the trash' });
+    }
+    // The file is gone either way; a playlist file that cannot be read is left alone rather than rewritten.
+    let removedFrom = 0;
+    try {
+      if (playlistsFile && existsSync(playlistsFile)) {
+        const current = readPlaylists();
+        const next = current.playlists.map((p) => ({ ...p, items: p.items.filter((item) => item !== rel) }));
+        removedFrom = next.filter((p, i) => p.items.length !== current.playlists[i].items.length).length;
+        if (removedFrom) writePlaylists(next, current.rev + 1);
+      }
+    } catch (e) {
+      console.error('Delete: playlists not updated:', (e as Error).message);
+    }
+    return send(res, 200, { moved: `${TRASH}/${basename(dest)}`, removedFromPlaylists: removedFrom });
+  };
+
   /** GET/POST /api/tags and GET /api/artwork for one media file inside the download directory. */
   const handleTags = async (req: IncomingMessage, res: ServerResponse, path: string, rel: string) => {
     if (!mediaType(rel)) return send(res, 415, { error: 'Not a playable media file' });
@@ -775,6 +855,35 @@ export const createApp = (cfg: ServerConfig): App => {
           'Content-Security-Policy': 'sandbox',
         });
         return res.end(art.data);
+      }
+      if (path === '/api/artwork') {
+        // POST: a new cover, sent as the picture itself.
+        const type = (req.headers['content-type'] ?? '').split(';')[0].trim();
+        if (type !== 'image/jpeg' && type !== 'image/png') return send(res, 415, { error: 'Send a JPEG or PNG picture' });
+        const declared = Number(req.headers['content-length']);
+        if (declared > ARTWORK_MAX_BYTES) {
+          // Let a modest upload finish so the browser can read the answer; cut off anything far larger.
+          if (declared <= 4 * ARTWORK_MAX_BYTES)
+            await new Promise((ok) => {
+              req.on('end', ok);
+              req.on('error', ok);
+              req.resume();
+            });
+          return send(res, 413, { error: 'That picture is too large' }, { Connection: 'close' });
+        }
+        let image: Buffer;
+        try {
+          image = await readBytes(req, ARTWORK_MAX_BYTES);
+        } catch (e) {
+          return send(res, 413, { error: (e as Error).message });
+        }
+        if (editing.has(found.real)) return send(res, 409, { error: 'This file is already being saved' });
+        editing.add(found.real);
+        try {
+          return send(res, 200, await writeArtwork(tools, found.real, image));
+        } finally {
+          editing.delete(found.real);
+        }
       }
       if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
         return send(res, 415, { error: 'Content-Type must be application/json' });
@@ -1030,10 +1139,21 @@ export const createApp = (cfg: ServerConfig): App => {
       const rel = new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '';
       return await sendFile(res, rel);
     }
-    if (path === '/api/media' && (method === 'GET' || method === 'HEAD')) {
-      return await sendMedia(req, res, new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '');
+    if (path === '/api/file' && method === 'DELETE') {
+      const rel = new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '';
+      return await handleDeleteFile(res, rel);
     }
-    if ((path === '/api/tags' && (method === 'GET' || method === 'POST')) || (path === '/api/artwork' && method === 'GET')) {
+    if (path === '/api/media' && (method === 'GET' || method === 'HEAD')) {
+      const query = new URL(req.url ?? '', 'http://x').searchParams;
+      return await sendMedia(req, res, query.get('path') ?? '', query.get('as') === 'mp4');
+    }
+    if (path === '/api/convert' && (method === 'GET' || method === 'POST' || method === 'DELETE')) {
+      return await handleConvert(req, res);
+    }
+    if (
+      (path === '/api/tags' && (method === 'GET' || method === 'POST')) ||
+      (path === '/api/artwork' && (method === 'GET' || method === 'POST'))
+    ) {
       return await handleTags(req, res, path, new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '');
     }
     const m = path.match(/^\/api\/jobs\/([0-9a-f-]{36})(\/events)?$/);
@@ -1107,6 +1227,7 @@ export const createApp = (cfg: ServerConfig): App => {
         if (j.child) killGroup(j.child, 'SIGTERM');
       }
       station?.stop();
+      converter.close();
       party?.close();
       schedule?.close();
       listener?.closeAllConnections();

@@ -6,6 +6,7 @@ import { latestProgress, needsLoginHint, ytDlpAgeDays } from '../lib/progress';
 import {
   cancelJob,
   getJob,
+  deleteFile,
   listFiles,
   listJobs,
   logout,
@@ -61,6 +62,20 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
   const refresh = () => {
     listFiles().then(setFiles);
     listJobs().then(setPast);
+  };
+
+  /** Move a file to the trash, then show it gone: in the list, in playlists and in the queue. */
+  const trash = async (path: string): Promise<string | null> => {
+    try {
+      await deleteFile(path);
+    } catch (e) {
+      return e instanceof Error ? e.message : 'Could not delete the file';
+    }
+    const index = player.queue.tracks.findIndex((t) => t.file === path);
+    if (index >= 0) player.remove(index);
+    setFiles((f) => f.filter((x) => x.path !== path));
+    playlists.reload();
+    return null;
   };
 
   // Once signed in (or when no sign-in is needed), load the file list and past runs; close the log stream on unmount.
@@ -233,7 +248,7 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
       {files.length > 0 && (
         <div className="mt-4">
           <h4 className="text-xs font-semibold text-slate-300 mb-2">Downloaded files ({files.length})</h4>
-          <FileList files={files} player={player} playlists={playlists} />
+          <FileList files={files} player={player} playlists={playlists} onDelete={trash} />
         </div>
       )}
       {past.length > 0 && (

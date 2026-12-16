@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -301,5 +301,44 @@ describe('signed extension file', () => {
     // survives a restart: the file is on disk
     expect(JSON.parse(readFileSync(join(dir, 'data', 'history.json'), 'utf8'))).toHaveLength(1);
     expect((await (await s.post('/api/history', { op: 'remove', url: 'https://example.com/a', command: 'c' })).json()).entries).toEqual([]);
+  });
+
+  it('moves a deleted file to a trash folder, out of the list and every playlist, and refuses anything outside', async () => {
+    const s = await start({ dataDir: join(dir, 'data') });
+    const files = s.cfg.downloadDir;
+    mkdirSync(join(files, 'album'), { recursive: true });
+    writeFileSync(join(files, 'album', 'one.mp3'), 'one');
+    writeFileSync(join(files, 'two.mp3'), 'two');
+    writeFileSync(join(dir, 'outside.mp3'), 'secret');
+    await s.post('/api/playlists', {
+      rev: 0,
+      playlists: [
+        { id: 'a', name: 'A', items: ['album/one.mp3', 'two.mp3'] },
+        { id: 'b', name: 'B', items: ['two.mp3'] },
+      ],
+    });
+    const del = (path: string) => s.call(`/api/file?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+    const listed = async () => ((await (await s.call('/api/files')).json()) as { path: string }[]).map((f) => f.path).sort();
+    expect(await listed()).toEqual(['album/one.mp3', 'two.mp3']);
+
+    const res = await del('album/one.mp3');
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.removedFromPlaylists).toBe(1);
+    expect(body.moved).toMatch(/^\.trash\/\d+-one\.mp3$/);
+    expect(readFileSync(join(files, body.moved), 'utf8')).toBe('one'); // kept, not erased
+    expect(existsSync(join(files, 'album', 'one.mp3'))).toBe(false);
+    expect(await listed()).toEqual(['two.mp3']); // the trash is not listed
+    const lists = (await (await s.call('/api/playlists')).json()).playlists;
+    expect(lists.map((p: { items: string[] }) => p.items)).toEqual([['two.mp3'], ['two.mp3']]);
+
+    // a name used twice does not overwrite what is in the trash
+    writeFileSync(join(files, 'two.mp3'), 'again');
+    expect((await del('two.mp3')).status).toBe(200);
+    expect(await del('two.mp3')).toMatchObject({ status: 404 }); // already gone
+    // nothing outside the downloads folder, nothing already in the trash, nothing that is not there
+    for (const path of ['../outside.mp3', '/etc/passwd', `.trash/${body.moved.split('/')[1]}`, 'missing.mp3', ''])
+      expect((await del(path)).status).toBe(404);
+    expect(existsSync(join(dir, 'outside.mp3'))).toBe(true);
   });
 });
