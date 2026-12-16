@@ -15,10 +15,12 @@ import {
 import type { Player } from '../hooks/usePlayer';
 import { nextIndex, previousIndex } from '../lib/queue';
 import { resumeAt, savePosition } from '../lib/resume';
+import { loadAutoLyrics, saveAutoLyrics } from '../lib/lyricsPref';
 import { getMediaInfo } from '../lib/runner';
 import type { MediaInfo } from '../lib/tags';
 import Artwork, { useArtwork } from './Artwork';
 import FullControls from './FullControls';
+import LyricsView from './LyricsView';
 import PlayerPanel, { type Panel } from './PlayerPanel';
 import QueueList from './QueueList';
 import SeekBar from './SeekBar';
@@ -55,6 +57,7 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   const [status, setStatus] = useState({ paused: true, muted: false, time: 0, duration: 0 });
   const [panel, setPanel] = useState<Panel | null>(null);
   const [closing, setClosing] = useState(false);
+  const [autoLyrics, setAutoLyrics] = useState(loadAutoLyrics);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** Tags of the last file read; `info` is null if reading failed. */
   const [loaded, setLoaded] = useState<{ file: string; info: MediaInfo | null } | null>(null);
@@ -89,8 +92,17 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   const title = info?.tags.title || current?.title || '';
   const byline = [info?.tags.artist, info?.tags.album, info?.tags.genre].filter(Boolean).join(' · ');
   const art = info?.hasArtwork ? current?.artworkUrl : undefined;
+  const lyrics = info?.tags.lyrics;
   // What is on screen: the last picture stays until the next track's is ready.
   const picture = useArtwork(pending ? null : art);
+
+  // Opt-in: bring up the lyrics when a track with lyrics loads, but never take over a panel that is already open.
+  const autoShown = useRef<string>('');
+  useEffect(() => {
+    if (!autoLyrics || !lyrics || !file || autoShown.current === file) return;
+    autoShown.current = file;
+    setPanel((open) => open ?? 'lyrics');
+  }, [autoLyrics, lyrics, file]);
 
   // A paused reload switches autoplay off; a new track must have it on again.
   useEffect(() => {
@@ -243,7 +255,7 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   };
   const togglePanel = (which: Panel) => (panel === which && !closing ? closePanel() : showPanel(which));
   /** A file without a path has no tags to show, so only the queue is offered. */
-  const shown: Panel | null = panel === 'details' && !file ? 'queue' : panel;
+  const shown: Panel | null = (panel === 'details' && !file) || (panel === 'lyrics' && !lyrics) ? 'queue' : panel;
   const openPanel = closing ? null : shown;
   // The visible pill matches the other buttons; the real select lies invisibly over it, so the whole pill opens it.
   const speedSelect = (
@@ -296,7 +308,15 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
         </div>
       )}
       {!mini && shown && (
-        <PlayerPanel panel={shown} hasDetails={Boolean(file)} closing={closing} sheet={full} onPanel={showPanel} onClose={closePanel}>
+        <PlayerPanel
+          panel={shown}
+          hasDetails={Boolean(file)}
+          hasLyrics={Boolean(lyrics)}
+          closing={closing}
+          sheet={full}
+          onPanel={showPanel}
+          onClose={closePanel}
+        >
           {shown === 'queue' ? (
             <QueueList
               queue={queue}
@@ -305,6 +325,15 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
               onMove={player.move}
               onRemove={player.remove}
               onClear={clearQueue}
+            />
+          ) : shown === 'lyrics' && lyrics ? (
+            <LyricsView
+              lyrics={lyrics}
+              auto={autoLyrics}
+              onAuto={(on) => {
+                setAutoLyrics(on);
+                saveAutoLyrics(on);
+              }}
             />
           ) : details && (pending || info) ? (
             <div key={details.file} inert={pending} className="flex flex-col min-h-0">
@@ -424,8 +453,17 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
                 Repeat: {repeat}
               </button>
               {speedSelect}
+              {lyrics && (
+                <button onClick={() => togglePanel('lyrics')} aria-expanded={openPanel === 'lyrics'} className={`${BUTTON} ml-auto`}>
+                  Lyrics
+                </button>
+              )}
               {file && (
-                <button onClick={() => togglePanel('details')} aria-expanded={openPanel === 'details'} className={`${BUTTON} ml-auto`}>
+                <button
+                  onClick={() => togglePanel('details')}
+                  aria-expanded={openPanel === 'details'}
+                  className={`${BUTTON} ${lyrics ? '' : 'ml-auto'}`}
+                >
                   Details
                 </button>
               )}
@@ -456,6 +494,7 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
                 panel={openPanel}
                 onPanel={togglePanel}
                 hasDetails={Boolean(file)}
+                hasLyrics={Boolean(lyrics)}
                 position={`${queue.index + 1}/${queue.tracks.length}`}
               />
             </div>

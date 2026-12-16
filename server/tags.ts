@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { dirname, extname, join } from 'node:path';
-import { MAX_TAG_LENGTH, TAG_FIELDS, type MediaInfo, type TagKey, type Tags } from '../lib/tags.ts';
+import { maxLength, TAG_FIELDS, type MediaInfo, type TagKey, type Tags } from '../lib/tags.ts';
 
 export interface Tools {
   ffmpeg: string;
@@ -143,8 +143,10 @@ export const parseTagChanges = (body: unknown): Tags => {
   const out: Tags = {};
   for (const [key, value] of Object.entries(input)) {
     if (!known.has(key)) throw new Error(`Unknown tag: ${key}`);
-    if (typeof value !== 'string' || value.length > MAX_TAG_LENGTH || value.includes('\0')) throw new Error(`Invalid value for ${key}`);
-    out[key as TagKey] = value.trim();
+    if (typeof value !== 'string' || value.length > maxLength(key as TagKey) || value.includes('\0'))
+      throw new Error(`Invalid value for ${key}`);
+    // Line breaks are stored as plain \n, which is what ffprobe reads back.
+    out[key as TagKey] = value.replace(/\r\n?/g, '\n').trim();
   }
   if (Object.keys(out).length === 0) throw new Error('No tags to save');
   return out;

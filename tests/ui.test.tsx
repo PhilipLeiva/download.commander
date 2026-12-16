@@ -102,6 +102,26 @@ describe('PlayerBar', () => {
     expect(await screen.findByRole('status')).toBeTruthy();
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ tags: { artist: 'Someone Else' } });
   });
+  it('offers lyrics only for a track that has them, and can open them by itself', async () => {
+    const reply = (tags: object) => ({ ok: true, json: async () => ({ tags, hasArtwork: false }) });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply({ title: 'Song', lyrics: 'First line\nSecond <b>line</b>' })));
+    render(<Harness />);
+    await userEvent.click(screen.getByText('start'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Lyrics' }));
+    const words = screen.getByLabelText('Lyrics', { selector: 'div' });
+    expect(words.textContent).toBe('First line\nSecond <b>line</b>');
+    expect(words.querySelector('b')).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Open lyrics when a track has them' }));
+    expect(window.localStorage.getItem('dlc.lyrics.auto')).toBe('1');
+    window.localStorage.removeItem('dlc.lyrics.auto');
+  });
+  it('hides the lyrics button when the file has none', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ tags: { title: 'Song' }, hasArtwork: false }) }));
+    render(<Harness />);
+    await userEvent.click(screen.getByText('start'));
+    expect(await screen.findByRole('button', { name: 'Details' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Lyrics' })).toBeNull();
+  });
   it('keeps the old cover on screen until the next one has loaded', async () => {
     const images: { src: string; onload?: () => void }[] = [];
     vi.stubGlobal(

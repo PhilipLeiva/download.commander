@@ -128,3 +128,9 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 to #53 and #56 are
 | 65 | ✅ Live streaming server in the container | M | Done: Icecast built by compose, not published. |
 | 66 | ✅ Go live: stream a playlist from the app | M | Done: go live, skip, stop. Not built: broadcasting from an outside program. |
 | 67 | ✅ Share a listen link for the live stream | M | Done: secret link on a listen-only port (8002), published through the tunnel and tested from the public address 2026-12-14. |
+
+## P2: data normalization
+
+| # | Item | Size | Notes |
+|---|------|------|-------|
+| 68 | ✅ Lyrics in file metadata, with an option to show them | M | Done: a multi-line `lyrics` tag (up to 20,000 characters) is read and written like the other tags (ID3 USLT, m4a, FLAC and Ogg/Opus comments) from a text box in Details. A Lyrics tab and button appear in the player only for a track that has lyrics, and an opt-in checkbox ("Open lyrics when a track has them") opens the panel by itself. Not built: synced (timed) lyrics, a lyrics lookup, lyrics on the live listener page. |

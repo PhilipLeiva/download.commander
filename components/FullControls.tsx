@@ -3,6 +3,7 @@ import {
   HiArrowPath,
   HiArrowsRightLeft,
   HiBackward,
+  HiChatBubbleBottomCenterText,
   HiForward,
   HiInformationCircle,
   HiPause,
@@ -27,9 +28,10 @@ interface Props {
   repeat: Repeat;
   onRepeat: () => void;
   speedSelect: React.ReactNode;
-  panel: 'queue' | 'details' | null;
-  onPanel: (panel: 'queue' | 'details') => void;
+  panel: 'queue' | 'lyrics' | 'details' | null;
+  onPanel: (panel: 'queue' | 'lyrics' | 'details') => void;
   hasDetails: boolean;
+  hasLyrics: boolean;
   position: string;
 }
 
@@ -91,6 +93,11 @@ const FullControls: React.FC<Props> = (p) => (
         </button>
       )}
       {p.speedSelect}
+      {p.hasLyrics && (
+        <button onClick={() => p.onPanel('lyrics')} aria-expanded={p.panel === 'lyrics'} className={PILL}>
+          <HiChatBubbleBottomCenterText className="w-4 h-4" /> Lyrics
+        </button>
+      )}
       {p.hasDetails && (
         <button onClick={() => p.onPanel('details')} aria-expanded={p.panel === 'details'} className={PILL}>
           <HiInformationCircle className="w-4 h-4" /> Details

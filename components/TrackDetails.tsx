@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { HiArrowUturnLeft, HiChevronRight, HiMagnifyingGlass, HiMusicalNote } from 'react-icons/hi2';
 import type { Candidate, LookupResult } from '../lib/lookup';
 import { lookupTags, saveTags } from '../lib/runner';
-import { MAX_TAG_LENGTH, TAG_FIELDS, type MediaInfo, type Tags } from '../lib/tags';
+import { maxLength, TAG_FIELDS, type MediaInfo, type Tags } from '../lib/tags';
 import { button } from './ui';
 
 interface Props {
@@ -15,6 +15,8 @@ interface Props {
 /** Fields behind "More fields": rarely filled in, so they do not crowd the common ones. */
 const EXTRA: readonly string[] = ['album_artist', 'composer', 'comment'];
 const WIDE: readonly string[] = ['title', 'comment'];
+/** Long text: has its own box under the fields. */
+const LONG: readonly string[] = ['lyrics'];
 const SECONDARY = button('secondary', 'sm');
 
 /** Cover art and the file's tags, editable. Give it a `key` per file so the form starts fresh. */
@@ -72,7 +74,7 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
       <input
         value={edits[key] ?? info.tags[key] ?? ''}
         onChange={(e) => setEdits((prev) => ({ ...prev, [key]: e.target.value }))}
-        maxLength={MAX_TAG_LENGTH}
+        maxLength={maxLength(key)}
         className={`w-full min-w-0 rounded-xl border bg-white/5 px-3 py-2 text-sm text-slate-100 transition focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${key in changes ? 'border-emerald-500/60' : 'border-transparent hover:border-white/10'}`}
       />
     </label>
@@ -97,7 +99,20 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
             </div>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2">{TAG_FIELDS.filter(({ key }) => !EXTRA.includes(key)).map(field)}</div>
+        <div className="grid grid-cols-2 gap-2">
+          {TAG_FIELDS.filter(({ key }) => !EXTRA.includes(key) && !LONG.includes(key)).map(field)}
+        </div>
+        <label className="mt-2 flex flex-col gap-1">
+          <span className={`transition-colors ${'lyrics' in changes ? 'text-emerald-300' : 'text-slate-400'}`}>Lyrics</span>
+          <textarea
+            value={edits.lyrics ?? info.tags.lyrics ?? ''}
+            onChange={(e) => setEdits((prev) => ({ ...prev, lyrics: e.target.value }))}
+            maxLength={maxLength('lyrics')}
+            rows={5}
+            placeholder="Paste the words here. One line per line."
+            className={`w-full min-w-0 resize-y rounded-xl border bg-white/5 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 transition focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${'lyrics' in changes ? 'border-emerald-500/60' : 'border-transparent hover:border-white/10'}`}
+          />
+        </label>
         <details className="group mt-2">
           <summary className="flex w-fit items-center gap-1 rounded py-1 text-slate-400 hover:text-slate-200 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
             <HiChevronRight aria-hidden="true" className="w-3.5 h-3.5 transition-transform duration-200 group-open:rotate-90" />
