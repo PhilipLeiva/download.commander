@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LISTENER_PAGE } from '../server/listener-page';
 
 /** Runs the page's own script against stubbed answers, so a mistake in it shows up here and not on a phone. */
@@ -322,7 +322,8 @@ describe('listener page, settings', () => {
   it('forgets the nickname and every setting on this device, and says what to do next', async () => {
     for (const [k, v] of Object.entries({
       keepAwake: '1',
-      nick: 'Sam',
+      nickname: 'Sam',
+      'pref-quality': '32',
       'pref-colours': '0',
       'pref-calm': '1',
       listenerKey: 'a'.repeat(32),
@@ -332,16 +333,152 @@ describe('listener page, settings', () => {
     await open(live);
     expect(box('colours').checked).toBe(false);
     document.getElementById('forget')!.click();
-    expect(['keepAwake', 'nick', 'pref-colours', 'pref-calm', 'listenerKey'].map((k) => localStorage.getItem(k))).toEqual([
-      null,
-      null,
-      null,
-      null,
-      null,
-    ]);
-    expect(localStorage.getItem('other')).toBe('x'); // only this page's own keys
+    expect(Object.keys(localStorage)).toEqual(['other']); // only this page's own keys
+    expect(document.querySelector<HTMLInputElement>('input[name=quality]:checked')!.value).toBe('auto');
     expect(box('colours').checked).toBe(true);
     expect(box('calm').checked).toBe(false);
     expect(text('forgot')).toMatch(/forgotten your nickname and settings/);
+  });
+});
+
+describe('listener page, quality', () => {
+  const MINUTE = 60_000;
+  let now = 0;
+  let room = true;
+  let track = 1;
+  const audio = () => document.getElementById('audio') as HTMLAudioElement;
+  const playing = () => /\/?([^/]*mp3)\?/.exec(audio().getAttribute('src') ?? '')?.[1];
+  const choice = (value: string) => document.querySelector<HTMLInputElement>(`input[name=quality][value="${value}"]`)!;
+  const pick = (value: string) => {
+    choice(value).click(); // as a person would: a choice that is already ticked does nothing
+    expect(choice(value).checked).toBe(true);
+  };
+  const hear = (type: string) => audio().dispatchEvent(new Event(type));
+  const pass = async (ms: number) => {
+    now += ms;
+    await vi.advanceTimersByTimeAsync(ms);
+  };
+  /** The music stops, the page tests the connection, and the music goes on. */
+  const hiccup = async () => {
+    hear('waiting');
+    await vi.advanceTimersByTimeAsync(0);
+    hear('playing');
+  };
+
+  const listen = async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    HTMLMediaElement.prototype.play = vi.fn(async () => undefined);
+    HTMLMediaElement.prototype.pause = vi.fn();
+    HTMLMediaElement.prototype.load = vi.fn();
+    const status = () => ({ live: true, name: 'Radio', title: 'Song', track, listeners: 1 });
+    await open(status());
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      if (!String(url).includes('.probe')) return new Response(JSON.stringify(status()));
+      if (!room) throw new Error('too slow');
+      return new Response(new Uint8Array(48 * 1024));
+    });
+    document.getElementById('play')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    hear('playing');
+  };
+
+  beforeEach(() => {
+    [now, room, track] = [1000, true, 1];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('plays the best level by default, changes at once when told to, and remembers it', async () => {
+    await listen();
+    expect(playing()).toBe('.mp3');
+    expect(choice('auto').checked).toBe(true);
+    pick('32');
+    expect(playing()).toMatch(/\.32\.mp3$/);
+    expect(localStorage.getItem('pref-quality')).toBe('32');
+    hear('playing');
+    expect(text('level-now')).toBe('Now: Low (32 kbps)');
+
+    await listen();
+    expect(choice('32').checked).toBe(true);
+    pick('128');
+    expect(playing()).toBe('.mp3');
+    pick('32');
+    expect(playing()).toMatch(/\.32\.mp3$/);
+    pick('auto'); // goes on as it is, and works its way up
+    expect(playing()).toMatch(/\.32\.mp3$/);
+  });
+
+  it('goes down when the music keeps stopping on a slow connection', async () => {
+    await listen();
+    room = false;
+    await hiccup();
+    expect(playing()).not.toContain('64'); // once can happen to anyone
+    await pass(2 * MINUTE);
+    await hiccup();
+    expect(playing()).not.toContain('64'); // the first one is long ago
+    await pass(10_000);
+    await hiccup();
+    expect(playing()).toMatch(/\.64\.mp3$/);
+    hear('playing');
+    hear('waiting'); // one long stop is enough
+    hear('timeupdate'); // sent by Chrome although nothing plays
+    await pass(7000);
+    expect(playing()).toMatch(/\.32\.mp3$/);
+    hear('playing');
+    await hiccup();
+    await hiccup();
+    expect(playing()).toMatch(/\.32\.mp3$/); // nothing lower
+  });
+
+  it('stays when the station paused and not the connection, or when the listener chose the level', async () => {
+    await listen();
+    for (let i = 0; i < 4; i++) await hiccup();
+    expect(playing()).not.toContain('64');
+    room = false;
+    pick('128');
+    for (let i = 0; i < 4; i++) await hiccup();
+    expect(playing()).not.toContain('64');
+  });
+
+  it('goes up at a new track after a calm spell if there is room, and waits longer after a try that failed', async () => {
+    await listen();
+    const sink = async () => {
+      room = false;
+      await hiccup();
+      await hiccup();
+      hear('playing');
+      room = true;
+    };
+    const newTrack = async () => {
+      track++;
+      await pass(5000);
+      hear('playing');
+    };
+    await sink();
+    expect(playing()).toMatch(/\.64\.mp3$/);
+    await pass(MINUTE);
+    await newTrack();
+    expect(playing()).toMatch(/\.64\.mp3$/); // too soon
+    await pass(2 * MINUTE);
+    expect(playing()).toMatch(/\.64\.mp3$/); // calm, but in the middle of a song
+    room = false;
+    await newTrack();
+    expect(playing()).toMatch(/\.64\.mp3$/); // no room: the calm is counted anew
+    room = true;
+    await pass(3 * MINUTE);
+    await newTrack();
+    expect(playing()).not.toContain('64');
+
+    await sink(); // the better level did not hold
+    expect(playing()).toMatch(/\.64\.mp3$/);
+    await pass(4 * MINUTE);
+    await newTrack();
+    expect(playing()).toMatch(/\.64\.mp3$/); // 3 minutes are no longer enough
+    await pass(2 * MINUTE);
+    await newTrack();
+    expect(playing()).not.toContain('64');
   });
 });
