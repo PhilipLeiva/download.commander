@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { basename, dirname, extname } from 'node:path';
 import type { Tags } from '../lib/tags.ts';
+import { createRoom } from './room.ts';
 import { LISTENER_PAGE, LISTENER_PAGE_CSP } from './listener-page.ts';
 
 const MOUNT = '/live.mp3';
@@ -80,10 +81,12 @@ export const createStation = (opts: StationOptions) => {
   let error = '';
   let token = (opts.tokenFile && readToken(opts.tokenFile)) || '';
   const listeners = new Set<ServerResponse>();
+  const room = createRoom();
 
   const newToken = () => {
     token = randomBytes(18).toString('base64url');
     for (const l of listeners) l.destroy(); // whoever had the old link is cut off
+    room.closeAll();
     if (!opts.tokenFile) return;
     try {
       mkdirSync(dirname(opts.tokenFile), { recursive: true });
@@ -233,6 +236,16 @@ export const createStation = (opts: StationOptions) => {
       const refuse = (code: number, text: string) =>
         res.writeHead(code, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end(text);
       const path = new URL(req.url ?? '/', 'http://x').pathname;
+      const part = ['events', 'react', 'name'].find((p) => path === `/listen/${token}.${p}`) as 'events' | 'react' | 'name' | undefined;
+      if (part && (part === 'events' ? req.method === 'GET' : req.method === 'POST')) {
+        const quiet = {
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'Referrer-Policy': 'no-referrer',
+          'X-Robots-Tag': 'noindex',
+        };
+        return room.serve(part, req, res, quiet);
+      }
       if (req.method !== 'GET' && req.method !== 'HEAD') return refuse(404, 'Not found');
       const noindex = {
         'Cache-Control': 'no-store',
