@@ -60,6 +60,8 @@ interface Show {
   startedAt: number;
   length?: number;
   tags: Tags;
+  /** Counts the files played, so a page can tell two tracks with the same title apart. */
+  seq: number;
   /** Files in a row that produced no sound. */
   failed: number;
 }
@@ -119,28 +121,28 @@ export const createStation = (opts: StationOptions) => {
     const file = await opts.resolve(item);
     if (show !== current) return; // stopped or replaced while looking the file up
     if (!file) return next(current, false);
-    current.title = basename(item, extname(item));
+    // The title tag if the file has one, else the file name. Tags are read first (a quick probe, but not allowed to
+    // hold the music up for long) so the announced title is right from the first second.
+    const tags = await Promise.race([opts.tags?.(file).catch(() => undefined), new Promise<undefined>((ok) => setTimeout(ok, 3000))]);
+    if (show !== current) return;
+    const seq = ++current.seq;
+    const still = () => show === current && current.seq === seq;
+    current.tags = tags ?? {};
+    current.title = tags?.title?.trim() || basename(item, extname(item));
     current.art = undefined;
     current.length = undefined;
-    current.tags = {};
-    void opts
-      .tags?.(file)
-      .then((tags) => {
-        if (show === current && current.title === basename(item, extname(item))) current.tags = tags ?? {};
-      })
-      .catch(() => undefined);
     current.startedAt = Date.now();
+    announce(current.tags.artist ? `${current.tags.artist} - ${current.title}` : current.title);
     void opts
       .duration?.(file)
       .then((length) => {
-        if (show === current && current.title === basename(item, extname(item))) current.length = length;
+        if (still()) current.length = length;
       })
       .catch(() => undefined);
-    announce(current.title);
-    opts
+    void opts
       .artwork?.(file)
       .then((art) => {
-        if (show === current && current.title === basename(item, extname(item))) current.art = art;
+        if (still()) current.art = art;
       })
       .catch(() => undefined);
     const decoder = spawn(
@@ -194,7 +196,7 @@ export const createStation = (opts: StationOptions) => {
       ],
       { stdio: ['pipe', 'ignore', 'pipe'], shell: false },
     );
-    const current: Show = { name, items, index: 0, title: '', encoder, failed: 0, startedAt: Date.now(), tags: {} };
+    const current: Show = { name, items, index: 0, title: '', encoder, failed: 0, startedAt: Date.now(), tags: {}, seq: 0 };
     show = current;
     let log = '';
     encoder.stderr!.on('data', (d: Buffer) => (log = (log + d.toString()).slice(-2000)));
@@ -248,6 +250,7 @@ export const createStation = (opts: StationOptions) => {
           name: show?.name ?? '',
           title: show?.title ?? '',
           art: Boolean(show?.art),
+          track: show?.seq ?? 0,
           elapsed: show ? (Date.now() - show.startedAt) / 1000 : 0,
           length: show?.length ?? 0,
           artist: show?.tags.artist ?? '',

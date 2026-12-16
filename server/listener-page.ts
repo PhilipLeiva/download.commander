@@ -52,7 +52,7 @@ let live = false, wanted = false, hearing = false, shown = '', tries = 0, timer 
 let clock = { elapsed: 0, length: 0, at: 0 };
 art.addEventListener('error', () => { art.hidden = true; });
 
-let hasLyrics = false, lyricsOpen = false, lyricsFor = '';
+let trackId = '', hasLyrics = false, lyricsOpen = false, lyricsFor = '';
 const shownDate = (d) => {
   const m = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(d || '');
   if (!m) return d || '';
@@ -80,7 +80,7 @@ $('lyrics-btn').addEventListener('click', () => {
   $('lyrics').textContent = '';
   $('lyrics-btn').textContent = 'Hide lyrics';
   $('lyrics-btn').setAttribute('aria-expanded', 'true');
-  loadLyrics($('title').textContent);
+  loadLyrics(trackId);
 });
 
 const text = (id, value) => { $(id).textContent = value; };
@@ -163,7 +163,7 @@ const refresh = async () => {
     clock = { elapsed: Number(s.elapsed) || 0, length: Number(s.length) || 0, at: performance.now() };
     text('name', 'Live Radio');
     text('sub', s.name && s.name.toLowerCase() !== 'radio' ? s.name : '');
-    const key = s.live && s.art ? s.title : '';
+    const key = s.live && s.art ? String(s.track) : '';
     if (key !== shown) {
       shown = key;
       if (key) art.src = base + '.art?t=' + encodeURIComponent(key);
@@ -172,15 +172,16 @@ const refresh = async () => {
     }
     const line = [s.artist, s.album, shownDate(s.date)].filter(Boolean).join(' \u00b7 ');
     text('meta', live ? line : '');
+    trackId = String(s.track);
     hasLyrics = live && Boolean(s.lyrics);
     $('lyrics-btn').hidden = !hasLyrics;
     if (!hasLyrics) closeLyrics();
-    else if (lyricsOpen && lyricsFor !== s.title) loadLyrics(s.title);
+    else if (lyricsOpen && lyricsFor !== String(s.track)) loadLyrics(String(s.track));
     text('title', live ? s.title : wanted ? 'Waiting for the host to go live...' : 'The stream is off right now. Press play to join when it starts.');
     text('status', live ? (s.listeners === 1 ? '1 listening' : s.listeners + ' listening') : 'Off air');
     if (!live && was && wanted) { detach(); tries = 0; text('msg', 'The stream stopped. Waiting for it to start again...'); }
     if (live && wanted && !hearing && !timer && !audio.getAttribute('src')) connect();
-    if (navigator.mediaSession) navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || 'Live Radio', artist: s.artist || 'Live Radio', album: s.album || '', artwork: s.art ? [{ src: base + '.art?t=' + encodeURIComponent(s.title) }] : [] }) : null;
+    if (navigator.mediaSession) navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || 'Live Radio', artist: s.artist || 'Live Radio', album: s.album || '', artwork: s.art ? [{ src: base + '.art?t=' + s.track }] : [] }) : null;
   } catch {
     live = false;
     text('status', 'Cannot reach the stream');

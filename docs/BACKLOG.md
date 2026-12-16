@@ -156,7 +156,7 @@ Ideas for friends listening together, in the order to build them. #69 to #72 are
 | 81 | Listen link: generic preview in group chats | S | Open Graph tags that say "Live Radio" only, with no track data because the link is the secret. |
 | 82 | Party tab: see who is listening | S | Nicknames and join times for the host. Needs #75. |
 | 83 | Verify the live listener changes on real devices | S | Not yet tried: the listener page on a real phone, a switch from wifi to mobile data while playing (does it reconnect?), and the loudness matching (#71) on the real library (do quiet and loud tracks sit at one level, and does a very quiet file start oddly?). |
-| 84 | ✅ Listener page: artist, album, release date and lyrics | S | Done: `.json` carries artist, album, date and whether there are lyrics; a Lyrics button loads them from `<token>.lyrics`. Title is still the file name. |
+| 84 | ✅ Listener page: artist, album, release date and lyrics | S | Done: `.json` carries artist, album, date and whether there are lyrics; a Lyrics button loads them from `<token>.lyrics`. |
 
 ## P1: launch and validation
 
@@ -170,3 +170,4 @@ From the market review of 2026-12-15 (see [MARKET.md](MARKET.md)). The build is 
 | 88 | Reorder the listener extras by word-of-mouth effect | S | Planning only: #73, #81, #75, #74, #77 first; defer #54 and #55. |
 | 89 | Decide how the project could earn money | S | Decision. Under POSITIONING.md only donations and paid support for teams fit. A Pro licence or a managed listen-link relay needs a policy change and legal advice first. |
 | 90 | Decide whether to rename the project | S | Decision. "Download Commander" frames the product as a downloader, its riskiest part. Test a name without "Download" before any launch. |
+| 85 | ✅ Live stream: use the title tag, else the file name | S | Done: read before each file starts (3 s limit); the page, lock screen and Icecast announcement use it ("Artist - Title" for Icecast). |
