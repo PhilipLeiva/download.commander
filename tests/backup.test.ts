@@ -42,6 +42,14 @@ describe('runBackup', () => {
     expect(readdirSync(dir('out')).sort()).toEqual([names[1], names[2], 'mine']);
   });
 
+  it('counts backups made under the old app name, oldest first by date', async () => {
+    const old = ['dl-commander-app-20260101-000000000', 'dl-commander-app-20270101-000000000'];
+    for (const n of old) mkdirSync(dir(`out/${n}`), { recursive: true });
+    const { name } = await run(1);
+    expect(name).toMatch(/^housecast-app-/);
+    expect(readdirSync(dir('out')).sort()).toEqual([old[1], name]);
+  });
+
   it('keeps nothing from a run that fails verification, and does not prune', async () => {
     const good = [await run(1), await run(2)].map((r) => r.name);
     writeFileSync(dir('data/notes.json'), 'not json');

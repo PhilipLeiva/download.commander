@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Back up what a self-hosted Download Commander install cannot rebuild, and verify the copy.
+  Back up what a self-hosted Housecast install cannot rebuild, and verify the copy.
 .DESCRIPTION
   Creates a dated folder holding the container's /data (notes and job history), the
   git-ignored .env files and the downloads folder. Every copied file is compared with
@@ -83,6 +83,7 @@ try {
     if (-not [IO.Path]::IsPathRooted($downloads)) { $downloads = Join-Path $repo $downloads }
 
     # Built under a .partial name, so an unfinished run never looks like a good backup.
+    # Keeps the app's old name: other backup tools may already match these folders.
     $name = 'dl-commander-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
     $final = Join-Path $Destination $name
     $work = "$final.partial"
