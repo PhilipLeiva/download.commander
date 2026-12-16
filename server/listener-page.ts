@@ -2,6 +2,7 @@
 // document (everything that varies arrives as JSON and is written with textContent), and its CSP lists the hashes of
 // its own style and script, so nothing else can run on it even if the address were framed or injected into.
 import { createHash } from 'node:crypto';
+import { LEVELS, PROBE_BYTES } from './levels.ts';
 
 const STYLE = `
 *{box-sizing:border-box;touch-action:manipulation}
@@ -96,7 +97,7 @@ footer a{color:inherit}
 .modal{overflow:hidden}
 #settings{position:fixed;inset:0;z-index:20;display:grid;align-items:end;justify-items:center;background:#000a}
 #settings[hidden]{display:none}
-.sheet{width:100%;max-width:420px;max-height:88vh;overflow:auto;padding:18px 20px 26px;border:1px solid #ffffff22;border-radius:20px 20px 0 0;background:linear-gradient(160deg,var(--c2,#2a1458),var(--c1,#1b1033));box-shadow:0 -10px 50px #0008;text-align:left;animation:sheet .22s ease-out}
+.sheet{color-scheme:dark;width:100%;max-width:420px;max-height:88vh;overflow:auto;padding:18px 20px 26px;border:1px solid #ffffff22;border-radius:20px 20px 0 0;background:linear-gradient(160deg,var(--c2,#2a1458),var(--c1,#1b1033));box-shadow:0 -10px 50px #0008;text-align:left;animation:sheet .22s ease-out}
 @media (min-width:600px){#settings{align-items:center}.sheet{border-radius:20px;box-shadow:0 20px 60px #0008}}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .sheet h2{margin:0;font-size:20px}
@@ -106,6 +107,8 @@ footer a{color:inherit}
 .opt{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid #ffffff14;font-size:14px;cursor:pointer}
 .opt input{margin-top:3px;accent-color:#a855f7}
 .opt small{display:block;color:var(--t1,#c4b5fd);font-size:12px}
+.levels{margin:0;padding:0;border:0}
+.levels legend{padding:10px 0 8px;font-size:14px}
 .sheet .keep{justify-content:flex-start;margin:0}
 .hint{margin:6px 0 0;font-size:13px;color:var(--t1,#c4b5fd)}
 #forget{margin-top:8px;padding:8px 16px;border:1px solid #ffffff33;border-radius:99px;background:#ffffff14;color:#e9e5ff;font:inherit;font-size:13px;cursor:pointer}
@@ -228,8 +231,58 @@ const sync = () => {
   if (navigator.mediaSession) navigator.mediaSession.playbackState = wanted ? 'playing' : 'paused';
   if (wanted) wake(); else unwake();
 };
+// Quality: every level is its own address. On Automatic the page starts with the best one, goes down a level when the
+// music keeps stopping and a test shows the connection is slow, and goes up again only after a long calm spell and a test that shows there is room. If the
+// better level does not hold, the next try waits twice as long, so it does not go back and forth.
+const LEVELS = ${JSON.stringify(LEVELS.map(({ kbps, name, suffix }) => ({ kbps, name, suffix })))};
+const PROBE_BYTES = ${PROBE_BYTES};
+const MINUTE = 60000, LONGEST = 30 * MINUTE;
+const savedQuality = (() => { try { return localStorage.getItem('pref-quality'); } catch { return null; } })();
+let level = LEVELS.findIndex((l) => String(l.kbps) === savedQuality), auto = level < 0;
+if (auto) level = 0;
+let stalls = [], stoppedAt = 0, calmSince = 0, raisedAt = -Infinity, patience = 3 * MINUTE, testing = false;
+const canDrop = () => auto && level < LEVELS.length - 1;
+const setLevel = (to, note) => {
+  level = to;
+  text('level-now', 'Now: ' + LEVELS[level].name + ' (' + LEVELS[level].kbps + ' kbps)');
+  tries = 0;
+  connect(note);
+};
+const drop = () => {
+  if (!canDrop()) return false;
+  if (performance.now() - raisedAt < 5 * MINUTE) patience = Math.min(patience * 2, LONGEST);
+  raisedAt = -Infinity;
+  setLevel(level + 1, 'Slow connection. Switching to a lighter stream...');
+  return true;
+};
+// Room for a level means the test data arrives at twice its speed, next to the music that is playing.
+const hasRoom = async (kbps) => {
+  const abort = new AbortController();
+  const late = setTimeout(() => abort.abort(), PROBE_BYTES * 8 / (kbps * 2));
+  try {
+    const r = await fetch(base + '.probe?r=' + Date.now(), { cache: 'no-store', signal: abort.signal });
+    return r.ok && (await r.arrayBuffer()).byteLength === PROBE_BYTES;
+  } catch { return false; }
+  finally { clearTimeout(late); }
+};
+// Changing level is a short gap, so it is done as a new track starts, or after a much longer calm in a long one. Not
+// while the page is hidden: a locked phone may refuse to start the audio again.
+const raise = async (newTrack) => {
+  const ready = () => auto && level > 0 && wanted && live && hearing && document.visibilityState === 'visible';
+  if (testing || !ready() || performance.now() - calmSince < patience * (newTrack ? 1 : 4)) return;
+  const from = level, since = calmSince;
+  testing = true;
+  const room = await hasRoom(LEVELS[from - 1].kbps);
+  testing = false;
+  if (level !== from || calmSince !== since || !ready()) return;
+  if (!room) { calmSince = performance.now(); return; }
+  raisedAt = performance.now();
+  setLevel(from - 1, 'Switching to better sound...');
+};
+
 const detach = () => {
   clearTimeout(timer); clearTimeout(stall); timer = 0; stall = 0;
+  stalls = []; calmSince = performance.now();
   hearing = false;
   audio.pause();
   audio.removeAttribute('src');
@@ -241,13 +294,15 @@ const stop = (message) => {
   text('msg', message || '');
   sync();
 };
-const connect = async () => {
+const connect = async (note) => {
   if (!wanted || !live) return;
   detach();
-  text('msg', tries ? 'Reconnecting...' : 'Connecting...');
-  audio.src = base + '.mp3?r=' + Date.now();
+  text('msg', note || (tries ? 'Reconnecting...' : 'Connecting...'));
+  const src = base + LEVELS[level].suffix + '?r=' + Date.now();
+  audio.src = src;
   try { await audio.play(); }
   catch (e) {
+    if (audio.getAttribute('src') !== src) return; // replaced by a newer connection, which answers for itself
     if (e && e.name === 'NotAllowedError') stop('The stream is live. Press play to listen.');
     else retry();
   }
@@ -273,9 +328,25 @@ const start = () => {
 };
 
 play.addEventListener('click', () => (wanted ? stop('') : start()));
-audio.addEventListener('playing', () => { hearing = true; tries = 0; clearTimeout(stall); text('msg', ''); sync(); });
-audio.addEventListener('timeupdate', () => { clearTimeout(stall); stall = 0; });
-audio.addEventListener('waiting', () => { if (wanted && !stall) stall = setTimeout(retry, 12000); });
+audio.addEventListener('playing', () => { hearing = true; tries = 0; clearTimeout(stall); stall = 0; text('msg', ''); sync(); });
+// Chrome sends one more of these after the music has stopped, so only real progress means it goes on.
+audio.addEventListener('timeupdate', () => { if (audio.currentTime > stoppedAt + 0.5) { clearTimeout(stall); stall = 0; } });
+audio.addEventListener('waiting', async () => {
+  if (!wanted || stall) return;
+  stoppedAt = audio.currentTime;
+  // Only a stop in music that was playing counts as a repeat: the wait at the start of a connection is normal.
+  if (hearing) {
+    const now = performance.now();
+    stalls = stalls.filter((at) => now - at < MINUTE).concat(now);
+    calmSince = now;
+  }
+  const again = stalls.length > 1, src = audio.getAttribute('src'), mine = stall = setTimeout(retry, 12000);
+  if (!canDrop()) return;
+  // The station may be what paused (the host skipped a song): a lighter stream helps only if this connection is slow.
+  if ((await hasRoom(LEVELS[level].kbps)) || !wanted || audio.getAttribute('src') !== src) return;
+  if (again) drop();
+  else if (stall === mine) { clearTimeout(stall); stall = setTimeout(() => { if (!drop()) retry(); }, 5000); }
+});
 audio.addEventListener('error', () => wanted && audio.getAttribute('src') && retry());
 audio.addEventListener('ended', () => wanted && retry());
 // Paused from outside the page (lock screen, headphones unplugged): the page follows, so the button tells the truth.
@@ -362,6 +433,7 @@ const refresh = async () => {
     }
     const line = [s.artist, s.album, shownDate(s.date)].filter(Boolean).join(' \u00b7 ');
     text('meta', live ? line : '');
+    const newTrack = trackId !== String(s.track);
     trackId = String(s.track);
     hasLyrics = live && Boolean(s.lyrics);
     $('lyrics-btn').hidden = !hasLyrics;
@@ -371,6 +443,7 @@ const refresh = async () => {
     text('status', live ? (s.listeners === 1 ? '1 listening' : s.listeners + ' listening') : 'Off air');
     if (!live && was && wanted) { detach(); tries = 0; text('msg', 'The stream stopped. Waiting for it to start again...'); }
     if (live && wanted && !hearing && !timer && !audio.getAttribute('src')) connect();
+    raise(newTrack);
     if (navigator.mediaSession && lastTrack !== (live ? s.track + ':' + Boolean(s.art) : '')) {
       lastTrack = live ? s.track + ':' + Boolean(s.art) : '';
       navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || 'Live Radio', artist: s.artist || 'Live Radio', album: s.album || '', artwork: s.art ? [{ src: base + '.art?t=' + s.track }] : [] }) : null;
@@ -499,7 +572,7 @@ if (window.EventSource) join();
 
 // ---- settings: options kept on this device only ----
 const panel = $('settings'), gear = $('settings-btn');
-const SAVED = ['keepAwake', 'nick', 'pref-colours', 'pref-calm', 'listenerKey'];
+const SAVED = ['keepAwake', 'nickname', 'pref-quality', 'pref-colours', 'pref-calm', 'listenerKey'];
 let returnTo = null;
 const openSettings = () => {
   returnTo = document.activeElement;
@@ -527,6 +600,21 @@ panel.addEventListener('keydown', (e) => {
 });
 $('keep-none').hidden = Boolean(navigator.wakeLock);
 
+const levelChoices = [...panel.querySelectorAll('input[name=quality]')];
+const showChoice = () => levelChoices.forEach((c) => { c.checked = c.value === (auto ? 'auto' : String(LEVELS[level].kbps)); });
+const choose = (value) => {
+  const picked = LEVELS.findIndex((l) => String(l.kbps) === value), before = level;
+  auto = picked < 0;
+  patience = 3 * MINUTE;
+  // Automatic carries on from the level that is playing, unless nothing is: then it starts with the best.
+  if (!auto || !wanted) level = Math.max(0, picked);
+  showChoice();
+  if (level !== before) setLevel(level, 'Changing the quality...');
+};
+for (const c of levelChoices) c.addEventListener('change', () => { if (c.checked) { store.set('pref-quality', c.value); choose(c.value); } });
+showChoice();
+setLevel(level);
+
 const coloursBox = $('colours');
 coloursBox.checked = colours;
 coloursBox.addEventListener('change', () => {
@@ -549,6 +637,7 @@ $('forget').addEventListener('click', () => {
   try { SAVED.forEach((k) => localStorage.removeItem(k)); } catch { /* private mode */ }
   $('nick').value = '';
   if ($('awake').checked) { $('awake').checked = false; awake = false; unwake(); }
+  choose('auto');
   colours = true;
   coloursBox.checked = true;
   tint(lastHue);
@@ -570,6 +659,11 @@ export const LISTENER_PAGE_CSP = [
   "form-action 'none'",
   "frame-ancestors 'none'",
 ].join('; ');
+
+const LEVEL_OPTIONS = LEVELS.map(
+  (l) =>
+    `      <label class="opt"><input type="radio" name="quality" value="${l.kbps}"><span>${l.name}<small>${l.hint}</small></span></label>`,
+).join('\n');
 
 export const LISTENER_PAGE = `<!doctype html>
 <html lang="en">
@@ -636,8 +730,12 @@ export const LISTENER_PAGE = `<!doctype html>
 <div id="settings" hidden>
   <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="sheet-head"><h2 id="settings-title">Settings</h2><button id="settings-close" type="button" aria-label="Close settings">&#x2715;</button></div>
-    <p class="hint">These stay on this device. Nothing here is sent to anyone.</p>
+    <p class="hint">These are kept on this device only.</p>
     <h3>Listening</h3>
+    <fieldset class="levels"><legend>Sound quality</legend>
+      <label class="opt"><input type="radio" name="quality" value="auto"><span>Automatic<small>Starts with the best, and goes lower if your connection is too slow for it.</small><small id="level-now"></small></span></label>
+${LEVEL_OPTIONS}
+    </fieldset>
     <label id="keep" class="opt keep" hidden><input id="awake" type="checkbox"><span>Keep screen on<small>While you are listening, so the page is not put to sleep.</small></span></label>
     <p id="keep-none" class="hint" hidden>Keeping the screen on is not available in this browser.</p>
     <h3>Look</h3>
