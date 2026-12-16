@@ -5,11 +5,14 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ## [Unreleased]
 
 ### Fixed
+- Live stream: music was sent slightly slower than it plays (about 6% on Docker Desktop, plus a moment per track), so every listener's player ran dry after a minute or so. It now keeps to the clock, and listeners have 8 seconds in hand instead of 4. A skip is heard that much later.
+- Listener page: High starts in under a second instead of almost five; the automatic reconnect after the music stops can no longer be cancelled by accident; the title changes when the song is heard; "Forget my nickname" now really forgets the nickname.
 - Listener page: tapping a reaction twice quickly no longer zooms the page on iPhone (`touch-action: manipulation`; pinch zoom still works).
 - YouTube "This content isn't available, try again later" (rate limit) on big batches: container downloads now wait 5-10 seconds between videos and 1 second between requests, set in `yt-dlp.conf`.
 - Runs that use cookies.txt no longer end in a Python traceback ("Read-only file system"): each run uses a temporary copy of the file.
 
 ### Added
+- Listener page: sound quality. High (128k), Medium (64k), Low (32k, mono) or Automatic, which goes lower on a slow connection and back up when there is room. Rebuild both containers (`docker compose up --build -d`).
 - "Find lyrics" in the player's Details panel searches LRCLIB by artist, title and track length. "Use lyrics" fills the lyrics box for review, and "Save timed (.lrc)" writes the timed version beside the track so the player follows along.
 - Listener page: a settings button opens a panel with Keep screen on, Colours from the cover, Reduce motion and "Forget my nickname and settings". All kept on the listener's device.
 - Container: delete a downloaded file from the file list. It is moved to a `.trash` folder (not erased) and leaves every playlist.
