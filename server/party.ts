@@ -79,10 +79,10 @@ class Refused extends Error {
 const fold = (name: string) => name.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
 
 const readSettings = (file: string): PartySettings => {
-  const on = { chat: true, requests: true };
+  const on = { chat: true, requests: true, upNext: true };
   try {
     const raw = file && existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Partial<PartySettings>) : {};
-    return { chat: raw.chat !== false, requests: raw.requests !== false };
+    return { chat: raw.chat !== false, requests: raw.requests !== false, upNext: raw.upNext !== false };
   } catch {
     return on;
   }
@@ -287,8 +287,9 @@ export const createParty = (settingsFile: string) => {
       requests = requests.map((r) => (r.id === id ? { ...r, state } : r));
       tellRoom();
     },
+    settings: () => settings,
     setSettings: (next: PartySettings) => {
-      settings = { chat: next.chat, requests: next.requests };
+      settings = { chat: next.chat, requests: next.requests, upNext: next.upNext };
       tellRoom();
       tellChat();
       if (!settingsFile) return;

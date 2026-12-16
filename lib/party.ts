@@ -28,6 +28,8 @@ export interface SongRequest {
 export interface PartySettings {
   chat: boolean;
   requests: boolean;
+  /** Show listeners what plays next. */
+  upNext: boolean;
 }
 
 /** What the host sees. Listeners get the same without the requests of others. */

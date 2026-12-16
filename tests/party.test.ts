@@ -151,7 +151,7 @@ describe('listeners together', () => {
     await api('party', { action: 'delete', id: bob.seen.chat[0].id });
     await until(() => bob.seen.chat.at(-1)?.kind === 'host' && bob.seen.chat[0].text === '0');
 
-    await api('party', { action: 'settings', settings: { chat: false, requests: true } });
+    await api('party', { action: 'settings', settings: { chat: false, requests: true, upNext: true } });
     await until(() => bob.seen.room.chat === false && bob.seen.chat.length === 0);
     expect((await bob.say('chat', 'x')).status).toBe(403);
   });

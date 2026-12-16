@@ -29,6 +29,7 @@ import { EDIT_PREFIX, parseTagChanges, readArtwork, readDuration, readInfo, TagE
 import { DEFAULT_SOURCES, lookup, parseLookup, type LookupSources } from './lookup.ts';
 import { readJson } from './json.ts';
 import { createParty } from './party.ts';
+import { createSchedule, MAX_AHEAD_MS } from './schedule.ts';
 import { createListenServer, createStation } from './stream.ts';
 import { parseRunRequest, type RunRequest } from './validate.ts';
 
@@ -313,6 +314,7 @@ export const createApp = (cfg: ServerConfig): App => {
     cfg.icecastUrl && cfg.icecastPassword
       ? createStation({
           party,
+          startsAt: (): number | undefined => schedule?.get()?.at,
           ffmpeg: cfg.ffmpegBin,
           icecastUrl: cfg.icecastUrl,
           password: cfg.icecastPassword,
@@ -325,24 +327,58 @@ export const createApp = (cfg: ServerConfig): App => {
       : undefined;
   const listener = station && createListenServer(station);
 
+  /** A saved playlist with something in it. */
+  const playlistToPlay = (id: unknown) => {
+    const playlist = playlistsFile ? readPlaylists().playlists.find((p) => p.id === id) : undefined;
+    return playlist?.items.length ? playlist : undefined;
+  };
+  const schedule =
+    station &&
+    createSchedule(cfg.dataDir ? join(cfg.dataDir, 'schedule.json') : '', ({ playlistId }) => {
+      const { live, playlistId: onNow } = station.status();
+      if (live && onNow === playlistId) return; // the host went live early
+      try {
+        const playlist = playlistToPlay(playlistId);
+        if (playlist) station.start(playlist.name, playlist.items, playlist.id);
+        else station.report('The planned start did not happen: the playlist is empty or gone');
+      } catch (e) {
+        console.error('Planned start:', (e as Error).message);
+        station.report('The planned start did not happen: the playlists could not be read');
+      }
+    });
+
   /** GET: what is on. POST `{ action }`: start a playlist, skip, stop, or make a new listen link. */
   const handleStream = async (req: IncomingMessage, res: ServerResponse) => {
     if (!station) return send(res, 404, { error: 'Streaming is not set up' });
-    const reply = () => send(res, 200, { ...station.status(), port: cfg.streamPort, publicUrl: cfg.streamPublicUrl || null });
+    const reply = () =>
+      send(res, 200, {
+        ...station.status(),
+        planned: schedule?.get() ?? null,
+        port: cfg.streamPort,
+        publicUrl: cfg.streamPublicUrl || null,
+      });
     if (req.method === 'GET') return reply();
     if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
       return send(res, 415, { error: 'Content-Type must be application/json' });
-    let body: { action?: unknown; playlistId?: unknown } | null;
+    let body: { action?: unknown; playlistId?: unknown; at?: unknown } | null;
     try {
       body = (await readJson(req)) as typeof body;
     } catch (e) {
       return send(res, 400, { error: (e as Error).message });
     }
     if (body?.action === 'start') {
-      const playlist = playlistsFile ? readPlaylists().playlists.find((p) => p.id === body.playlistId) : undefined;
-      if (!playlist?.items.length) return send(res, 400, { error: 'Choose a playlist with files in it' });
+      const playlist = playlistToPlay(body.playlistId);
+      if (!playlist) return send(res, 400, { error: 'Choose a playlist with files in it' });
       station.start(playlist.name, playlist.items, playlist.id);
-    } else if (body?.action === 'skip') station.skip();
+    } else if (body?.action === 'schedule') {
+      const { at } = body;
+      const playlist = playlistToPlay(body.playlistId);
+      if (!playlist) return send(res, 400, { error: 'Choose a playlist with files in it' });
+      if (typeof at !== 'number' || !(at > Date.now())) return send(res, 400, { error: 'Choose a time that is still to come' });
+      if (at > Date.now() + MAX_AHEAD_MS) return send(res, 400, { error: 'Choose a time within the next 14 days' });
+      schedule?.set({ at, playlistId: playlist.id });
+    } else if (body?.action === 'unschedule') schedule?.set(undefined);
+    else if (body?.action === 'skip') station.skip();
     else if (body?.action === 'stop') station.stop();
     else if (body?.action === 'newLink') station.newLink();
     else return send(res, 400, { error: 'Unknown action' });
@@ -393,7 +429,7 @@ export const createApp = (cfg: ServerConfig): App => {
       id?: unknown;
       text?: unknown;
       playlistId?: unknown;
-      settings?: { chat?: unknown; requests?: unknown };
+      settings?: { chat?: unknown; requests?: unknown; upNext?: unknown };
     } | null;
     try {
       body = (await readJson(req)) as typeof body;
@@ -405,9 +441,10 @@ export const createApp = (cfg: ServerConfig): App => {
       if (!party.hostSays(body?.text)) return send(res, 400, { error: 'Write something first' });
     } else if (action === 'delete') party.remove(body?.id);
     else if (action === 'settings') {
-      const { chat, requests } = body?.settings ?? {};
-      if (typeof chat !== 'boolean' || typeof requests !== 'boolean') return send(res, 400, { error: 'Invalid settings' });
-      party.setSettings({ chat, requests });
+      const { chat, requests, upNext } = body?.settings ?? {};
+      if (typeof chat !== 'boolean' || typeof requests !== 'boolean' || typeof upNext !== 'boolean')
+        return send(res, 400, { error: 'Invalid settings' });
+      party.setSettings({ chat, requests, upNext });
     } else if (action === 'decline' || action === 'approve') {
       const asked = party.request(body?.id);
       if (!asked || (asked.state !== 'waiting' && asked.state !== 'failed'))
@@ -994,6 +1031,7 @@ export const createApp = (cfg: ServerConfig): App => {
       }
       station?.stop();
       party?.close();
+      schedule?.close();
       listener?.closeAllConnections();
       listener?.close();
       server.closeAllConnections();

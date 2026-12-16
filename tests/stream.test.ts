@@ -51,9 +51,9 @@ const fakeIcecast = () => {
   return { server, seen, close };
 };
 
-const until = async (test: () => boolean) => {
+const until = async (test: () => boolean | Promise<boolean>) => {
   for (let i = 0; i < 100; i++) {
-    if (test()) return;
+    if (await test()) return;
     await new Promise((r) => setTimeout(r, 100));
   }
   throw new Error('timed out');
@@ -135,6 +135,16 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
     expect([lyrics.status, await lyrics.text()]).toEqual([200, 'la la']);
     expect((await fetch(`${open}${pagePath}.art`)).status).toBe(404); // these test files carry no picture
 
+    // what was played and what comes next, by title; the missing file is left out and the host can hide the rest
+    expect(first.recent.length).toBeGreaterThanOrEqual(2);
+    expect(first.recent.at(-1)).toEqual({ title: 'First song', artist: 'Ann', ago: expect.any(Number) });
+    const titles = async () => (await (await fetch(`${open}${pagePath}.json`)).json()).next.map((s: { title: string }) => s.title);
+    await until(async () => ['First song', 'two'].includes((await titles()).join()));
+    const settings = { chat: true, requests: true, upNext: false };
+    await post('party', { action: 'settings', settings });
+    expect(await titles()).toEqual([]);
+    await post('party', { action: 'settings', settings: { ...settings, upNext: true } });
+
     // A listener's request, once approved, joins the playlist on air and is played without waiting for the next round.
     const k = 'a'.repeat(32);
     const stay = new AbortController();
@@ -158,6 +168,25 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
     expect([(await fetch(open + pagePath)).status, (await fetch(`${open}${pagePath}.json`)).status]).toEqual([404, 404]);
 
     expect((await (await post('stream', { action: 'stop' })).json()).live).toBe(false);
+    const { pagePath: newPage } = await status();
+    const after = await (await fetch(`${open}${newPage}.json`)).json();
+    expect(after).toMatchObject({ live: false, startsIn: null, next: [] });
+
+    // planned: the page counts down, and it starts by itself
+    for (const at of [Date.now() - 1000, Date.now() + 15 * 24 * 3600_000, 'x', null])
+      expect((await post('stream', { action: 'schedule', playlistId: 'p', at })).status).toBe(400);
+    expect((await post('stream', { action: 'schedule', playlistId: 'nope', at: Date.now() + 9000 })).status).toBe(400);
+    const soon = Date.now() + 1500;
+    expect((await (await post('stream', { action: 'schedule', playlistId: 'p', at: soon })).json()).planned).toEqual({
+      at: soon,
+      playlistId: 'p',
+    });
+    const { startsIn } = await (await fetch(`${open}${newPage}.json`)).json();
+    expect(startsIn).toBeGreaterThan(0);
+    expect(startsIn).toBeLessThan(1.6);
+    await until(async () => (await status()).live);
+    expect(Date.now()).toBeGreaterThanOrEqual(soon);
+    expect((await status()).planned).toBeNull();
     req.destroy();
-  }, 30_000);
+  }, 45_000);
 });
