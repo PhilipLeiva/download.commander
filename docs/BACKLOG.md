@@ -175,3 +175,11 @@ From the market review of 2026-12-15 (see [MARKET.md](MARKET.md)). The build is 
 | 92 | ✅ Run panel: suggest cookies.txt on "Video unavailable" | S | Done: a failed run whose log has an unavailable or sign-in error shows what to do, with different wording when a cookies file is already mounted. |
 | 93 | ✅ Send-to-app bookmark beside the Firefox extension | S | Done: the Help card offers a draggable bookmark for any desktop browser, with pros and cons of each option and a copy button. |
 | 94 | ✅ Cookies: run with a private copy of cookies.txt | S | Done: yt-dlp rewrites the cookie file it is given, which crashed on the read-only mount after the real error. Each run now gets a temporary copy, removed when it ends. A rotated login still needs a fresh export. |
+
+## P2: live stream controls
+
+| # | Item | Size | Notes |
+|---|------|------|-------|
+| 96 | Party tab: nicer feedback when copying the listen link | S | "Copy link" and "Copy audio link" should confirm clearly when clicked (a check mark style change that fades back), and say so to screen readers. |
+| 97 | Party tab: open the live player in a new tab | S | A button or link beside "Copy link" that opens the listener page in a new tab, so the host does not paste it by hand. |
+| 98 | Listener page: double-tapping a reaction zooms the screen on iPhone | S | Bug, reported on an iPhone 12 mini: tapping a reaction emoji twice quickly zooms the page in on it. Rapid taps on the reaction buttons must never zoom; check the other listener-page buttons (play, lyrics, chat, requests) for the same. |
