@@ -1,6 +1,7 @@
 // Browser-side client for the container API (server/index.ts).
 import type { Sidecar } from './lyrics';
 import type { LookupResult } from './lookup';
+import type { PartyCommand, PartyStatus } from './party';
 import type { Playlists } from './playlists';
 import { IS_DEMO } from '../constants';
 import type { CommandConfig } from '../types';
@@ -175,6 +176,7 @@ export interface StreamStatus {
   live: boolean;
   name: string;
   title: string;
+  playlistId: string;
   index: number;
   count: number;
   listeners: number;
@@ -187,14 +189,22 @@ export interface StreamStatus {
 
 export type StreamCommand = { action: 'start'; playlistId: string } | { action: 'skip' | 'stop' | 'newLink' };
 
-const asStream = async (res: Response): Promise<StreamStatus> => {
+const asJson = async <T>(res: Response): Promise<T> => {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
   return data;
 };
-export const getStream = async () => asStream(await fetch('/api/stream'));
+export const getStream = async () => asJson<StreamStatus>(await fetch('/api/stream'));
 export const sendStream = async (command: StreamCommand) =>
-  asStream(await fetch('/api/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) }));
+  asJson<StreamStatus>(
+    await fetch('/api/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) }),
+  );
+
+export const getParty = async () => asJson<PartyStatus>(await fetch('/api/party'));
+export const sendParty = async (command: PartyCommand) =>
+  asJson<PartyStatus>(
+    await fetch('/api/party', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(command) }),
+  );
 
 /** The .lrc, .srt or .vtt file beside a track, if there is one. */
 export const getSidecar = async (path: string): Promise<Sidecar | null> => {
