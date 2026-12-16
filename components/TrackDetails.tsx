@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { HiArrowUturnLeft, HiChevronRight, HiMagnifyingGlass, HiMusicalNote } from 'react-icons/hi2';
 import type { Candidate, LookupResult } from '../lib/lookup';
-import { lookupTags, saveTags } from '../lib/runner';
+import { lookupLyrics, lookupTags, saveLrc, saveTags } from '../lib/runner';
+import type { LyricsCandidate, LyricsLookupResult } from '../lib/lyricsLookup';
+import { parseLrc, toPlainText } from '../lib/lyrics';
 import { maxLength, TAG_FIELDS, type MediaInfo, type Tags } from '../lib/tags';
 import CoverPicker from './CoverPicker';
 import { button } from './ui';
@@ -11,6 +13,10 @@ interface Props {
   info: MediaInfo;
   artworkUrl?: string;
   onSaved: (info: MediaInfo) => void;
+  /** Length of the track in seconds, when known: it picks the right recording among lyrics results. */
+  duration?: number;
+  /** A `.lrc` file was written beside the track. */
+  onLrcSaved?: () => void;
 }
 
 /** Fields behind "More fields": rarely filled in, so they do not crowd the common ones. */
@@ -21,7 +27,7 @@ const LONG: readonly string[] = ['lyrics'];
 const SECONDARY = button('secondary', 'sm');
 
 /** Cover art and the file's tags, editable. Give it a `key` per file so the form starts fresh. */
-const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
+const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved, duration, onLrcSaved }) => {
   const [edits, setEdits] = useState<Tags>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
@@ -43,6 +49,69 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
       setMessage({ text: err instanceof Error ? err.message : 'Lookup failed', ok: false });
     } finally {
       setSearching(false);
+    }
+  };
+
+  const [findingLyrics, setFindingLyrics] = useState(false);
+  const [lyricsResults, setLyricsResults] = useState<LyricsLookupResult | null>(null);
+
+  const findLyrics = async () => {
+    setFindingLyrics(true);
+    setLyricsResults(null);
+    setMessage(null);
+    try {
+      setLyricsResults(await lookupLyrics(artist, title, duration));
+    } catch (err) {
+      setMessage({ text: err instanceof Error ? err.message : 'Lookup failed', ok: false });
+    } finally {
+      setFindingLyrics(false);
+    }
+  };
+
+  // The panel is short: bring the answers into view so a lookup never seems to have done nothing.
+  const lyricsList = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!lyricsResults) return;
+    let live = true;
+    const list = lyricsList.current;
+    // Measure only once the list has stopped sliding in (see `panel-swap`), or the target is off by the slide distance.
+    const settled = Promise.all((list?.getAnimations?.({ subtree: true }) ?? []).map((a) => a.finished.catch(() => undefined)));
+    void settled.then(() => {
+      const panel = list?.closest<HTMLElement>('.panel-scroll');
+      // Only the panel moves (scrollIntoView would scroll the page too). `scrollTo` is missing in some test environments.
+      if (live && list && panel?.scrollTo) {
+        panel.scrollTo({
+          top: panel.scrollTop + list.getBoundingClientRect().top - panel.getBoundingClientRect().top - 4,
+          behavior: 'smooth',
+        });
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [lyricsResults]);
+
+  const wordsOf = (c: LyricsCandidate) => c.plain ?? toPlainText(parseLrc(c.synced ?? ''));
+
+  const fillLyrics = (c: LyricsCandidate) => {
+    setEdits((prev) => ({ ...prev, lyrics: wordsOf(c) }));
+    setLyricsResults(null);
+    setMessage({ text: 'Lyrics filled in. Read them, then Save to file.', ok: true });
+  };
+
+  const saveTimed = async (c: LyricsCandidate) => {
+    if (!c.synced) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await saveLrc(file, c.synced);
+      setLyricsResults(null);
+      setMessage({ text: 'Saved the timed lyrics beside the file as an .lrc file.', ok: true });
+      onLrcSaved?.();
+    } catch (err) {
+      setMessage({ text: err instanceof Error ? err.message : 'Could not save', ok: false });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -123,6 +192,69 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
           </summary>
           <div className="panel-swap mt-1 grid grid-cols-2 gap-2">{TAG_FIELDS.filter(({ key }) => EXTRA.includes(key)).map(field)}</div>
         </details>
+        {lyricsResults && (
+          <div ref={lyricsList} className="panel-swap mt-3">
+            {lyricsResults.unavailable && <p className="text-amber-400">Could not reach LRCLIB. Try again in a moment.</p>}
+            {!lyricsResults.unavailable && lyricsResults.candidates.length === 0 ? (
+              <p role="status" className="text-slate-400">
+                No lyrics found. Try a shorter title or a different artist.
+              </p>
+            ) : (
+              <ul aria-label="Lyrics results" className="space-y-1.5">
+                {lyricsResults.candidates.map((c, i) => (
+                  <li key={i} style={{ animationDelay: `${i * 30}ms` }} className="panel-swap rounded-xl bg-white/5 px-3 py-2">
+                    <span className="text-sm text-slate-100">
+                      {c.title} · {c.artist}
+                    </span>
+                    <span className="block text-slate-400">
+                      {[
+                        c.album,
+                        c.duration && `${Math.floor(c.duration / 60)}:${String(c.duration % 60).padStart(2, '0')}`,
+                        c.synced ? 'timed' : 'words only',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                    {!(c.titleMatches && c.artistMatches) && (
+                      <span className="block text-amber-400">
+                        Different {[!c.titleMatches && 'title', !c.artistMatches && 'artist'].filter(Boolean).join(' and ')}: may be another
+                        song or version
+                      </span>
+                    )}
+                    {duration && c.duration && !c.durationMatches && (
+                      <span className="block text-amber-400">A different length than this track, so the timing may be off</span>
+                    )}
+                    <span dir="auto" className="mt-1 block max-h-12 overflow-hidden whitespace-pre-line text-slate-500">
+                      {wordsOf(c).split('\n').slice(0, 2).join('\n')}
+                    </span>
+                    <span className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => fillLyrics(c)}
+                        aria-label={`Use the lyrics of ${c.title} by ${c.artist}`}
+                        className={SECONDARY}
+                      >
+                        Use lyrics
+                      </button>
+                      {c.synced && (
+                        <button
+                          type="button"
+                          onClick={() => saveTimed(c)}
+                          disabled={busy}
+                          title="Writes a .lrc file next to the track, so the player can follow along"
+                          aria-label={`Save the timed lyrics of ${c.title} by ${c.artist} as a .lrc file`}
+                          className={SECONDARY}
+                        >
+                          Save timed (.lrc)
+                        </button>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         {results && (
           <div className="panel-swap mt-3">
             {results.unavailable.length > 0 && (
@@ -191,6 +323,16 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
           >
             <HiMagnifyingGlass aria-hidden="true" className={`w-4 h-4 ${searching ? 'animate-pulse' : ''}`} />
             {searching ? 'Looking up…' : 'Look up tags'}
+          </button>
+          <button
+            type="button"
+            onClick={findLyrics}
+            disabled={findingLyrics || busy || !title}
+            title="Sends the title, artist and track length above to LRCLIB (lrclib.net)"
+            className={SECONDARY}
+          >
+            <HiMagnifyingGlass aria-hidden="true" className={`w-4 h-4 ${findingLyrics ? 'animate-pulse' : ''}`} />
+            {findingLyrics ? 'Looking up…' : 'Find lyrics'}
           </button>
           {dirty && !busy && (
             <button

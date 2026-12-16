@@ -113,6 +113,10 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
       live = false;
     };
   }, [file]);
+  /** A `.lrc` file was just written beside the track: read it again. */
+  const refreshSidecar = () => {
+    if (file) void getSidecar(file).then((found) => setSidecar({ file, found }));
+  };
   // Captions belong to what is said, not sung, so they are only offered as lyrics for audio. An .lrc file always is.
   const found = sidecar?.file === file ? sidecar?.found : null;
   const beside = found && (found.kind === 'lrc' || !current?.video) ? found : null;
@@ -390,6 +394,8 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
                 info={details.info}
                 artworkUrl={pending ? picture?.src : (picture?.src ?? current.artworkUrl)}
                 onSaved={onSaved}
+                duration={status.duration || undefined}
+                onLrcSaved={refreshSidecar}
               />
             </div>
           ) : (
