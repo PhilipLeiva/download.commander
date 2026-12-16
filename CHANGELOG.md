@@ -15,7 +15,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Container: delete a downloaded file from the file list. It is moved to a `.trash` folder (not erased) and leaves every playlist.
 - Player: "Change cover" in Details puts a JPEG or PNG into an audio file's tags.
 - Player: "Play anyway" converts a file the browser cannot play (such as .mkv) to MP4 in the container, with progress, then plays it with seeking.
-- Lyrics in Arabic, Hebrew and other right-to-left languages are right-aligned line by line, in the player and in the Details box; lyrics with Windows line breaks no longer show stray gaps.
+- Lyrics in Arabic, Hebrew and other right-to-left languages are right-aligned line by line, in the player, in the Details box and in lyrics lookup results (each card follows its title), and tag fields follow the direction of what is typed; lyrics with Windows line breaks no longer show stray gaps.
 - Container: "Check link" shows the title, uploader and length (or item count) of a link before downloading.
 - Saved history: pin links to keep them, see their titles, restore the options they were used with, remove entries; with the container it is shared across devices. New "Keep history" setting (Settings tab).
 - Live stream: plan a start time. The listener page counts down and the stream starts by itself, also after a restart of the container.

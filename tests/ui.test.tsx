@@ -189,6 +189,8 @@ describe('PlayerBar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Find lyrics' }));
     const list = await screen.findByRole('list', { name: 'Lyrics results' });
     expect(list.textContent).toContain('Different title');
+    // Each card takes its direction from its own title, so Arabic and Hebrew songs get a mirrored, right-aligned card.
+    expect([...list.querySelectorAll('li')].every((li) => li.getAttribute('dir') === 'auto')).toBe(true);
     const lookup = fetchMock.mock.calls.find((c) => c[0] === '/api/lyrics-lookup')!;
     expect(JSON.parse(lookup[1]!.body!)).toMatchObject({ artist: 'Band', title: 'Song' });
     await userEvent.click(screen.getByRole('button', { name: 'Save the timed lyrics of Song by Band as a .lrc file' }));

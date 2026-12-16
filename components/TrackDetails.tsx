@@ -145,6 +145,7 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved, durati
         value={edits[key] ?? info.tags[key] ?? ''}
         onChange={(e) => setEdits((prev) => ({ ...prev, [key]: e.target.value }))}
         maxLength={maxLength(key)}
+        dir="auto"
         className={`w-full min-w-0 rounded-xl border bg-white/5 px-3 py-2 text-sm text-slate-100 transition focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${key in changes ? 'border-emerald-500/60' : 'border-transparent hover:border-white/10'}`}
       />
     </label>
@@ -202,7 +203,12 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved, durati
             ) : (
               <ul aria-label="Lyrics results" className="space-y-1.5">
                 {lyricsResults.candidates.map((c, i) => (
-                  <li key={i} style={{ animationDelay: `${i * 30}ms` }} className="panel-swap rounded-xl bg-white/5 px-3 py-2">
+                  <li
+                    key={i}
+                    dir="auto" // from the title, the first text: a right-to-left song gets a right-aligned, mirrored card
+                    style={{ animationDelay: `${i * 30}ms` }}
+                    className="panel-swap rounded-xl bg-white/5 px-3 py-2"
+                  >
                     <span className="text-sm text-slate-100">
                       {c.title} · {c.artist}
                     </span>
