@@ -75,7 +75,7 @@ Size: S (under 1h), M (half a day), L (a day or more).
 
 ## P3: media player, playlists, saved history
 
-Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 to #53 and #56 are done; #54 and #55 are not started.
+Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 to #54 and #56 are done; #55 is not started.
 
 | # | Item | Size | Notes |
 |---|------|------|-------|
@@ -83,7 +83,7 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 to #53 and #56 are
 | 51 | ✅ Mini-player, queue, Media Session, resume position | M | Done: bottom bar that keeps playing across tabs; previous/next, shuffle, repeat, speed, queue view with drag or arrow reordering; minimized, normal and full-window sizes (custom controls, bar-free artwork); media keys; files of 5 minutes or more resume. |
 | 52 | ✅ Non-container: play local files | M | Done: "Play your files" with a picker and drop target, in the static page and demo. Not built: the optional folder memory (Chromium only), so files are chosen again after a reload. |
 | 53 | ✅ Playlists with M3U8 export/import | M | Done: named playlists (container server-side, browser otherwise), reorder, M3U8 export and import, save a download as a playlist. |
-| 54 | Lookups and saved history | M | `--dump-single-json` lookup, titles and thumbnails, pin, option snapshots, "Keep history" setting. |
+| 54 | ✅ Lookups and saved history | M | Done: "Check link" (`/api/linkinfo`) shows title, uploader, length or item count; history keeps titles, a pin (up to 100 pinned beside the last 25), the options used (restored by "Use again"), per-entry remove, and a "Keep history" setting. Container: shared in `data/history.json`; browser: `localStorage`. Not built: thumbnails (#99) and a lookup in copy mode. |
 | 55 | Player extras (optional) | L | ffmpeg remux for unsupported formats, sidecar thumbnails or replacing cover art, delete files, opt-in embed preview. |
 | 56 | ✅ Cover art and tag editing in the player | M | Done: embedded art in the bar and Details panel; view and edit title, artist, album, album artist, genre, date, track, composer and comment, written into the file. |
 | 57 | ✅ Tag clean-up rules for container downloads | S | Done: `yt-dlp.conf` mounted as the system config sets album artist and composer when stated and leaves genre empty. |
@@ -183,3 +183,4 @@ From the market review of 2026-12-15 (see [MARKET.md](MARKET.md)). The build is 
 | 96 | Party tab: nicer feedback when copying the listen link | S | "Copy link" and "Copy audio link" should confirm clearly when clicked (a check mark style change that fades back), and say so to screen readers. |
 | 97 | Party tab: open the live player in a new tab | S | A button or link beside "Copy link" that opens the listener page in a new tab, so the host does not paste it by hand. |
 | 98 | Listener page: double-tapping a reaction zooms the screen on iPhone | S | Bug, reported on an iPhone 12 mini: tapping a reaction emoji twice quickly zooms the page in on it. Rapid taps on the reaction buttons must never zoom; check the other listener-page buttons (play, lyrics, chat, requests) for the same. |
+| 99 | History thumbnails | S | Show the picture of a checked link in History. Needs a safe way: the browser must not load the site's image (it would tell that site the user's address), so the container would fetch it once through yt-dlp and serve a small copy from its data folder. |

@@ -8,6 +8,24 @@ if (args.includes('--version')) {
   process.exit(0);
 }
 const url = args[args.length - 1];
+if (args.includes('--dump-single-json')) {
+  if (url.includes('signin') && !args.includes('--cookies')) {
+    console.error('ERROR: [youtube] x: Sign in to confirm you are not a bot');
+    process.exit(1);
+  }
+  if (url.includes('fail')) {
+    console.error('ERROR: boom with /secret/path');
+    process.exit(1);
+  }
+  const cookies = args.includes('--cookies') ? { cookies: true } : {};
+  if (url.includes('playlist'))
+    console.log(JSON.stringify({ _type: 'playlist', title: 'Mix', uploader: 'DJ', entries: [{}, {}, {}], ...cookies }));
+  else
+    console.log(
+      JSON.stringify({ title: 'A song', channel: 'The Band', duration: 215.4, formats: [{ big: 'x'.repeat(5000) }], ...cookies }),
+    );
+  process.exit(0);
+}
 console.log(`ARGS ${args.join(' ')}`);
 if (url.includes('sleep')) {
   // A grandchild, like ffmpeg under yt-dlp. Its pid is recorded so the test can check it is gone after a cancel.

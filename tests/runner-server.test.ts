@@ -261,4 +261,45 @@ describe('signed extension file', () => {
     const res = await s.call('/send-to-download-commander.xpi', { method: 'HEAD' });
     expect(res.headers.get('content-type')).toBe('application/x-xpinstall');
   });
+
+  it('checks a link without downloading, and keeps a shared history with changes applied on the server', async () => {
+    const s = await start({ dataDir: join(dir, 'data'), cookiesFile: join(dir, 'cookies.txt') });
+    writeFileSync(join(dir, 'cookies.txt'), '# Netscape HTTP Cookie File\n');
+
+    // link check: only the useful fields come back, and nothing is downloaded
+    expect(await (await s.post('/api/linkinfo', { url: 'https://example.com/watch' })).json()).toEqual({
+      title: 'A song',
+      uploader: 'The Band',
+      duration: 215,
+    });
+    expect(await (await s.post('/api/linkinfo', { url: 'https://example.com/playlist' })).json()).toEqual({
+      title: 'Mix',
+      uploader: 'DJ',
+      count: 3,
+    });
+    expect(existsSync(join(s.cfg.downloadDir, 'video.txt'))).toBe(false);
+    // a sign-in answer is explained, and cookies are tried only when asked for
+    const wall = await s.post('/api/linkinfo', { url: 'https://example.com/signin' });
+    expect([wall.status, (await wall.json()).error]).toEqual([502, 'The site wants a sign-in. Try with cookies.txt.']);
+    expect((await s.post('/api/linkinfo', { url: 'https://example.com/signin', useCookiesFile: true })).status).toBe(200);
+    // failures never show the command line or paths
+    const failed = await (await s.post('/api/linkinfo', { url: 'https://example.com/fail' })).json();
+    expect(failed.error).toBe('Could not read that link.');
+    for (const url of ['file:///etc/passwd', 'not a url', '', 42]) expect((await s.post('/api/linkinfo', { url })).status).toBe(400);
+    expect((await s.call('/api/linkinfo', { method: 'POST', body: '{}', headers: { 'Content-Type': 'text/plain' } })).status).toBe(415);
+
+    // history: the server applies each change to its own copy
+    const entry = { at: 1, url: 'https://example.com/a', command: 'c', via: 'run', options: { isAudioOnly: true, secret: 'no' } };
+    expect((await (await s.call('/api/history')).json()).entries).toEqual([]);
+    let list = (await (await s.post('/api/history', { op: 'add', entry })).json()).entries;
+    expect(list).toEqual([{ at: 1, url: 'https://example.com/a', command: 'c', via: 'run', options: { isAudioOnly: true } }]);
+    await s.post('/api/history', { op: 'info', url: 'https://example.com/a', info: { title: 'Song', uploader: 'Me', duration: 61 } });
+    list = (await (await s.post('/api/history', { op: 'pin', url: 'https://example.com/a', command: 'c', pinned: true })).json()).entries;
+    expect(list[0]).toMatchObject({ pinned: true, info: { title: 'Song', duration: 61 } });
+    expect((await s.post('/api/history', { op: 'bogus' })).status).toBe(400);
+    expect((await s.post('/api/history', { op: 'add', entry: { url: 5 } })).status).toBe(400);
+    // survives a restart: the file is on disk
+    expect(JSON.parse(readFileSync(join(dir, 'data', 'history.json'), 'utf8'))).toHaveLength(1);
+    expect((await (await s.post('/api/history', { op: 'remove', url: 'https://example.com/a', command: 'c' })).json()).entries).toEqual([]);
+  });
 });

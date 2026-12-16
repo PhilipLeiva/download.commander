@@ -17,7 +17,7 @@ Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that buil
 | `lib/gemini.ts` | Gemini request and reply parsing. |
 | `lib/args.ts` | Pure `yt-dlp` argument builder shared by the browser (quoted text) and the server (spawn argv). Must stay free of DOM and `import.meta.env`. |
 | `components/AdvancedOptions.tsx` | "More options" panel (quality, container, playlist, subtitles, SponsorBlock, limit, proxy, archive). Text fields show an inline hint and `aria-invalid` when a value would be left out. |
-| `lib/history.ts`, `hooks/useHistory.ts`, `components/HistoryPanel.tsx` | Recent links (max 25) in `localStorage` key `dl-commander-history`; recorded on copy and on run. Stores URL and command text only. |
+| `lib/history.ts`, `hooks/useHistory.ts`, `components/HistoryPanel.tsx`, `components/LinkCheck.tsx` | Saved history: the last 25 links plus pinned ones (up to 100), each with the title the site reports (from "Check link"), the options used and how it was used. With the container it lives in `DATA_DIR/history.json` (shared by every device); otherwise in `localStorage` key `dl-commander-history`. The "Keep history" setting (`config.keepHistory`, default on) stops new records. See "Saved history and link check" below. |
 | `lib/progress.ts`, `lib/urls.ts` | Pure helpers: `[download] x%` parsing, yt-dlp version age, batch URL list parsing. |
 | `components/BatchMetadata.tsx` | AI Metadata batch mode: up to 10 links, asked one at a time, each result loaded into the editor on request. |
 | `lib/runner.ts` | Browser client for the container API. |
@@ -164,7 +164,7 @@ powershell -ExecutionPolicy Bypass -File scripts\schedule-backup.ps1
 - Script options: `-Destination <folder>` (ideally another drive; refused inside the repo), `-Keep <n>`, `-SkipDownloads`. The container must exist, running or not. Each run adds `OK` or `FAILED` to `backup.log` in the destination; a failed run removes its `.partial` folder.
 - The task "Download Commander backup" runs Sundays at 12:00 while the user is signed in, and catches up after a missed time. Docker must be running. `-Day`, `-At` and `-Remove` change it; re-run it after moving the repo.
 - Button: `POST /api/backup` `{ "settings": "<export JSON>" }`, signed-in only, one at a time, answers with a summary and never serves backup content. Shown when `BACKUP_DIR` is set (`health.backup`). On Linux the host folder must be writable by uid 1000. A very large downloads folder can outlast a proxy's request timeout (Cloudflare: 100 s); the backup still finishes.
-- Not included in either: recent links, playback positions, `cookies/`.
+- Saved history (`history.json`) is in `/data`, so both include it. Not included in either: the browser-only history of a browser without the container, playback positions, `cookies/`.
 
 Restore, from the repo folder, with `<backup>` being one of the dated folders:
 
@@ -286,3 +286,12 @@ See [BACKLOG.md](BACKLOG.md). The API key is still stored in plain localStorage 
 - No backend: keeps the tool trivially hostable and private. The cost is that any AI key is held in the browser.
 - Command text is generated in the UI rather than executed, so the app has no ability to harm the machine; this changes if a desktop (Tauri) build with execution is added.
 - Distribution is limited to a static command builder and a self-hosted container; no hosted downloader, no prebuilt image or installer containing yt-dlp, no bundled yt-dlp in a desktop app. Full reasoning in [POSITIONING.md](POSITIONING.md).
+
+## Saved history and link check
+
+- **Pure rules** in `lib/history.ts`, used by the browser and the server: `HistoryOp` (`add`, `info`, `pin`, `remove`, `clear`), `applyOp`, `parseOp`, `parseHistory`. The client never sends a whole list: it sends one change and the server applies it to its own copy, so two devices cannot overwrite each other. `GET /api/history` answers `{ entries }`; `POST` answers the new list. The server file is only rewritten after the old one parsed, so a corrupt file is never replaced by an empty list.
+- **Limits:** 25 recent plus up to 100 pinned. Repeating a link and command moves it to the top and keeps its pin and title.
+- **Options snapshot** (`cleanSnapshot`): only the audio/video choice, quality, container, playlist mode and items, subtitles, sponsor block and the metadata/thumbnail boxes. Never paths, proxy, cookies, rate limit or API key; `parseOp` drops anything else, so the server could not store them even if asked. "Use again" restores the link and these options, nothing else.
+- **Link check** (`POST /api/linkinfo` `{ url, useCookiesFile? }`, `server/linkinfo.ts`): runs `yt-dlp --dump-single-json --no-download --flat-playlist --playlist-end 200` with a 40 s limit, and keeps only title, uploader, length and (for a playlist) item count. http(s) only; 20 a minute and 2 at once. A sign-in wall gives a fixed message; every other failure says "Could not read that link", never the command line or a path (the cookies copy is private and deleted after). The page tries `cookies.txt` once when the first answer is the sign-in message.
+- **Privacy:** history stays on the user's device or container and is never sent anywhere; it is left out of exported settings (only the on/off flag is exported). The stored command text can contain the user's own output path, as before.
+- **Not built:** thumbnails. Showing the site's picture would send the user's address to that site, and fetching it on the server needs its own safe-fetch rules; see backlog #99. "Check link" in copy mode (without the container) is also not built, because the page cannot run yt-dlp.

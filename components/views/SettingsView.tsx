@@ -274,6 +274,26 @@ const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
+      <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
+        <h3 className="font-semibold text-slate-200 mb-1">History</h3>
+        <p className="text-xs text-slate-400 mb-3">
+          Links can be private. History stays on this device{container ? ' or on your container' : ''} and is never sent anywhere; it is
+          left out of exported settings.
+        </p>
+        <Checkbox
+          panel
+          accent="blue"
+          checked={config.keepHistory}
+          onChange={(v) => updateConfig('keepHistory', v)}
+          label="Keep history"
+          description={
+            config.keepHistory
+              ? 'Links you copy or run are remembered, with their title if you checked them. Pin one to keep it.'
+              : 'Nothing new is recorded. Clear what is already there from the History list on the Download tab.'
+          }
+        />
+      </div>
+
       {!IS_DEMO && (
         <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
           <h3 className="font-semibold text-slate-200 mb-1">Share or back up settings</h3>
