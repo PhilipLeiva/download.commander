@@ -9,6 +9,8 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Runs that use cookies.txt no longer end in a Python traceback ("Read-only file system"): each run uses a temporary copy of the file.
 
 ### Added
+- Live stream: plan a start time. The listener page counts down and the stream starts by itself, also after a restart of the container.
+- Listener page: the songs that were played (also after the show) and what is up next. The host can hide up next.
 - Listener page: emoji reactions that float up on everyone's screen.
 - Lyrics next to a track: a same-named `.lrc` file (or captions for audio) shows in the Lyrics tab with the current line highlighted; click a line to jump there, or save the words into the file.
 - Lyrics saved by iTunes and other taggers with a language code are now shown, and editing them replaces them rather than adding a duplicate.

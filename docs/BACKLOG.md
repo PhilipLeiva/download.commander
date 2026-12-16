@@ -151,9 +151,9 @@ Ideas for friends listening together, in the order to build them. See the marks 
 | 75 | ✅ Listener page: nicknames and who is here | M | Done: a nickname kept on the listener's device; names plus a guest count, shown to everyone with the page open, also while waiting for the stream. |
 | 76 | ✅ Listener page: short chat and shout-outs | M | Done: one-line messages, rate limited; the host answers, removes messages or turns it off in the Party tab. |
 | 77 | ✅ Listener requests | M | Done: a link or title; on approval the host's server downloads it (a title takes the first YouTube match) into the chosen playlist, and it plays next if that playlist is on air. |
-| 78 | Listener page: recently played and up next | M | The "what was that song?" list; host can hide up next. |
+| 78 | ✅ Listener page: recently played and up next | M | Done: the last 5 tracks with how long ago (also after the show) and the next 3; the host can hide up next in the Party tab. |
 | 79 | ✅ Listener page: colours from the cover art | S | Done: dominant hue of the cover (24x24 canvas) tints the background and soft text; grey or missing art keeps the default purple. Not built: a transition between tints, tinting the play button. |
-| 80 | Live stream: scheduled start with countdown | M | Host sets a time; the page counts down and the stream starts itself. |
+| 80 | ✅ Live stream: scheduled start with countdown | M | Done: pick a playlist and a time (up to 14 days ahead) in the Party tab; the page counts down and the music starts for everyone who pressed play. Survives a restart. One plan at a time; not repeating. |
 | 81 | ✅ Listen link: generic preview in group chats | S | Done: Open Graph tags that say "Live Radio" only, with no track data, image or `og:url` because the link is the secret. |
 | 82 | Party tab: see who is listening | S | Nicknames and join times for the host. Needs #75. |
 | 83 | Verify the live listener changes on real devices | S | Not yet tried: the listener page on a real phone, a switch from wifi to mobile data while playing (does it reconnect?), and the loudness matching (#71) on the real library (do quiet and loud tracks sit at one level, and does a very quiet file start oddly?). |
