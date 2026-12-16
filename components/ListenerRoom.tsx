@@ -90,6 +90,11 @@ const ListenerRoom: React.FC<Props> = ({ playlists, livePlaylistId, onAdded }) =
           checked={settings.requests}
           onChange={(requests) => send({ action: 'settings', settings: { ...settings, requests } })}
         />
+        <Checkbox
+          label="Show what plays next"
+          checked={settings.upNext}
+          onChange={(upNext) => send({ action: 'settings', settings: { ...settings, upNext } })}
+        />
       </div>
 
       {(settings.requests || open.length > 0) && (

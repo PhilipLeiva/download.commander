@@ -179,6 +179,9 @@ export interface StreamStatus {
   playlistId: string;
   index: number;
   count: number;
+  next: { title: string; artist: string }[];
+  /** The planned start, if there is one. */
+  planned: { at: number; playlistId: string } | null;
   listeners: number;
   path: string;
   pagePath: string;
@@ -187,7 +190,10 @@ export interface StreamStatus {
   publicUrl: string | null;
 }
 
-export type StreamCommand = { action: 'start'; playlistId: string } | { action: 'skip' | 'stop' | 'newLink' };
+export type StreamCommand =
+  | { action: 'start'; playlistId: string }
+  | { action: 'schedule'; playlistId: string; at: number }
+  | { action: 'unschedule' | 'skip' | 'stop' | 'newLink' };
 
 const asJson = async <T>(res: Response): Promise<T> => {
   const data = await res.json().catch(() => ({}));

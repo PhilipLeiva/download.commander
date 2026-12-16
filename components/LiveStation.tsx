@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { HiForward, HiSignal, HiStop } from 'react-icons/hi2';
 import type { Station } from '../hooks/useStation';
+import type { Playlist } from '../lib/playlists';
+import PlannedStart from './PlannedStart';
 import { button, FIELD } from './ui';
 
 /** The live stream: what is on, and the link to give listeners. */
-const LiveStation: React.FC<{ station: Station }> = ({ station }) => {
+const LiveStation: React.FC<{ station: Station; playlists: Playlist[] }> = ({ station, playlists }) => {
   const { status, error, send } = station;
   const [copied, setCopied] = useState(false);
   if (!status) return null;
@@ -36,6 +38,10 @@ const LiveStation: React.FC<{ station: Station }> = ({ station }) => {
           ? `${status.title || 'Starting'} · ${status.index + 1} of ${status.count} · ${status.listeners} listening`
           : 'Press the broadcast button on a playlist to go live. It repeats until you stop it.'}
       </p>
+      {status.live && status.next.length > 0 && (
+        <p className="text-xs text-slate-500 break-words">Next: {status.next.map((s) => s.title).join(' · ')}</p>
+      )}
+      <PlannedStart planned={status.planned} playlists={playlists} send={send} />
       <div className="flex flex-wrap gap-2">
         <input
           readOnly
