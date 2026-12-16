@@ -14,3 +14,7 @@ export const urlFromHash = (hash: string): string | null => {
     return null;
   }
 };
+
+/** The bookmarklet that sends the current page to the app at `origin`, as a `javascript:` URL for a bookmark. */
+export const bookmarkletFor = (origin: string): string =>
+  `javascript:(()=>{window.open(${JSON.stringify(origin)}+'/#url='+encodeURIComponent(location.href),'_blank','noopener')})()`;
