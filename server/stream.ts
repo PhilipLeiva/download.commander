@@ -27,14 +27,30 @@ export interface StationOptions {
   tokenFile: string;
   /** Full path of a playlist item, or undefined if it is gone or outside the downloads folder. */
   resolve: (item: string) => Promise<string | undefined>;
-  /** The cover picture inside a resolved file, if it has one. */
   /** Tags of a resolved file (artist, album, date, lyrics). */
   tags?: (file: string) => Promise<Tags | undefined>;
   duration?: (file: string) => Promise<number | undefined>;
+  /** The cover picture inside a resolved file, if it has one. */
   artwork?: (file: string) => Promise<{ type: string; data: Buffer } | undefined>;
   /** Chat, nicknames and requests of the listeners; without it the page only plays. */
   party?: Party;
+  /** When the stream is planned to start (ms since epoch), if it is. */
+  startsAt?: () => number | undefined;
 }
+
+/** A track as listed to people: what it is called, not which file it is. */
+export interface Song {
+  title: string;
+  artist: string;
+}
+
+const RECENT_KEPT = 10;
+const NEXT_SHOWN = 3;
+
+const songOf = (item: string, tags: Tags | undefined): Song => ({
+  title: tags?.title?.trim() || basename(item, extname(item)),
+  artist: tags?.artist?.trim() ?? '',
+});
 
 export interface StationStatus {
   live: boolean;
@@ -44,6 +60,8 @@ export interface StationStatus {
   playlistId: string;
   index: number;
   count: number;
+  /** What plays after the file on now. */
+  next: Song[];
   listeners: number;
   /** Path of the audio itself on the listener port (for players such as VLC). */
   path: string;
@@ -72,6 +90,13 @@ interface Show {
   seq: number;
   /** Files in a row that produced no sound. */
   failed: number;
+  /** The file on now has produced sound. */
+  heard: boolean;
+  next: Song[];
+  /** Counts the look-ups for `next`, so that only the latest one is used. */
+  look: number;
+  /** Names already looked up for `next`; undefined for a file that is gone. */
+  songs: Map<string, Song | undefined>;
 }
 
 const readToken = (file: string): string | undefined => {
@@ -86,6 +111,8 @@ const readToken = (file: string): string | undefined => {
 export const createStation = (opts: StationOptions) => {
   let show: Show | undefined;
   let error = '';
+  /** Newest first. Outlives a show, so the last song can still be looked up after it. */
+  let recent: (Song & { endedAt: number })[] = [];
   let token = (opts.tokenFile && readToken(opts.tokenFile)) || '';
   const listeners = new Set<ServerResponse>();
 
@@ -93,6 +120,7 @@ export const createStation = (opts: StationOptions) => {
     token = randomBytes(18).toString('base64url');
     for (const l of listeners) l.destroy(); // whoever had the old link is cut off
     opts.party?.reset();
+    recent = [];
     if (!opts.tokenFile) return;
     try {
       mkdirSync(dirname(opts.tokenFile), { recursive: true });
@@ -114,9 +142,32 @@ export const createStation = (opts: StationOptions) => {
       .end();
   };
 
+  /** The file on now is over: put it in the list of what was played. */
+  const remember = (current: Show) => {
+    if (!current.heard) return;
+    current.heard = false;
+    recent = [{ title: current.title, artist: current.tags.artist ?? '', endedAt: Date.now() }, ...recent].slice(0, RECENT_KEPT);
+  };
+
+  /** Look up what comes after the file on now. */
+  const lookAhead = async (current: Show) => {
+    const look = ++current.look;
+    const { index, items, songs } = current;
+    const ahead = items.slice(index + 1, index + 1 + NEXT_SHOWN);
+    ahead.push(...items.slice(0, Math.min(index, NEXT_SHOWN - ahead.length)));
+    for (const item of ahead) {
+      if (songs.has(item)) continue;
+      const file = await opts.resolve(item);
+      songs.set(item, file ? songOf(item, await opts.tags?.(file).catch(() => undefined)) : undefined);
+    }
+    if (current.look !== look) return; // something was skipped or added meanwhile: a newer look is under way
+    current.next = ahead.map((item) => songs.get(item)).filter((s) => s !== undefined);
+  };
+
   const stop = (why = '') => {
     const ending = show;
     if (!ending) return;
+    remember(ending);
     show = undefined;
     error = why;
     ending.decoder?.kill('SIGKILL');
@@ -137,7 +188,9 @@ export const createStation = (opts: StationOptions) => {
     const seq = ++current.seq;
     const still = () => show === current && current.seq === seq;
     current.tags = tags ?? {};
-    current.title = tags?.title?.trim() || basename(item, extname(item));
+    current.title = songOf(item, tags).title;
+    current.next = current.next.slice(1); // until the look-up is done
+    void lookAhead(current).catch(() => undefined);
     current.art = undefined;
     current.length = undefined;
     current.startedAt = Date.now();
@@ -162,13 +215,12 @@ export const createStation = (opts: StationOptions) => {
     current.decoder = decoder;
     const input = current.encoder.stdin!;
     let rest = Buffer.alloc(0);
-    let heard = false;
     decoder.stdout!.on('data', (chunk: Buffer) => {
       // Only whole sample frames go on, so skipping mid-file cannot swap or shift the channels.
       const data = Buffer.concat([rest, chunk]);
       const whole = data.length - (data.length % FRAME);
       rest = data.subarray(whole);
-      heard = true;
+      if (current.seq === seq) current.heard = true;
       if (whole && show === current && !input.write(data.subarray(0, whole))) {
         decoder.stdout!.pause();
         input.once('drain', () => decoder.stdout!.resume());
@@ -178,7 +230,10 @@ export const createStation = (opts: StationOptions) => {
     const done = () => {
       if (over) return;
       over = true;
-      if (show === current) next(current, heard);
+      if (show !== current) return;
+      const { heard } = current;
+      remember(current);
+      next(current, heard);
     };
     decoder.on('error', done);
     decoder.on('close', done);
@@ -208,7 +263,7 @@ export const createStation = (opts: StationOptions) => {
     );
     const current: Show = {
       ...{ name, playlistId, items: [...items], index: 0, queued: 0, title: '', encoder },
-      ...{ failed: 0, startedAt: Date.now(), tags: {}, seq: 0 },
+      ...{ failed: 0, startedAt: Date.now(), tags: {}, seq: 0, heard: false, next: [], look: 0, songs: new Map() },
     };
     show = current;
     let log = '';
@@ -229,11 +284,16 @@ export const createStation = (opts: StationOptions) => {
     stop: () => stop(),
     skip: () => show?.decoder?.kill('SIGKILL'),
     newLink: newToken,
+    /** Tell the host why something that happened by itself did not work. */
+    report: (problem: string) => {
+      error = problem;
+    },
     /** Play a file after the one on now (and after others added this way), if this playlist is on. */
     playNext: (playlistId: string, item: string) => {
       if (show?.playlistId !== playlistId) return;
       show.queued++;
       show.items.splice(show.index + show.queued, 0, item);
+      void lookAhead(show).catch(() => undefined);
     },
     status: (): StationStatus => ({
       live: Boolean(show),
@@ -242,6 +302,7 @@ export const createStation = (opts: StationOptions) => {
       playlistId: show?.playlistId ?? '',
       index: show?.index ?? 0,
       count: show?.items.length ?? 0,
+      next: show?.next ?? [],
       listeners: listeners.size,
       path: `/listen/${token}.mp3`,
       pagePath: `/listen/${token}`,
@@ -267,6 +328,7 @@ export const createStation = (opts: StationOptions) => {
         return res.writeHead(200, head).end(req.method === 'HEAD' ? undefined : LISTENER_PAGE);
       }
       if (path === `/listen/${token}.json`) {
+        const startsAt = opts.startsAt?.();
         const body = JSON.stringify({
           live: Boolean(show),
           name: show?.name ?? '',
@@ -280,6 +342,10 @@ export const createStation = (opts: StationOptions) => {
           date: show?.tags.date ?? '',
           lyrics: Boolean(show?.tags.lyrics),
           listeners: listeners.size,
+          // Seconds, not times of day: the clock of the listener's device may be wrong.
+          startsIn: startsAt && !show ? Math.max(0, (startsAt - Date.now()) / 1000) : null,
+          recent: recent.map(({ title, artist, endedAt }) => ({ title, artist, ago: (Date.now() - endedAt) / 1000 })),
+          next: opts.party?.settings().upNext === false ? [] : (show?.next ?? []),
         });
         return res.writeHead(200, { ...noindex, 'Content-Type': 'application/json' }).end(req.method === 'HEAD' ? undefined : body);
       }
