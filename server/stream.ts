@@ -13,6 +13,8 @@ export const LISTENERS_MAX = 25;
 /** Raw audio between the two ffmpegs: 16-bit stereo, so 4 bytes per sample frame. */
 const PCM = ['-f', 's16le', '-ar', '44100', '-ac', '2'];
 const FRAME = 4;
+/** One loudness for every file, so a quiet download is not followed by a loud one. */
+const LEVEL = ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11'];
 
 export interface StationOptions {
   ffmpeg: string;
@@ -24,6 +26,7 @@ export interface StationOptions {
   /** Full path of a playlist item, or undefined if it is gone or outside the downloads folder. */
   resolve: (item: string) => Promise<string | undefined>;
   /** The cover picture inside a resolved file, if it has one. */
+  duration?: (file: string) => Promise<number | undefined>;
   artwork?: (file: string) => Promise<{ type: string; data: Buffer } | undefined>;
 }
 
@@ -50,6 +53,9 @@ interface Show {
   decoder?: ChildProcess;
   /** Cover picture of the file on now. */
   art?: { type: string; data: Buffer };
+  /** When the file on now began (ms since epoch) and its length in seconds, if known. */
+  startedAt: number;
+  length?: number;
   /** Files in a row that produced no sound. */
   failed: number;
 }
@@ -111,6 +117,14 @@ export const createStation = (opts: StationOptions) => {
     if (!file) return next(current, false);
     current.title = basename(item, extname(item));
     current.art = undefined;
+    current.length = undefined;
+    current.startedAt = Date.now();
+    void opts
+      .duration?.(file)
+      .then((length) => {
+        if (show === current && current.title === basename(item, extname(item))) current.length = length;
+      })
+      .catch(() => undefined);
     announce(current.title);
     opts
       .artwork?.(file)
@@ -120,7 +134,7 @@ export const createStation = (opts: StationOptions) => {
       .catch(() => undefined);
     const decoder = spawn(
       opts.ffmpeg,
-      ['-v', 'error', '-nostdin', '-re', '-protocol_whitelist', 'file,pipe', '-i', file, '-vn', ...PCM, 'pipe:1'],
+      ['-v', 'error', '-nostdin', '-re', '-protocol_whitelist', 'file,pipe', '-i', file, '-vn', ...LEVEL, ...PCM, 'pipe:1'],
       { stdio: ['ignore', 'pipe', 'ignore'], shell: false },
     );
     current.decoder = decoder;
@@ -169,7 +183,7 @@ export const createStation = (opts: StationOptions) => {
       ],
       { stdio: ['pipe', 'ignore', 'pipe'], shell: false },
     );
-    const current: Show = { name, items, index: 0, title: '', encoder, failed: 0 };
+    const current: Show = { name, items, index: 0, title: '', encoder, failed: 0, startedAt: Date.now() };
     show = current;
     let log = '';
     encoder.stderr!.on('data', (d: Buffer) => (log = (log + d.toString()).slice(-2000)));
@@ -223,6 +237,8 @@ export const createStation = (opts: StationOptions) => {
           name: show?.name ?? '',
           title: show?.title ?? '',
           art: Boolean(show?.art),
+          elapsed: show ? (Date.now() - show.startedAt) / 1000 : 0,
+          length: show?.length ?? 0,
           listeners: listeners.size,
         });
         return res.writeHead(200, { ...noindex, 'Content-Type': 'application/json' }).end(req.method === 'HEAD' ? undefined : body);

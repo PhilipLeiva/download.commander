@@ -25,7 +25,7 @@ interface Stream {
 }
 interface Probe {
   streams: Stream[];
-  format?: { tags?: Record<string, string> };
+  format?: { tags?: Record<string, string>; duration?: string };
 }
 
 const run = (bin: string, args: string[], timeout: number): Promise<Buffer> =>
@@ -100,6 +100,12 @@ export const readInfo = async (tools: Tools, file: string): Promise<MediaInfo> =
     if (value) tags[key] = value;
   }
   return { tags, hasArtwork: Boolean(pictureStream(p) || all.metadata_block_picture) };
+};
+
+/** Length in seconds, if the file says. */
+export const readDuration = async (tools: Tools, file: string): Promise<number | undefined> => {
+  const seconds = Number((await probe(tools, file)).format?.duration);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
 };
 
 export const readArtwork = async (tools: Tools, file: string): Promise<{ type: string; data: Buffer } | undefined> => {

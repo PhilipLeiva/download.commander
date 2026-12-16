@@ -134,3 +134,24 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 to #53 and #56 are
 | # | Item | Size | Notes |
 |---|------|------|-------|
 | 68 | ✅ Lyrics in file metadata, with an option to show them | M | Done: a multi-line `lyrics` tag (up to 20,000 characters) is read and written like the other tags (ID3 USLT, m4a, FLAC and Ogg/Opus comments) from a text box in Details. A Lyrics tab and button appear in the player only for a track that has lyrics, and an opt-in checkbox ("Open lyrics when a track has them") opens the panel by itself. Not built: synced (timed) lyrics, a lyrics lookup, lyrics on the live listener page. |
+
+## P2: live listener experience
+
+Ideas for friends listening together, in the order to build them. #69 to #72 are done; #73 to #82 are not started. Limits: listeners are within a few seconds of each other but not frame-exact (each browser buffers differently), and reactions, nicknames, chat and requests need a small realtime channel on the sign-in-free listener port, so each needs rate limits and text written only with `textContent`.
+
+| # | Item | Size | Notes |
+|---|------|------|-------|
+| 69 | ✅ Listener page: waiting room | S | Done: the play button works while off air; the page says it is waiting and starts the audio when the stream goes live. |
+| 70 | ✅ Listener page: auto-reconnect | S | Done: on an error, end or 12 s stall it retries after 1, 2, 4 ... 10 s and shows "Reconnecting..."; a stream that stops makes the page wait for it to return. |
+| 71 | ✅ Live stream: even volume between tracks | S | Done: every file goes through ffmpeg `loudnorm` (-16 LUFS) before the encoder. Single-pass, so the first second of a very quiet file can sound slightly different. |
+| 72 | ✅ Listener page: track progress bar and time | S | Done: `.json` carries `elapsed` and `length` (ffprobe); the page ticks between polls. |
+| 73 | Listener page: phone keep-alive | S | Optional screen wake lock; play/pause from the lock screen. |
+| 74 | Listener page: emoji reactions | M | Tap an emoji and it floats up on everyone's screen. |
+| 75 | Listener page: nicknames and who is here | M | Nickname kept on the listener's device; names instead of a bare count. |
+| 76 | Listener page: short chat and shout-outs | M | One-line messages to everyone, rate limited, optional. |
+| 77 | Listener requests | M | Friends send a song link or title; the host approves in the Party tab and it downloads into the playlist. |
+| 78 | Listener page: recently played and up next | M | The "what was that song?" list; host can hide up next. |
+| 79 | Listener page: colours from the cover art | S | Tint the background from the artwork. |
+| 80 | Live stream: scheduled start with countdown | M | Host sets a time; the page counts down and the stream starts itself. |
+| 81 | Listen link: generic preview in group chats | S | Open Graph tags that say "Live Radio" only, with no track data because the link is the secret. |
+| 82 | Party tab: see who is listening | S | Nicknames and join times for the host. Needs #75. |
