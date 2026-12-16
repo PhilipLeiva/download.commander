@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import type { LocalFiles } from '../../hooks/useLocalFiles';
 import type { Player } from '../../hooks/usePlayer';
 import { usePlaylists } from '../../hooks/usePlaylists';
 import { useStation } from '../../hooks/useStation';
 import { serverStorage } from '../../lib/playlistStore';
 import { listFiles, type FileInfo, type Health } from '../../lib/runner';
+import ListenerRoom from '../ListenerRoom';
 import LiveStation from '../LiveStation';
 import LocalLibrary from '../LocalLibrary';
 import PlaylistSection from '../PlaylistSection';
@@ -25,14 +26,21 @@ const Party: React.FC<{ health: Health; player: Player }> = ({ health, player })
   const playlists = usePlaylists(serverStorage);
   const station = useStation(Boolean(health.stream));
   const [files, setFiles] = useState<FileInfo[]>([]);
+  const { reload } = playlists;
   useEffect(() => {
     listFiles().then(setFiles);
   }, []);
+  // A request that was downloaded is a new file in a playlist, put there by the server.
+  const onAdded = useCallback(() => {
+    reload();
+    listFiles().then(setFiles);
+  }, [reload]);
 
   return (
     <>
       {!health.stream && <p className={NOTE}>Live radio is not set up on this server. See the README.</p>}
       <LiveStation station={station} />
+      {health.stream && <ListenerRoom playlists={playlists.playlists} livePlaylistId={station.status?.playlistId} onAdded={onAdded} />}
       {playlists.available && (
         <PlaylistSection
           files={files}

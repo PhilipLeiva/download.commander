@@ -45,8 +45,19 @@ export const usePlaylists = (storage: PlaylistStorage | null) => {
     return result;
   };
 
+  /** Show what the server itself changed. Waits for saves under way, and an error leaves the list as it is. */
+  const reload = useCallback(() => {
+    chain.current = chain.current.then(async () => {
+      try {
+        if (storage) keep(await storage.load());
+      } catch {
+        /* keep what is shown */
+      }
+    });
+  }, [storage, keep]);
+
   // Signed out: show nothing, though the last copy is still held.
-  return { available: storage !== null && data !== null, playlists: data?.playlists ?? [], apply };
+  return { available: storage !== null && data !== null, playlists: data?.playlists ?? [], apply, reload };
 };
 
 export type PlaylistStore = ReturnType<typeof usePlaylists>;
