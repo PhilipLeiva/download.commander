@@ -22,7 +22,12 @@ const List: React.FC<{ sign: '+' | '−'; items: string[] }> = ({ sign, items })
   </ul>
 );
 
-const Option: React.FC<{ title: string; pros: string[]; cons: string[]; children: React.ReactNode }> = ({ title, pros, cons, children }) => (
+const Option: React.FC<{ title: string; pros: string[]; cons: string[]; children: React.ReactNode }> = ({
+  title,
+  pros,
+  cons,
+  children,
+}) => (
   <section className="rounded-lg border border-slate-700/60 bg-slate-900/40 p-4 space-y-3">
     <h4 className="font-semibold text-slate-100">{title}</h4>
     {children}
@@ -69,7 +74,10 @@ const InstallExtension: React.FC = () => {
       <div className={`grid gap-4 ${available ? 'md:grid-cols-2' : ''}`}>
         <Option
           title="Bookmark (any browser)"
-          pros={['Nothing to install, works in Firefox, Chrome, Edge and Safari on a computer', 'Takes a minute and can be removed by deleting the bookmark']}
+          pros={[
+            'Nothing to install, works in Firefox, Chrome, Edge and Safari on a computer',
+            'Takes a minute and can be removed by deleting the bookmark',
+          ]}
           cons={[
             'Sends the page you are on, not a link you right-click',
             'Needs the bookmarks bar visible, and is usually not available in phone browsers',
