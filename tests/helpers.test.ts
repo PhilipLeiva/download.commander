@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { bookmarkletFor } from '../lib/incoming';
 import { latestProgress, needsLoginHint, parseProgress, ytDlpAgeDays } from '../lib/progress';
 import { looksLikePlaylist } from '../lib/args';
 import { MAX_BATCH_URLS, parseUrlList } from '../lib/urls';
@@ -78,5 +79,14 @@ describe('needsLoginHint', () => {
   });
   it('ignores other output', () => {
     expect(needsLoginHint(['[download] 50% of 3MiB', 'ERROR: unable to write file'])).toBe(false);
+  });
+});
+
+describe('bookmarkletFor', () => {
+  it('opens the app with the encoded page address', () => {
+    const code = bookmarkletFor('http://localhost:8080');
+    expect(code).toBe(
+      "javascript:(()=>{window.open(\"http://localhost:8080\"+'/#url='+encodeURIComponent(location.href),'_blank','noopener')})()",
+    );
   });
 });

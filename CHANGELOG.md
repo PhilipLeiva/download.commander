@@ -4,6 +4,8 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Added
+- Help page: "Send pages here from your browser" offers a draggable bookmark (any desktop browser) beside the Firefox extension, with the pros and cons of each and a copy button for the bookmark code.
 ### Changed
 - Run panel: when a download fails with "Video unavailable" or a sign-in error, it suggests using a signed-in `cookies.txt`.
 

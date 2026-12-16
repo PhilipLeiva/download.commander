@@ -436,7 +436,16 @@ describe('extension install button', () => {
     vi.stubGlobal('fetch', reply('text/html'));
     render(<InstallExtension />);
     await act(async () => {});
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Install extension' })).toBeNull();
+  });
+  it('always offers the bookmark, built for this address', async () => {
+    vi.stubGlobal('fetch', reply('text/html'));
+    render(<InstallExtension />);
+    const link = await screen.findByText('Send to Download Commander');
+    const href = link.getAttribute('href') ?? '';
+    expect(href.startsWith('javascript:')).toBe(true);
+    expect(href).toContain(JSON.stringify(window.location.origin));
+    expect(href).toContain('/#url=');
   });
 });
 
