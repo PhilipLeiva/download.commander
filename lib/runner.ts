@@ -90,6 +90,14 @@ export const listFiles = async (): Promise<FileInfo[]> => {
   return res.ok ? ((await res.json()) as FileInfo[]) : [];
 };
 
+/** Moves one downloaded file to the trash folder. Throws with a message that can be shown. */
+export const deleteFile = async (path: string): Promise<void> => {
+  const res = await fetch(`/api/file?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+  if (res.ok) return;
+  const data = await res.json().catch(() => ({}));
+  throw new Error(data.error ?? `HTTP ${res.status}`);
+};
+
 export const fileUrl = (path: string) => `/api/file?path=${encodeURIComponent(path)}`;
 
 /** Inline, seekable stream of a downloaded media file (see `mediaType` in lib/media.ts for what is allowed). */
@@ -247,3 +255,37 @@ export const getSidecar = async (path: string): Promise<Sidecar | null> => {
   const data = (await res.json().catch(() => null)) as Partial<Sidecar> | null;
   return data && (data.kind === 'lrc' || data.kind === 'captions') && typeof data.text === 'string' ? (data as Sidecar) : null;
 };
+
+/** The longest picture the container takes for a cover (a bigger one is refused there too). */
+export const COVER_MAX_BYTES = 8 * 1024 * 1024;
+
+/** Put a new cover in a file. The container draws it as a JPEG of a sensible size and answers with the file's tags. */
+export const replaceCover = async (path: string, picture: Blob): Promise<MediaInfo> => {
+  const res = await fetch(`/api/artwork?path=${encodeURIComponent(path)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': picture.type },
+    body: picture,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
+};
+
+export interface ConvertStatus {
+  state: 'none' | 'running' | 'done' | 'failed';
+  percent: number;
+  error?: string;
+}
+
+const convertCall = async (path: string, method: 'GET' | 'POST' | 'DELETE'): Promise<ConvertStatus> => {
+  const res = await fetch(`/api/convert?path=${encodeURIComponent(path)}`, { method });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
+};
+/** "Play anyway": have the container convert a file the browser cannot play. Resolves at once with how it stands. */
+export const startConvert = (path: string) => convertCall(path, 'POST');
+export const convertStatus = (path: string) => convertCall(path, 'GET');
+export const cancelConvert = (path: string) => convertCall(path, 'DELETE').then(() => undefined);
+/** The converted copy, once it is done: a plain MP4 that supports seeking. */
+export const convertedUrl = (path: string) => `${mediaUrl(path)}&as=mp4`;

@@ -3,6 +3,7 @@ import { HiArrowUturnLeft, HiChevronRight, HiMagnifyingGlass, HiMusicalNote } fr
 import type { Candidate, LookupResult } from '../lib/lookup';
 import { lookupTags, saveTags } from '../lib/runner';
 import { maxLength, TAG_FIELDS, type MediaInfo, type Tags } from '../lib/tags';
+import CoverPicker from './CoverPicker';
 import { button } from './ui';
 
 interface Props {
@@ -97,6 +98,7 @@ const TrackDetails: React.FC<Props> = ({ file, info, artworkUrl, onSaved }) => {
             <div className="truncate text-slate-500" title={file}>
               {fileName}
             </div>
+            <CoverPicker file={file} onSaved={onSaved} />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2">

@@ -24,3 +24,6 @@ const extOf = (path: string) => {
 export const mediaType = (path: string): string | undefined => MEDIA_TYPES[extOf(path)];
 
 export const isVideo = (path: string) => mediaType(path)?.startsWith('video/') ?? false;
+
+/** Audio files a new cover can be written into (the server refuses the rest). */
+export const canReplaceCover = (path: string): boolean => ['.mp3', '.m4a', '.flac', '.ogg', '.oga', '.opus'].includes(extOf(path));

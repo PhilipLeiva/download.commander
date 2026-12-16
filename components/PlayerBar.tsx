@@ -20,6 +20,8 @@ import { chooseWords, parseSidecar } from '../lib/lyrics';
 import { getMediaInfo, getSidecar, saveTags } from '../lib/runner';
 import type { Sidecar } from '../lib/lyrics';
 import type { MediaInfo } from '../lib/tags';
+import { useConvert } from '../hooks/useConvert';
+import { convertedUrl } from '../lib/runner';
 import Artwork, { useArtwork } from './Artwork';
 import FullControls from './FullControls';
 import LyricsView from './LyricsView';
@@ -53,6 +55,8 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   const mediaRef = useRef<HTMLMediaElement | null>(null);
   const lastSave = useRef(0);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  /** "Play anyway": a file the browser could not play, converted by the container. */
+  const convert = useConvert(current?.file);
   const [speed, setSpeed] = useState(1);
   const [size, setSize] = useState<Size>('bar');
   /** What our own controls show (minimized and full window); the bar uses the browser's. */
@@ -93,7 +97,9 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   const info = (!pending && file && loaded?.info) || undefined;
   const title = info?.tags.title || current?.title || '';
   const byline = [info?.tags.artist, info?.tags.album, info?.tags.genre].filter(Boolean).join(' · ');
-  const art = info?.hasArtwork ? current?.artworkUrl : undefined;
+  /** Bumped when a save may have changed the picture, so it is fetched again. */
+  const [artRev, setArtRev] = useState(0);
+  const art = info?.hasArtwork && current?.artworkUrl ? (artRev ? `${current.artworkUrl}&v=${artRev}` : current.artworkUrl) : undefined;
   const [sidecar, setSidecar] = useState<{ file: string; found: Sidecar | null } | null>(null);
   const [savingLyrics, setSavingLyrics] = useState(false);
   const [lyricsMessage, setLyricsMessage] = useState<{ file: string; text: string; ok: boolean } | null>(null);
@@ -204,6 +210,8 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
   });
 
   if (!current) return null;
+  const playingConverted = convert.ready && Boolean(current.file);
+  const src = playingConverted ? convertedUrl(current.file!) : current.src;
   const mini = size === 'mini';
   const full = size === 'full';
 
@@ -215,12 +223,12 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
     ref: (el: HTMLMediaElement | null) => {
       mediaRef.current = el;
     },
-    src: current.src,
+    src,
     controls: size === 'bar' || (full && current.video),
     autoPlay: true,
     preload: 'metadata' as const,
     'aria-label': `Playing ${title}`,
-    onError: () => setFailedSrc(current.src),
+    onError: () => setFailedSrc(src),
     onPlay: () => setStatus((v) => ({ ...v, paused: false })),
     onEmptied: () => setStatus((v) => ({ ...v, paused: true, time: 0, duration: 0 })),
     onDurationChange: (e: React.SyntheticEvent<HTMLMediaElement>) => {
@@ -307,6 +315,7 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
 
   /** The server replaced the file, so fetch it again from the same position. */
   const onSaved = (saved: MediaInfo) => {
+    setArtRev((n) => n + 1);
     if (file) setLoaded({ file, info: saved });
     const el = mediaRef.current;
     if (!el) return;
@@ -379,7 +388,7 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
               <TrackDetails
                 file={details.file}
                 info={details.info}
-                artworkUrl={pending ? picture?.src : current.artworkUrl}
+                artworkUrl={pending ? picture?.src : (picture?.src ?? current.artworkUrl)}
                 onSaved={onSaved}
               />
             </div>
@@ -464,18 +473,39 @@ const PlayerBar: React.FC<{ player: Player }> = ({ player }) => {
           ) : (
             <audio {...mediaProps} className={size === 'bar' ? 'w-full' : 'hidden'} />
           )}
-          {failedSrc === current.src && (
-            <p role="alert" className="mt-2 text-yellow-400">
-              Your browser cannot play this file (common for .mkv or some codecs).{' '}
+          {failedSrc === src && (
+            <div role="alert" className="mt-2 text-yellow-400">
+              {playingConverted ? (
+                <p>Even the converted copy would not play here.</p>
+              ) : (
+                <p>Your browser cannot play this file (common for .mkv or some codecs).</p>
+              )}
+              {!playingConverted && current.file && (
+                <p className="mt-1 flex flex-wrap items-center gap-2">
+                  {convert.status?.state === 'running' ? (
+                    <>
+                      <span aria-live="polite">Converting so it plays here... {convert.status.percent}%</span>
+                      <button type="button" onClick={convert.cancel} className={BUTTON}>
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" onClick={convert.start} className={BUTTON}>
+                      {convert.status?.state === 'failed' ? 'Try converting again' : 'Play anyway'}
+                    </button>
+                  )}
+                  {convert.status?.state === 'failed' && <span>{convert.status.error ?? 'Could not convert this file.'}</span>}
+                </p>
+              )}
               {current.downloadUrl && (
-                <>
+                <p className="mt-1">
                   <a href={current.downloadUrl} download className="underline">
                     Download it
                   </a>{' '}
                   and open it in a media player instead.
-                </>
+                </p>
               )}
-            </p>
+            </div>
           )}
           {size === 'bar' && (
             <div className="mt-2 flex flex-wrap items-center gap-2 select-none">
