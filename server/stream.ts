@@ -7,8 +7,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { basename, dirname, extname } from 'node:path';
 import type { Tags } from '../lib/tags.ts';
-import { createRoom } from './room.ts';
 import { LISTENER_PAGE, LISTENER_PAGE_CSP } from './listener-page.ts';
+import type { Party } from './party.ts';
 
 const MOUNT = '/live.mp3';
 export const LISTENERS_MAX = 25;
@@ -32,12 +32,16 @@ export interface StationOptions {
   tags?: (file: string) => Promise<Tags | undefined>;
   duration?: (file: string) => Promise<number | undefined>;
   artwork?: (file: string) => Promise<{ type: string; data: Buffer } | undefined>;
+  /** Chat, nicknames and requests of the listeners; without it the page only plays. */
+  party?: Party;
 }
 
 export interface StationStatus {
   live: boolean;
   name: string;
   title: string;
+  /** The saved playlist being played. */
+  playlistId: string;
   index: number;
   count: number;
   listeners: number;
@@ -50,7 +54,10 @@ export interface StationStatus {
 
 interface Show {
   name: string;
+  playlistId: string;
   items: string[];
+  /** How many of the next items were put there by `playNext`. */
+  queued: number;
   index: number;
   title: string;
   encoder: ChildProcess;
@@ -81,12 +88,11 @@ export const createStation = (opts: StationOptions) => {
   let error = '';
   let token = (opts.tokenFile && readToken(opts.tokenFile)) || '';
   const listeners = new Set<ServerResponse>();
-  const room = createRoom();
 
   const newToken = () => {
     token = randomBytes(18).toString('base64url');
     for (const l of listeners) l.destroy(); // whoever had the old link is cut off
-    room.closeAll();
+    opts.party?.reset();
     if (!opts.tokenFile) return;
     try {
       mkdirSync(dirname(opts.tokenFile), { recursive: true });
@@ -181,11 +187,12 @@ export const createStation = (opts: StationOptions) => {
   const next = (current: Show, played: boolean): void => {
     current.failed = played ? 0 : current.failed + 1;
     if (current.failed >= current.items.length) return stop('None of the files in the playlist could be played');
+    if (current.queued > 0) current.queued--;
     current.index = (current.index + 1) % current.items.length; // a station goes round until stopped
     void play(current);
   };
 
-  const start = (name: string, items: string[]) => {
+  const start = (name: string, items: string[], playlistId = '') => {
     stop();
     error = '';
     const target = new URL(MOUNT, opts.icecastUrl);
@@ -199,7 +206,10 @@ export const createStation = (opts: StationOptions) => {
       ],
       { stdio: ['pipe', 'ignore', 'pipe'], shell: false },
     );
-    const current: Show = { name, items, index: 0, title: '', encoder, failed: 0, startedAt: Date.now(), tags: {}, seq: 0 };
+    const current: Show = {
+      ...{ name, playlistId, items: [...items], index: 0, queued: 0, title: '', encoder },
+      ...{ failed: 0, startedAt: Date.now(), tags: {}, seq: 0 },
+    };
     show = current;
     let log = '';
     encoder.stderr!.on('data', (d: Buffer) => (log = (log + d.toString()).slice(-2000)));
@@ -219,10 +229,17 @@ export const createStation = (opts: StationOptions) => {
     stop: () => stop(),
     skip: () => show?.decoder?.kill('SIGKILL'),
     newLink: newToken,
+    /** Play a file after the one on now (and after others added this way), if this playlist is on. */
+    playNext: (playlistId: string, item: string) => {
+      if (show?.playlistId !== playlistId) return;
+      show.queued++;
+      show.items.splice(show.index + show.queued, 0, item);
+    },
     status: (): StationStatus => ({
       live: Boolean(show),
       name: show?.name ?? '',
       title: show?.title ?? '',
+      playlistId: show?.playlistId ?? '',
       index: show?.index ?? 0,
       count: show?.items.length ?? 0,
       listeners: listeners.size,
@@ -236,23 +253,15 @@ export const createStation = (opts: StationOptions) => {
       const refuse = (code: number, text: string) =>
         res.writeHead(code, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end(text);
       const path = new URL(req.url ?? '/', 'http://x').pathname;
-      const part = ['events', 'react', 'name'].find((p) => path === `/listen/${token}.${p}`) as 'events' | 'react' | 'name' | undefined;
-      if (part && (part === 'events' ? req.method === 'GET' : req.method === 'POST')) {
-        const quiet = {
-          'Cache-Control': 'no-store',
-          'X-Content-Type-Options': 'nosniff',
-          'Referrer-Policy': 'no-referrer',
-          'X-Robots-Tag': 'noindex',
-        };
-        return room.serve(part, req, res, quiet);
-      }
-      if (req.method !== 'GET' && req.method !== 'HEAD') return refuse(404, 'Not found');
       const noindex = {
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'no-referrer',
         'X-Robots-Tag': 'noindex',
       };
+      if (opts.party && req.method === 'POST' && path === `/listen/${token}.say`) return void opts.party.say(req, res, noindex);
+      if (req.method !== 'GET' && req.method !== 'HEAD') return refuse(404, 'Not found');
+      if (opts.party && req.method === 'GET' && path === `/listen/${token}.events`) return opts.party.events(req, res, noindex);
       if (path === `/listen/${token}`) {
         const head = { ...noindex, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': LISTENER_PAGE_CSP };
         return res.writeHead(200, head).end(req.method === 'HEAD' ? undefined : LISTENER_PAGE);

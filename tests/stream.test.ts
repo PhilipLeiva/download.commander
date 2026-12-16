@@ -4,7 +4,7 @@ import { rm } from 'node:fs/promises';
 import { get, type Server } from 'node:http';
 import { createServer, type AddressInfo, type Server as TcpServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { configFromEnv, createApp, type App } from '../server/app';
 
@@ -86,6 +86,8 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
       ...configFromEnv({ DATA_DIR: dir, DOWNLOAD_DIR: dir }),
       icecastUrl: `http://127.0.0.1:${port(ice.server)}`,
       icecastPassword: 'pw',
+      ytDlpBin: process.execPath,
+      ytDlpPrefix: [resolve(__dirname, 'fixtures/fake-yt-dlp.mjs')],
     });
     await listen(app.server);
     await listen(app.listener!);
@@ -109,7 +111,7 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
     await until(() => ice!.seen.titles.join(',').startsWith('Ann - First song,Ann - two,Ann - First song'));
     expect(ice.seen.auth).toBe(`Basic ${Buffer.from('source:pw').toString('base64')}`);
     await until(() => heard > 0);
-    expect((await status()).listeners).toBe(1);
+    expect(await status()).toMatchObject({ listeners: 1, playlistId: 'p' });
 
     const { pagePath } = await status();
     expect(pagePath).toBe(path.replace(/\.mp3$/, ''));
@@ -132,6 +134,21 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
     const lyrics = await fetch(`${open}${pagePath}.lyrics`);
     expect([lyrics.status, await lyrics.text()]).toEqual([200, 'la la']);
     expect((await fetch(`${open}${pagePath}.art`)).status).toBe(404); // these test files carry no picture
+
+    // A listener's request, once approved, joins the playlist on air and is played without waiting for the next round.
+    const k = 'a'.repeat(32);
+    const stay = new AbortController();
+    await fetch(`${open}${pagePath}.events?k=${k}`, { signal: stay.signal });
+    const asked = { k, type: 'request', text: 'two-tracks' };
+    const headers = { 'Content-Type': 'application/json' };
+    expect((await fetch(`${open}${pagePath}.say`, { method: 'POST', headers, body: JSON.stringify(asked) })).status).toBe(200);
+    const { id } = (await (await fetch(`${api}/party`)).json()).requests[0];
+    const playedBefore = ice.seen.titles.length;
+    await post('party', { action: 'approve', id, text: asked.text, playlistId: 'p' });
+    await until(() => ice!.seen.titles.includes('1 first'));
+    expect(ice.seen.titles.indexOf('1 first') - playedBefore).toBeLessThanOrEqual(1);
+    expect((await status()).count).toBe(4);
+    stay.abort();
 
     for (const other of ['/api/stream', '/', '/listen/wrong.mp3', '/listen/wrong', '/listen/wrong.json'])
       expect((await fetch(open + other)).status).toBe(404);

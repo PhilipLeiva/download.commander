@@ -23,11 +23,14 @@ import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { SIDECAR_EXTENSIONS, SIDECAR_MAX_BYTES, type Sidecar } from '../lib/lyrics.ts';
 import { mediaType } from '../lib/media.ts';
 import { NOTES_MAX_CHARS, type Notes } from '../lib/notes.ts';
-import { parsePlaylists, PLAYLISTS_MAX_CHARS, type Playlists } from '../lib/playlists.ts';
+import { isLink, isPublicLink, cleanLine, REQUEST_MAX } from '../lib/party.ts';
+import { addToPlaylist, parsePlaylists, PLAYLISTS_MAX_CHARS, type Playlist, type Playlists } from '../lib/playlists.ts';
 import { EDIT_PREFIX, parseTagChanges, readArtwork, readDuration, readInfo, TagError, writeTags } from './tags.ts';
 import { DEFAULT_SOURCES, lookup, parseLookup, type LookupSources } from './lookup.ts';
+import { readJson } from './json.ts';
+import { createParty } from './party.ts';
 import { createListenServer, createStation } from './stream.ts';
-import { parseRunRequest } from './validate.ts';
+import { parseRunRequest, type RunRequest } from './validate.ts';
 
 export interface ServerConfig {
   port: number;
@@ -121,6 +124,8 @@ interface Job {
   /** Private copy of cookies.txt for this run: yt-dlp rewrites the file it is given, and the mounted one is read-only. */
   cookiesCopy?: string;
   listeners: Set<ServerResponse>;
+  /** Called once when the run is over, whatever the outcome. */
+  onEnd?: (job: Job) => void;
 }
 
 const MIME: Record<string, string> = {
@@ -161,29 +166,6 @@ const send = (res: ServerResponse, code: number, body: unknown, headers: Record<
 };
 
 const hostnameOf = (hostHeader: string | undefined) => (hostHeader ?? '').replace(/:\d+$/, '').toLowerCase();
-
-const readJson = (req: IncomingMessage, limit = 16_384): Promise<unknown> =>
-  new Promise((ok, fail) => {
-    let size = 0;
-    const chunks: Buffer[] = [];
-    req.on('data', (c: Buffer) => {
-      size += c.length;
-      if (size > limit) {
-        fail(new Error('Request too large'));
-        req.destroy();
-        return;
-      }
-      chunks.push(c);
-    });
-    req.on('end', () => {
-      try {
-        ok(JSON.parse(Buffer.concat(chunks).toString('utf8')));
-      } catch {
-        fail(new Error('Invalid JSON'));
-      }
-    });
-    req.on('error', fail);
-  });
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
@@ -297,6 +279,14 @@ export const createApp = (cfg: ServerConfig): App => {
     return { playlists, rev: raw.rev };
   };
 
+  const writePlaylists = (playlists: Playlist[], rev: number): Playlists => {
+    const next: Playlists = { playlists, rev };
+    mkdirSync(cfg.dataDir, { recursive: true });
+    writeFileSync(`${playlistsFile}.tmp`, JSON.stringify(next));
+    renameSync(`${playlistsFile}.tmp`, playlistsFile);
+    return next;
+  };
+
   const handlePlaylists = async (req: IncomingMessage, res: ServerResponse) => {
     if (!playlistsFile) return send(res, 404, { error: 'No data folder to keep playlists in' });
     if (req.method === 'GET') return send(res, 200, readPlaylists());
@@ -314,17 +304,15 @@ export const createApp = (cfg: ServerConfig): App => {
     // No await between reading and writing: two saves cannot interleave.
     const current = readPlaylists();
     if (body?.rev !== current.rev) return send(res, 409, { error: 'The playlists were changed somewhere else' });
-    const next: Playlists = { playlists, rev: current.rev + 1 };
-    mkdirSync(cfg.dataDir, { recursive: true });
-    writeFileSync(`${playlistsFile}.tmp`, JSON.stringify(next));
-    renameSync(`${playlistsFile}.tmp`, playlistsFile);
-    return send(res, 200, next);
+    return send(res, 200, writePlaylists(playlists, current.rev + 1));
   };
 
   // ---- live stream ----
+  const party = cfg.icecastUrl && cfg.icecastPassword ? createParty(cfg.dataDir ? join(cfg.dataDir, 'party.json') : '') : undefined;
   const station =
     cfg.icecastUrl && cfg.icecastPassword
       ? createStation({
+          party,
           ffmpeg: cfg.ffmpegBin,
           icecastUrl: cfg.icecastUrl,
           password: cfg.icecastPassword,
@@ -353,12 +341,93 @@ export const createApp = (cfg: ServerConfig): App => {
     if (body?.action === 'start') {
       const playlist = playlistsFile ? readPlaylists().playlists.find((p) => p.id === body.playlistId) : undefined;
       if (!playlist?.items.length) return send(res, 400, { error: 'Choose a playlist with files in it' });
-      station.start(playlist.name, playlist.items);
+      station.start(playlist.name, playlist.items, playlist.id);
     } else if (body?.action === 'skip') station.skip();
     else if (body?.action === 'stop') station.stop();
     else if (body?.action === 'newLink') station.newLink();
     else return send(res, 400, { error: 'Unknown action' });
     return reply();
+  };
+
+  /** Download a listener's request and put it in the playlist, next up if that playlist is on. Throws if it cannot start. */
+  const approveRequest = (id: number, from: string, text: string, playlistId: string) => {
+    const run: RunRequest = {
+      ...parseRunRequest({
+        url: isLink(text) ? text : 'https://www.youtube.com/',
+        isAudioOnly: true,
+        embedMetadata: true,
+        embedThumbnail: true,
+      }),
+      // One song, even if the link turns out to be a whole playlist.
+      ...{ playlistMode: 'single', playlistItems: '1', stripUrlParams: isLink(text) },
+      ...(isLink(text) ? {} : { url: `ytsearch1:${text}` }),
+    };
+    const job = launch(run, (ended) => {
+      try {
+        const [file] = ended.files;
+        if (ended.status !== 'done' || !file) return party?.setRequest(id, 'failed');
+        const current = readPlaylists();
+        const next = addToPlaylist(playlistId, file)(current.playlists);
+        if (typeof next === 'string') return party?.setRequest(id, 'failed');
+        writePlaylists(next, current.rev + 1);
+        station?.playNext(playlistId, file);
+        party?.setRequest(id, 'added');
+        party?.note(`${from}'s request was added: ${basename(file, extname(file))}`);
+      } catch (e) {
+        console.error('Request:', (e as Error).message);
+        party?.setRequest(id, 'failed');
+      }
+    });
+    party?.setRequest(id, 'downloading');
+    return job;
+  };
+
+  /** GET: who is here, the chat and the requests. POST `{ action }`: the host's side of them. */
+  const handleParty = async (req: IncomingMessage, res: ServerResponse) => {
+    if (!party) return send(res, 404, { error: 'Streaming is not set up' });
+    if (req.method === 'GET') return send(res, 200, party.status());
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
+      return send(res, 415, { error: 'Content-Type must be application/json' });
+    let body: {
+      action?: unknown;
+      id?: unknown;
+      text?: unknown;
+      playlistId?: unknown;
+      settings?: { chat?: unknown; requests?: unknown };
+    } | null;
+    try {
+      body = (await readJson(req)) as typeof body;
+    } catch (e) {
+      return send(res, 400, { error: (e as Error).message });
+    }
+    const action = body?.action;
+    if (action === 'say') {
+      if (!party.hostSays(body?.text)) return send(res, 400, { error: 'Write something first' });
+    } else if (action === 'delete') party.remove(body?.id);
+    else if (action === 'settings') {
+      const { chat, requests } = body?.settings ?? {};
+      if (typeof chat !== 'boolean' || typeof requests !== 'boolean') return send(res, 400, { error: 'Invalid settings' });
+      party.setSettings({ chat, requests });
+    } else if (action === 'decline' || action === 'approve') {
+      const asked = party.request(body?.id);
+      if (!asked || (asked.state !== 'waiting' && asked.state !== 'failed'))
+        return send(res, 409, { error: 'That request was already answered' });
+      if (action === 'decline') party.setRequest(asked.id, 'declined');
+      else {
+        const text = cleanLine(body?.text, REQUEST_MAX);
+        if (text.length < 2) return send(res, 400, { error: 'Enter a title or a link' });
+        if (isLink(text) && !isPublicLink(text)) return send(res, 400, { error: 'That link is not a public web address' });
+        if (!playlistsFile || !readPlaylists().playlists.some((p) => p.id === body?.playlistId))
+          return send(res, 400, { error: 'Choose a playlist for it' });
+        if (busy()) return send(res, 429, { error: 'Too many running jobs. Try again when one has finished.' });
+        try {
+          approveRequest(asked.id, asked.from, text, body?.playlistId as string);
+        } catch (e) {
+          return send(res, 400, { error: (e as Error).message });
+        }
+      }
+    } else return send(res, 400, { error: 'Unknown action' });
+    return send(res, 200, party.status());
   };
 
   // ---- auth ----
@@ -433,6 +502,7 @@ export const createApp = (cfg: ServerConfig): App => {
     const finished = [...jobs.values()].filter((j) => j.status !== 'running');
     for (const j of finished.slice(0, Math.max(0, finished.length - MAX_JOBS_KEPT))) jobs.delete(j.id);
     persist();
+    job.onEnd?.(job);
   };
 
   /** Signal yt-dlp and everything it started (ffmpeg, the PyInstaller child): they share a process group. */
@@ -462,8 +532,10 @@ export const createApp = (cfg: ServerConfig): App => {
     }, KILL_GRACE_MS).unref();
   };
 
-  const startJob = (body: unknown): Job => {
-    const { useCookiesFile, ...opts } = parseRunRequest(body); // throws on invalid input
+  const busy = () => [...jobs.values()].filter((j) => j.status === 'running').length >= cfg.maxRunning;
+  const startJob = (body: unknown): Job => launch(parseRunRequest(body)); // throws on invalid input
+
+  const launch = ({ useCookiesFile, ...opts }: RunRequest, onEnd?: Job['onEnd']): Job => {
     if (useCookiesFile && !(cfg.cookiesFile && existsSync(cfg.cookiesFile))) throw new Error('No cookies file is mounted in the container');
     const id = randomUUID();
     let cookiesCopy: string | undefined;
@@ -499,6 +571,7 @@ export const createApp = (cfg: ServerConfig): App => {
       files: [],
       listeners: new Set(),
       cookiesCopy,
+      onEnd,
     };
     jobs.set(job.id, job);
     const run = (attempt: number) => {
@@ -815,6 +888,7 @@ export const createApp = (cfg: ServerConfig): App => {
     if (path === '/api/notes' && (method === 'GET' || method === 'POST')) return await handleNotes(req, res);
     if (path === '/api/playlists' && (method === 'GET' || method === 'POST')) return await handlePlaylists(req, res);
     if (path === '/api/stream' && (method === 'GET' || method === 'POST')) return await handleStream(req, res);
+    if (path === '/api/party' && (method === 'GET' || method === 'POST')) return await handleParty(req, res);
     if (path === '/api/backup' && method === 'POST') return await handleBackup(req, res);
     if (path === '/api/lyrics' && method === 'GET') {
       return await handleSidecar(res, new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '');
@@ -824,8 +898,7 @@ export const createApp = (cfg: ServerConfig): App => {
     if (path === '/api/jobs' && method === 'POST') {
       if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
         return send(res, 415, { error: 'Content-Type must be application/json' });
-      if ([...jobs.values()].filter((j) => j.status === 'running').length >= cfg.maxRunning)
-        return send(res, 429, { error: 'Too many running jobs' });
+      if (busy()) return send(res, 429, { error: 'Too many running jobs' });
       let body: unknown;
       try {
         body = await readJson(req);
@@ -920,6 +993,7 @@ export const createApp = (cfg: ServerConfig): App => {
         if (j.child) killGroup(j.child, 'SIGTERM');
       }
       station?.stop();
+      party?.close();
       listener?.closeAllConnections();
       listener?.close();
       server.closeAllConnections();

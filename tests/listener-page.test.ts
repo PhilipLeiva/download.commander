@@ -116,54 +116,65 @@ describe('listener page script', () => {
     document.getElementById('play')!.click(); // pause
     await vi.waitFor(() => expect(release).toHaveBeenCalled());
   });
+});
 
-  it('joins the room: reactions are sent by number, shown with the sender, and names are kept', async () => {
-    const sources: FakeSource[] = [];
-    class FakeSource {
-      handlers: Record<string, (e: { data: string }) => void> = {};
-      constructor() {
-        sources.push(this);
-      }
-      addEventListener(kind: string, fn: (e: { data: string }) => void) {
-        this.handlers[kind] = fn;
-      }
-      emit(kind: string, data: unknown) {
-        this.handlers[kind]({ data: JSON.stringify(data) });
-      }
-    }
-    vi.stubGlobal('EventSource', FakeSource);
-    localStorage.setItem('nick', 'Sam');
-    await open({ live: true, name: 'Radio', title: 'Song', track: 1, listeners: 1 });
+describe('listener page, together', () => {
+  it('shows who is here and the chat as plain text, restores the nickname, and sends requests', async () => {
+    const on: Record<string, (e: { data: string }) => void> = {};
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        addEventListener(type: string, f: (e: { data: string }) => void) {
+          on[type] = f;
+        }
+      },
+    );
+    localStorage.setItem('nickname', 'Ann');
+    await open({ live: false, name: '', title: '', listeners: 0 });
+    const sent = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) => String(url).endsWith('.say'))
+        .map(([, init]) => JSON.parse(String(init!.body)));
+    expect(document.getElementById('party')!.hidden).toBe(true);
+
+    const room = { you: { name: 'Guest 1', named: false }, people: ['Bob'], guests: 2, chat: true, requests: true, mine: [] as unknown[] };
+    const tell = (type: string, data: unknown) => on[type]({ data: JSON.stringify(data) });
+    tell('room', room);
+    tell('room', room);
+    expect(text('here')).toBe('Here now: Bob, 2 guests');
+    expect(sent()).toEqual([{ k: expect.stringMatching(/^[0-9a-f]{32}$/), type: 'name', text: 'Ann' }]); // once
+
+    tell('chat', [{ id: 1, from: 'Bob', text: '<img src=x>', kind: 'person' }]);
+    const first = document.querySelector('#chat li')!;
+    expect([first.textContent, document.querySelector('#chat img')]).toEqual(['Bob <img src=x>', null]);
+    tell('chat', [
+      { id: 1, from: 'Bob', text: '<img src=x>', kind: 'person' },
+      { id: 2, from: 'Host', text: 'hi', kind: 'host' },
+    ]);
+    expect(document.querySelector('#chat li')).toBe(first); // kept, not drawn again
+    tell('chat', [{ id: 2, from: 'Host', text: 'hi', kind: 'host' }]);
+    expect(document.querySelectorAll('#chat li')).toHaveLength(1);
+
+    const song = document.getElementById('song') as HTMLInputElement;
+    song.value = 'A song';
+    document.getElementById('ask-form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() => expect(song.value).toBe(''));
+    expect(sent()[1]).toMatchObject({ type: 'request', text: 'A song' });
+    tell('room', { ...room, requests: false, mine: [{ id: 3, text: 'A song', state: 'declined' }] });
+    expect(text('mine')).toContain('Not this time');
+    expect(document.getElementById('ask-form')!.hidden).toBe(true);
+
     const buttons = [...document.querySelectorAll<HTMLButtonElement>('#react button')];
-    expect(buttons).toHaveLength(6);
-    expect(buttons.every((b) => b.disabled)).toBe(true); // not until the room says hello
-    expect((document.getElementById('nick') as HTMLInputElement).value).toBe('Sam');
-
-    const fetchMock = vi.mocked(fetch);
-    sources[0].emit('hello', { id: 'abc', reactions: 6 });
-    expect(buttons.every((b) => !b.disabled)).toBe(true);
-    const posted = () =>
-      fetchMock.mock.calls
-        .filter(([, init]) => init?.method === 'POST')
-        .map(([url, init]) => [String(url), JSON.parse(String(init!.body))]);
-    expect(posted()).toContainEqual([expect.stringMatching(/\.name$/), { id: 'abc', name: 'Sam' }]);
-
+    expect([buttons.length, buttons.some((b) => b.disabled)]).toEqual([6, false]);
     buttons[1].click();
-    expect(posted()).toContainEqual([expect.stringMatching(/\.react$/), { id: 'abc', e: 1 }]);
-
-    sources[0].emit('presence', { here: 5, names: ['Sam', 'Ann'] });
-    expect(text('here')).toBe('Sam, Ann and 3 more here');
-    sources[0].emit('presence', { here: 1, names: [] });
-    expect(text('here')).toBe('1 here');
-
-    sources[0].emit('reaction', { e: 2, n: '<b>Ann</b>' });
-    const floater = document.querySelector('#floaters .fl')!;
-    expect(floater.querySelector('small')!.textContent).toBe('<b>Ann</b>');
-    expect(floater.querySelector('b')).toBeNull(); // text, never markup
-    sources[0].emit('reaction', { e: 99, n: '' }); // a number the page does not know is ignored
-    expect(document.querySelectorAll('#floaters .fl')).toHaveLength(1);
-
-    sources[0].emit('error', {});
+    expect(sent()[2]).toMatchObject({ type: 'react', text: 1 });
+    tell('reaction', { e: 2, n: '<b>Ann</b>' });
+    tell('reaction', { e: 99, n: '' }); // a number the page does not know is ignored
+    const floaters = document.querySelectorAll('#floaters .fl');
+    expect(floaters).toHaveLength(1);
+    expect([floaters[0].querySelector('small')!.textContent, floaters[0].querySelector('b')]).toEqual(['<b>Ann</b>', null]);
+    tell('error', {}); // the line dropped
     expect(buttons.every((b) => b.disabled)).toBe(true);
   });
 });
