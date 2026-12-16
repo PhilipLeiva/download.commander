@@ -115,7 +115,7 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 to #56 are done (t
 | # | Item | Size | Model | Notes |
 |---|------|------|-------|-------|
 | 62 | ✅ Send the current page from the browser | S | — | Done: `#url=` pre-fills the URL box; Firefox extension in `extension/` and a bookmarklet. Signing it for a permanent install is the owner's step. |
-| 64 | Install the extension from a button in the app | S | haiku | Built and in place: the signed file is `public/send-to-download-commander.xpi` (untracked) and the running container serves it as `application/x-xpinstall` (checked 2026-12-16). Left for the owner: install it from the button in a real Firefox (the pane's browser cannot), and decide whether to track the file in git or keep it out (a fork would otherwise serve this extension's id). |
+| 64 | Install the extension from a button in the app | S | haiku | Built. Since the rename (#107) the button looks for `public/send-to-housecast.xpi` and is hidden until that file exists. Left for the owner: have version 1.0.1 signed by Mozilla, save it there, install it from the button in a real Firefox, and decide whether to track the file in git or keep it out (a fork would otherwise serve this extension's id). The old `send-to-download-commander.xpi` can then be deleted. |
 
 ## P2: player polish
 
@@ -184,7 +184,7 @@ From the market review of 2026-12-15 (see [MARKET.md](MARKET.md)). The build is 
 | 92 | ✅ Run panel: suggest cookies.txt on "Video unavailable" | S | — | Done: a failed run whose log has an unavailable or sign-in error shows what to do, with different wording when a cookies file is already mounted. |
 | 93 | ✅ Send-to-app bookmark beside the Firefox extension | S | — | Done: the Help card offers a draggable bookmark for any desktop browser, with pros and cons of each option and a copy button. |
 | 94 | ✅ Cookies: run with a private copy of cookies.txt | S | — | Done: yt-dlp rewrites the cookie file it is given, which crashed on the read-only mount after the real error. Each run now gets a temporary copy, removed when it ends. A rotated login still needs a fresh export. |
-| 107 | Rename the app to Housecast | M | sonnet | Before #85 and #86. Change what people see: page title, header, footer, Help, README, docs, package name, image and container names, CI, backup task label, extension name. Keep what stored data depends on: the `dl-commander-*` browser storage keys, the settings export format, the `dlc_session` cookie, the `.dlc-edit-` prefix and the extension id; old backup folders must still be recognised. Do not rename the checkout folder or set a compose project name without moving the named volumes, or job history and notes appear lost. The signed `.xpi` (#64) needs signing again under the new name. Renaming the GitHub repository is a separate step for the owner to approve. |
+| 107 | ✅ Rename the app to Housecast | M | — | Done 2026-12-15: interface, README, docs, package, images, CI, backup task and extension. Names kept on purpose are listed in [ARCHITECTURE.md](ARCHITECTURE.md) ("Old names kept on purpose"). Left for the owner: rename the GitHub repository if wanted. |
 
 ## P2: live stream controls
 
