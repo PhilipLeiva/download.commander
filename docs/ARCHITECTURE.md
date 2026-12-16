@@ -160,7 +160,6 @@ The app was called Download Commander until December 2026 (backlog #90, #107). T
 | Extension id `send-to-download-commander@...` and its menu id | Firefox would treat a new id as a different add-on |
 | `dl-commander-backups\dl-commander-*` (weekly script) | Copy jobs outside the repo may match these names |
 | Checkout folder and Compose project name | Compose names the `data` volume after the folder; a new name starts with an empty volume |
-| GitHub repository address | Not renamed |
 
 ## Backup and restore
 
