@@ -248,6 +248,8 @@ Runs on the server, only when the button is pressed, and sends artist and title 
 
 `compose.yaml` mounts `yt-dlp.conf` read-only at `/etc/yt-dlp.conf`. The server does not pass `--ignore-config`, so these options apply to every job in addition to the generated arguments. They are not shown in the command preview. Plain `docker run` without the mount behaves as before. A single-file bind mount can keep the old content after an editor replaces the file; run `docker compose up -d --force-recreate` if an edit does not take effect.
 
+The file also paces requests (`--sleep-interval 5`, `--max-sleep-interval 10`, `--sleep-requests 1`). YouTube answers "This content isn't available, try again later" once a guest session passes its rate limit (about 300 videos/hour, about 1000 page/player requests/hour; about 2000 videos/hour with an account, so cookies help). The delay applies to every site and every "Run here" job; remove those lines for full speed.
+
 ## Configuration
 
 Copy `.env.example` to `.env.local` (git-ignored). `VITE_*` values are baked into the bundle at build time, so they must not contain secrets. The Gemini API key is deliberately not read from the environment: the user enters it in the UI and it lives in localStorage.
