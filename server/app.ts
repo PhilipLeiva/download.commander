@@ -318,6 +318,7 @@ export const createApp = (cfg: ServerConfig): App => {
           resolve: async (item) => (mediaType(item) ? (await resolveInside(item))?.real : undefined),
           artwork: (file) => readArtwork(tools, file),
           duration: (file) => readDuration(tools, file),
+          tags: async (file) => (await readInfo(tools, file)).tags,
         })
       : undefined;
   const listener = station && createListenServer(station);

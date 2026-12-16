@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { basename, dirname, extname } from 'node:path';
+import type { Tags } from '../lib/tags.ts';
 import { LISTENER_PAGE, LISTENER_PAGE_CSP } from './listener-page.ts';
 
 const MOUNT = '/live.mp3';
@@ -26,6 +27,8 @@ export interface StationOptions {
   /** Full path of a playlist item, or undefined if it is gone or outside the downloads folder. */
   resolve: (item: string) => Promise<string | undefined>;
   /** The cover picture inside a resolved file, if it has one. */
+  /** Tags of a resolved file (artist, album, date, lyrics). */
+  tags?: (file: string) => Promise<Tags | undefined>;
   duration?: (file: string) => Promise<number | undefined>;
   artwork?: (file: string) => Promise<{ type: string; data: Buffer } | undefined>;
 }
@@ -56,6 +59,7 @@ interface Show {
   /** When the file on now began (ms since epoch) and its length in seconds, if known. */
   startedAt: number;
   length?: number;
+  tags: Tags;
   /** Files in a row that produced no sound. */
   failed: number;
 }
@@ -118,6 +122,13 @@ export const createStation = (opts: StationOptions) => {
     current.title = basename(item, extname(item));
     current.art = undefined;
     current.length = undefined;
+    current.tags = {};
+    void opts
+      .tags?.(file)
+      .then((tags) => {
+        if (show === current && current.title === basename(item, extname(item))) current.tags = tags ?? {};
+      })
+      .catch(() => undefined);
     current.startedAt = Date.now();
     void opts
       .duration?.(file)
@@ -183,7 +194,7 @@ export const createStation = (opts: StationOptions) => {
       ],
       { stdio: ['pipe', 'ignore', 'pipe'], shell: false },
     );
-    const current: Show = { name, items, index: 0, title: '', encoder, failed: 0, startedAt: Date.now() };
+    const current: Show = { name, items, index: 0, title: '', encoder, failed: 0, startedAt: Date.now(), tags: {} };
     show = current;
     let log = '';
     encoder.stderr!.on('data', (d: Buffer) => (log = (log + d.toString()).slice(-2000)));
@@ -239,9 +250,19 @@ export const createStation = (opts: StationOptions) => {
           art: Boolean(show?.art),
           elapsed: show ? (Date.now() - show.startedAt) / 1000 : 0,
           length: show?.length ?? 0,
+          artist: show?.tags.artist ?? '',
+          album: show?.tags.album ?? '',
+          date: show?.tags.date ?? '',
+          lyrics: Boolean(show?.tags.lyrics),
           listeners: listeners.size,
         });
         return res.writeHead(200, { ...noindex, 'Content-Type': 'application/json' }).end(req.method === 'HEAD' ? undefined : body);
+      }
+      if (path === `/listen/${token}.lyrics`) {
+        const lyrics = show?.tags.lyrics;
+        if (!lyrics) return refuse(404, 'No lyrics');
+        const head = { ...noindex, 'Content-Type': 'text/plain; charset=utf-8', 'Content-Security-Policy': 'sandbox' };
+        return res.writeHead(200, head).end(req.method === 'HEAD' ? undefined : lyrics);
       }
       if (path === `/listen/${token}.art`) {
         const art = show?.art;

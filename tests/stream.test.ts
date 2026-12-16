@@ -74,7 +74,11 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
   it('plays a playlist round to the server and serves listeners only the secret address', async () => {
     dir = mkdtempSync(join(tmpdir(), 'dlc-stream-'));
     for (const name of ['one.mp3', 'two.mp3'])
-      spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=1', join(dir, name)]);
+      spawnSync('ffmpeg', [
+        ...['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=1'],
+        ...['-metadata', 'artist=Ann', '-metadata', 'date=2020-05-01', '-metadata', 'lyrics=la la'],
+        join(dir, name),
+      ]);
     ice = fakeIcecast();
     await listen(ice.server);
     app = createApp({
@@ -121,6 +125,11 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
       listeners: 1,
     });
     expect((await (await fetch(`${open}${pagePath}.json`)).json()).elapsed).toBeGreaterThanOrEqual(0);
+    // every test file carries tags
+    const first = await (await fetch(`${open}${pagePath}.json`)).json();
+    expect(first).toMatchObject({ artist: 'Ann', date: '2020-05-01', lyrics: true });
+    const lyrics = await fetch(`${open}${pagePath}.lyrics`);
+    expect([lyrics.status, await lyrics.text()]).toEqual([200, 'la la']);
     expect((await fetch(`${open}${pagePath}.art`)).status).toBe(404); // these test files carry no picture
 
     for (const other of ['/api/stream', '/', '/listen/wrong.mp3', '/listen/wrong', '/listen/wrong.json'])
