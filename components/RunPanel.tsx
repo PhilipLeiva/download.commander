@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { HiPlay, HiStop } from 'react-icons/hi2';
 import type { CommandConfig } from '../types';
 import { looksLikePlaylist } from '../lib/args';
-import { latestProgress, ytDlpAgeDays } from '../lib/progress';
+import { latestProgress, needsLoginHint, ytDlpAgeDays } from '../lib/progress';
 import {
   cancelJob,
   getJob,
@@ -167,6 +167,13 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
         <p className="mt-2 text-xs text-yellow-400">
           This yt-dlp is {age} days old. Sites change often, so downloads may fail. Update it with{' '}
           <code className="font-mono">npm run docker:update</code>.
+        </p>
+      )}
+      {status === 'failed' && needsLoginHint(lines) && (
+        <p role="alert" className="mt-2 text-sm text-yellow-400">
+          {health.cookiesFile
+            ? 'YouTube says this video is unavailable. If you can play it in your browser, tick "Use cookies.txt" and run it again; the cookies may need re-exporting.'
+            : 'YouTube says this video is unavailable. If you can play it in your browser, it probably needs your login: export cookies.txt from a signed-in private window and save it as cookies/cookies.txt next to compose.yaml, then run it again.'}
         </p>
       )}
       {health.cookiesFile && (

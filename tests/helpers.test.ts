@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { latestProgress, parseProgress, ytDlpAgeDays } from '../lib/progress';
+import { latestProgress, needsLoginHint, parseProgress, ytDlpAgeDays } from '../lib/progress';
 import { looksLikePlaylist } from '../lib/args';
 import { MAX_BATCH_URLS, parseUrlList } from '../lib/urls';
 
@@ -68,5 +68,15 @@ describe('listener page', () => {
     expect(LISTENER_PAGE_CSP).toContain(`style-src ${hash(inline('style'))}`);
     expect(LISTENER_PAGE_CSP).toContain("default-src 'none'");
     expect(LISTENER_PAGE).not.toMatch(/<(script|link|img|iframe)[^>]+(src|href)=/);
+  });
+});
+
+describe('needsLoginHint', () => {
+  it('detects unavailable and login-gated errors', () => {
+    expect(needsLoginHint(['[youtube] x: Downloading webpage', 'ERROR: [youtube] x: Video unavailable. This video is not available'])).toBe(true);
+    expect(needsLoginHint(["ERROR: [youtube] x: Sign in to confirm you're not a bot"])).toBe(true);
+  });
+  it('ignores other output', () => {
+    expect(needsLoginHint(['[download] 50% of 3MiB', 'ERROR: unable to write file'])).toBe(false);
   });
 });
