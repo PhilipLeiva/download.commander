@@ -115,7 +115,7 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 to #56 are done (t
 | # | Item | Size | Model | Notes |
 |---|------|------|-------|-------|
 | 62 | ✅ Send the current page from the browser | S | — | Done: `#url=` pre-fills the URL box; Firefox extension in `extension/` and a bookmarklet. Signing it for a permanent install is the owner's step. |
-| 64 | Install the extension from a button in the app | S | haiku | Button and server support built. Waiting for the owner to sign the extension and add `public/send-to-download-commander.xpi`; then try a real install in Firefox. |
+| 64 | Install the extension from a button in the app | S | haiku | Built and in place: the signed file is `public/send-to-download-commander.xpi` (untracked) and the running container serves it as `application/x-xpinstall` (checked 2026-12-16). Left for the owner: install it from the button in a real Firefox (the pane's browser cannot), and decide whether to track the file in git or keep it out (a fork would otherwise serve this extension's id). |
 
 ## P2: player polish
 
