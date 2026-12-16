@@ -3,7 +3,7 @@ import { bookmarkletFor } from '../lib/incoming';
 import { button } from './ui';
 
 /** The Mozilla-signed build, placed in `public/`. */
-export const XPI_PATH = '/send-to-download-commander.xpi';
+export const XPI_PATH = '/send-to-housecast.xpi';
 const DEFAULT_ORIGIN = 'http://localhost:8080';
 
 const List: React.FC<{ sign: '+' | '−'; items: string[] }> = ({ sign, items }) => (
@@ -96,7 +96,7 @@ const InstallExtension: React.FC = () => {
                 className={`${button('primary')} inline-block cursor-grab`}
                 title="Drag me to your bookmarks bar"
               >
-                Send to Download Commander
+                Send to Housecast
               </a>
             </li>
             <li>On any video page, click the bookmark.</li>

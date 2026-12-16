@@ -22,7 +22,7 @@ browser.runtime.onInstalled.addListener(async () => {
   await browser.contextMenus.removeAll();
   browser.contextMenus.create({
     id: MENU_ID,
-    title: 'Send to Download Commander',
+    title: 'Send to Housecast',
     contexts: ['page', 'link', 'video', 'audio'],
   });
 });
