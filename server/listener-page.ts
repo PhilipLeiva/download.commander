@@ -36,6 +36,9 @@ h1{margin:20px 0 4px;font-size:28px;overflow-wrap:anywhere}
 #bar{flex:1;height:6px;accent-color:#a855f7}
 #msg{min-height:1.4em;margin:0;font-size:14px;color:#ddd6fe}
 .vol{display:flex;align-items:center;gap:10px;margin:20px auto 0;max-width:260px;font-size:13px;color:#c4b5fd}
+.keep{display:flex;justify-content:center;align-items:center;gap:8px;margin:16px 0 0;font-size:13px;color:#c4b5fd;cursor:pointer}
+.keep[hidden]{display:none}
+.keep input{accent-color:#a855f7}
 .vol input{flex:1;accent-color:#a855f7}
 footer{margin-top:32px;font-size:12px;color:#a78bfa}
 footer a{color:inherit}
@@ -83,12 +86,40 @@ $('lyrics-btn').addEventListener('click', () => {
   loadLyrics(trackId);
 });
 
+let awake = false, lock = null, lastTrack = -1;
+const wake = async () => {
+  if (!awake || !wanted || !navigator.wakeLock || document.visibilityState !== 'visible' || lock) return;
+  try {
+    lock = await navigator.wakeLock.request('screen');
+    lock.addEventListener('release', () => { lock = null; });
+  } catch { lock = null; }
+};
+const unwake = () => { if (lock) lock.release().catch(() => undefined); lock = null; };
+const remembered = () => { try { return localStorage.getItem('keepAwake') === '1'; } catch { return false; } };
+if (navigator.wakeLock) {
+  $('keep').hidden = false;
+  awake = $('awake').checked = remembered();
+  $('awake').addEventListener('change', (e) => {
+    awake = e.target.checked;
+    try { localStorage.setItem('keepAwake', awake ? '1' : '0'); } catch { /* private mode */ }
+    if (awake) wake(); else unwake();
+  });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  wake();
+  // Coming back to the page: pick the stream up again if the phone let it go while away.
+  if (wanted && live && (audio.paused || !hearing) && !timer) connect();
+});
+
 const text = (id, value) => { $(id).textContent = value; };
 const sync = () => {
   root.classList.toggle('on', live);
   root.classList.toggle('playing', wanted);
   root.classList.toggle('hearing', hearing);
   play.setAttribute('aria-label', wanted ? 'Pause' : 'Play');
+  if (navigator.mediaSession) navigator.mediaSession.playbackState = wanted ? 'playing' : 'paused';
+  if (wanted) wake(); else unwake();
 };
 const detach = () => {
   clearTimeout(timer); clearTimeout(stall); timer = 0; stall = 0;
@@ -136,6 +167,14 @@ audio.addEventListener('timeupdate', () => { clearTimeout(stall); stall = 0; });
 audio.addEventListener('waiting', () => { if (wanted && !stall) stall = setTimeout(retry, 12000); });
 audio.addEventListener('error', () => wanted && audio.getAttribute('src') && retry());
 audio.addEventListener('ended', () => wanted && retry());
+// Paused from outside the page (lock screen, headphones unplugged): the page follows, so the button tells the truth.
+audio.addEventListener('pause', () => { if (wanted && audio.getAttribute('src')) stop(''); });
+if (navigator.mediaSession) {
+  const handlers = { play: () => { if (!wanted) start(); }, pause: () => { if (wanted) stop(''); }, stop: () => { if (wanted) stop(''); } };
+  for (const [action, handler] of Object.entries(handlers)) {
+    try { navigator.mediaSession.setActionHandler(action, handler); } catch { /* not supported here */ }
+  }
+}
 $('volume').addEventListener('input', (e) => { audio.volume = Number(e.target.value); });
 
 const clockText = (seconds) => {
@@ -181,7 +220,10 @@ const refresh = async () => {
     text('status', live ? (s.listeners === 1 ? '1 listening' : s.listeners + ' listening') : 'Off air');
     if (!live && was && wanted) { detach(); tries = 0; text('msg', 'The stream stopped. Waiting for it to start again...'); }
     if (live && wanted && !hearing && !timer && !audio.getAttribute('src')) connect();
-    if (navigator.mediaSession) navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || 'Live Radio', artist: s.artist || 'Live Radio', album: s.album || '', artwork: s.art ? [{ src: base + '.art?t=' + s.track }] : [] }) : null;
+    if (navigator.mediaSession && lastTrack !== (live ? s.track : -1)) {
+      lastTrack = live ? s.track : -1;
+      navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || 'Live Radio', artist: s.artist || 'Live Radio', album: s.album || '', artwork: s.art ? [{ src: base + '.art?t=' + s.track }] : [] }) : null;
+    }
   } catch {
     live = false;
     text('status', 'Cannot reach the stream');
@@ -234,6 +276,7 @@ export const LISTENER_PAGE = `<!doctype html>
   </button>
   <div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   <p id="msg" role="status" aria-live="polite"></p>
+  <label id="keep" class="keep" hidden><input id="awake" type="checkbox"> Keep screen on</label>
   <label class="vol">Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="1"></label>
   <audio id="audio" preload="none"></audio>
   <footer>Plays in this page. No app or player needed.</footer>

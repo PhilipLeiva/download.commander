@@ -4,6 +4,9 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Fixed
+- Runs that use cookies.txt no longer end in a Python traceback ("Read-only file system"): each run uses a temporary copy of the file.
+
 ### Added
 - Listener page: shows artist, album and release date, and a Lyrics button when the track has lyrics.
 - Help page: "Send pages here from your browser" offers a draggable bookmark (any desktop browser) beside the Firefox extension, with the pros and cons of each and a copy button for the bookmark code.

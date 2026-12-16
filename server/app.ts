@@ -3,7 +3,7 @@
 import { spawn, execFile, type ChildProcess } from 'node:child_process';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { basename, extname, join, normalize, relative, resolve, sep } from 'node:path';
@@ -106,6 +106,8 @@ interface Job {
   cancelRequested?: boolean;
   /** Set while waiting to run yt-dlp again. */
   retry?: NodeJS.Timeout;
+  /** Private copy of cookies.txt for this run: yt-dlp rewrites the file it is given, and the mounted one is read-only. */
+  cookiesCopy?: string;
   listeners: Set<ServerResponse>;
 }
 
@@ -410,6 +412,8 @@ export const createApp = (cfg: ServerConfig): App => {
     job.status = status;
     job.exitCode = code;
     job.child = undefined;
+    if (job.cookiesCopy) rmSync(job.cookiesCopy, { force: true });
+    job.cookiesCopy = undefined;
     collectFiles(job);
     emit(job, 'end', { status, exitCode: code, files: job.files });
     for (const l of job.listeners) l.end();
@@ -450,6 +454,12 @@ export const createApp = (cfg: ServerConfig): App => {
     const { useCookiesFile, ...opts } = parseRunRequest(body); // throws on invalid input
     if (useCookiesFile && !(cfg.cookiesFile && existsSync(cfg.cookiesFile))) throw new Error('No cookies file is mounted in the container');
     const id = randomUUID();
+    let cookiesCopy: string | undefined;
+    if (useCookiesFile) {
+      cookiesCopy = join(tmpdir(), `dlc-cookies-${id}.txt`);
+      copyFileSync(cfg.cookiesFile, cookiesCopy);
+      chmodSync(cookiesCopy, 0o600);
+    }
     const report = ['--print-to-file', 'after_move:filepath', producedList(id)];
     const argv = [
       ...cfg.ytDlpPrefix,
@@ -460,7 +470,7 @@ export const createApp = (cfg: ServerConfig): App => {
       ...argValues(
         buildYtDlpArgs({
           ...opts,
-          cookiesFile: useCookiesFile ? cfg.cookiesFile : undefined,
+          cookiesFile: cookiesCopy,
           ffmpegPath: undefined,
           outputPath: cfg.downloadDir,
           separator: '/',
@@ -476,6 +486,7 @@ export const createApp = (cfg: ServerConfig): App => {
       lines: [],
       files: [],
       listeners: new Set(),
+      cookiesCopy,
     };
     jobs.set(job.id, job);
     const run = (attempt: number) => {

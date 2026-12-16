@@ -226,7 +226,11 @@ describe('container server with a fake yt-dlp', () => {
     expect(await (await s.call('/api/health')).json()).toMatchObject({ cookiesFile: true });
     const { id } = await (await s.post('/api/jobs', { url: 'https://example.com/ok', useCookiesFile: true })).json();
     const job = await s.waitDone(id);
-    expect(job.lines.join('\n')).toContain(`--cookies ${cookies}`);
+    // yt-dlp rewrites the cookie file it is given, so it gets a private copy that is removed afterwards.
+    const used = job.lines.join('\n').match(/--cookies (\S+)/)?.[1] ?? '';
+    expect(used).toContain('dlc-cookies-');
+    expect(used).not.toBe(cookies);
+    expect(existsSync(used)).toBe(false);
   });
 
   it('sign-in: API locked until the right token, wrong tries are limited', async () => {
