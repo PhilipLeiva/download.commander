@@ -155,7 +155,7 @@ Ideas for friends listening together, in the order to build them. See the marks 
 | 79 | ✅ Listener page: colours from the cover art | S | Done: dominant hue of the cover (24x24 canvas) tints the background and soft text; grey or missing art keeps the default purple. Not built: a transition between tints, tinting the play button. |
 | 80 | ✅ Live stream: scheduled start with countdown | M | Done: pick a playlist and a time (up to 14 days ahead) in the Party tab; the page counts down and the music starts for everyone who pressed play. Survives a restart. One plan at a time; not repeating. |
 | 81 | ✅ Listen link: generic preview in group chats | S | Done: Open Graph tags that say "Live Radio" only, with no track data, image or `og:url` because the link is the secret. |
-| 82 | Party tab: see who is listening | S | Nicknames and join times for the host. Needs #75. |
+| 82 | ✅ Party tab: see who is listening | S | Done by the Listeners panel (#76, #77): "On the page now: Sam, Ann, 2 guests", including people waiting for the stream. Join times were left out on purpose: they add little for a group of friends, and the server keeps less about people. |
 | 83 | Verify the live listener changes on real devices | S | Not yet tried: the listener page on a real phone, a switch from wifi to mobile data while playing (does it reconnect?), and the loudness matching (#71) on the real library (do quiet and loud tracks sit at one level, and does a very quiet file start oddly?). |
 | 84 | ✅ Listener page: artist, album, release date and lyrics | S | Done: `.json` carries artist, album, date and whether there are lyrics; a Lyrics button loads them from `<token>.lyrics`. |
 
