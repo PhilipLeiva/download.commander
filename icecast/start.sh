@@ -9,7 +9,7 @@ random() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 
 cat > /tmp/icecast.xml <<EOF
 <icecast>
-  <limits><clients>50</clients><sources>1</sources></limits>
+  <limits><clients>50</clients><sources>3</sources></limits>
   <authentication>
     <source-password>$SOURCE_PASSWORD</source-password>
     <relay-password>$(random)</relay-password>
@@ -18,6 +18,10 @@ cat > /tmp/icecast.xml <<EOF
   </authentication>
   <hostname>icecast</hostname>
   <listen-socket><port>8000</port></listen-socket>
+  <!-- One mount per quality level (server/levels.ts). A new listener is sent this many bytes at once; the sizes matter, see there. -->
+  <mount type="normal"><mount-name>/live.mp3</mount-name><burst-size>131072</burst-size></mount>
+  <mount type="normal"><mount-name>/live-64.mp3</mount-name><burst-size>65536</burst-size></mount>
+  <mount type="normal"><mount-name>/live-32.mp3</mount-name><burst-size>49152</burst-size></mount>
   <paths>
     <basedir>/usr/share/icecast</basedir>
     <logdir>/tmp</logdir>
