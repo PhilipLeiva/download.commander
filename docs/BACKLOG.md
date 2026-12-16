@@ -157,3 +157,16 @@ Ideas for friends listening together, in the order to build them. #69 to #72 are
 | 82 | Party tab: see who is listening | S | Nicknames and join times for the host. Needs #75. |
 | 83 | Verify the live listener changes on real devices | S | Not yet tried: the listener page on a real phone, a switch from wifi to mobile data while playing (does it reconnect?), and the loudness matching (#71) on the real library (do quiet and loud tracks sit at one level, and does a very quiet file start oddly?). |
 | 84 | ✅ Listener page: artist, album, release date and lyrics | S | Done: `.json` carries artist, album, date and whether there are lyrics; a Lyrics button loads them from `<token>.lyrics`. Title is still the file name. |
+
+## P1: launch and validation
+
+From the market review of 2026-12-15 (see [MARKET.md](MARKET.md)). The build is ahead of the go-to-market: no tag or release exists, the demo is private and no outside demand has been measured. Do #85 and #86 before more features.
+
+| # | Item | Size | Notes |
+|---|------|------|-------|
+| 85 | Ship a first tagged release (0.2.0) | S | Tag it from the Unreleased changelog with notes. Commit or drop the pending `compose.yaml` edit and settle the signed extension file (#64). Never publish an image that contains `yt-dlp` or `ffmpeg`. |
+| 86 | Go public to measure demand | M | Owner's call: make the demo visible, add a short screen recording to the README, enable GitHub Discussions, post where self-hosters gather. Log stars, clones and issues weekly in MARKET.md; there is no telemetry. |
+| 87 | Set go or no-go gates for any paid layer | S | Proposed, to confirm: 500 stars and 50 outside issues or discussions within 90 days of #86. Below that, stay a free project. |
+| 88 | Reorder the listener extras by word-of-mouth effect | S | Planning only: #73, #81, #75, #74, #77 first; defer #54 and #55. |
+| 89 | Decide how the project could earn money | S | Decision. Under POSITIONING.md only donations and paid support for teams fit. A Pro licence or a managed listen-link relay needs a policy change and legal advice first. |
+| 90 | Decide whether to rename the project | S | Decision. "Download Commander" frames the product as a downloader, its riskiest part. Test a name without "Download" before any launch. |
