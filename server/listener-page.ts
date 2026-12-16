@@ -40,6 +40,17 @@ h1{margin:20px 0 4px;font-size:28px;overflow-wrap:anywhere}
 .keep[hidden]{display:none}
 .keep input{accent-color:#a855f7}
 .vol input{flex:1;accent-color:#a855f7}
+#countdown{margin:-12px 0 24px}
+#countdown[hidden],.songs[hidden]{display:none}
+#countdown i{font-style:normal}
+#countdown b{display:block;font-size:34px;font-variant-numeric:tabular-nums;color:#fff}
+#countdown span{font-size:13px;color:var(--t2,#a78bfa)}
+.songs{margin-top:24px;text-align:left}
+.songs h2{margin:0 0 6px;font-size:15px}
+.songs ol{margin:0;padding:0;list-style:none;font-size:14px;color:#ddd6fe}
+.songs li{display:flex;justify-content:space-between;gap:12px;margin:4px 0}
+.songs li span:first-child{min-width:0;overflow-wrap:anywhere}
+.songs li span:last-child{flex:none;font-size:13px;color:var(--t2,#a78bfa)}
 #party{margin-top:32px;padding-top:24px;border-top:1px solid #ffffff1f;text-align:left}
 #party[hidden],#party [hidden]{display:none}
 #party h2{margin:24px 0 8px;font-size:15px}
@@ -87,6 +98,8 @@ const $ = (id) => document.getElementById(id);
 const audio = $('audio'), play = $('play'), root = document.body, art = $('art');
 let live = false, wanted = false, hearing = false, shown = '', tries = 0, timer = 0, stall = 0;
 let clock = { elapsed: 0, length: 0, at: 0 };
+// When the planned start is, on this page's own running clock (0: none), and whether the page has asked again since.
+let startsAt = 0, asked = false;
 art.addEventListener('error', () => { art.hidden = true; tint(null); });
 art.addEventListener('load', () => tintFrom(art));
 
@@ -219,11 +232,15 @@ const retry = () => {
   tries += 1;
   timer = setTimeout(() => { timer = 0; connect(); }, delay);
 };
+const offAir = () =>
+  wanted
+    ? startsAt ? 'You are in. The music starts by itself.' : 'Waiting for the host to go live...'
+    : startsAt ? 'Press play now and the music starts by itself.' : 'The stream is off right now. Press play to join when it starts.';
 const start = () => {
   wanted = true; tries = 0;
   sync();
   if (live) connect();
-  else { text('msg', ''); text('title', 'Waiting for the host to go live...'); }
+  else { text('msg', ''); text('title', offAir()); }
 };
 
 play.addEventListener('click', () => (wanted ? stop('') : start()));
@@ -246,7 +263,39 @@ const clockText = (seconds) => {
   const s = Math.max(0, Math.floor(seconds));
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 };
+const countText = (left) => {
+  const s = Math.ceil(left), days = Math.floor(s / 86400), hours = Math.floor(s / 3600) % 24;
+  const rest = String(Math.floor(s / 60) % 60).padStart(hours || days ? 2 : 1, '0') + ':' + String(s % 60).padStart(2, '0');
+  return (days ? days + (days === 1 ? ' day ' : ' days ') : '') + (hours || days ? hours + ':' : '') + rest;
+};
+const countdown = () => {
+  const on = !live && startsAt > 0;
+  $('countdown').hidden = !on;
+  if (!on) return;
+  const left = (startsAt - performance.now()) / 1000;
+  text('soon', left > 0 ? 'Starts in' : '');
+  text('left', left > 0 ? countText(left) : 'Starting...');
+  if (left <= 0 && !asked) { asked = true; setTimeout(refresh, 1000); }
+};
+const songLine = (song, side) => {
+  const li = document.createElement('li');
+  for (const part of [song.artist ? song.artist + ' \u2013 ' + song.title : song.title, side]) {
+    const span = document.createElement('span');
+    span.textContent = part;
+    li.append(span);
+  }
+  return li;
+};
+const agoText = (seconds) => {
+  const m = Math.round(seconds / 60);
+  return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago';
+};
+const showSongs = (box, list, side) => {
+  $(box).hidden = !list.length;
+  $(box).querySelector('ol').replaceChildren(...list.map((song) => songLine(song, side(song))));
+};
 const tick = () => {
+  countdown();
   const has = live && clock.length > 0;
   $('time').hidden = !has;
   if (!has) return;
@@ -265,6 +314,14 @@ const refresh = async () => {
     const was = live;
     live = Boolean(s.live);
     clock = { elapsed: Number(s.elapsed) || 0, length: Number(s.length) || 0, at: performance.now() };
+    const before = startsAt;
+    startsAt = typeof s.startsIn === 'number' ? performance.now() + s.startsIn * 1000 : 0;
+    if (Math.abs(startsAt - before) > 2000) {
+      asked = false;
+      if (startsAt) text('when', new Date(Date.now() + s.startsIn * 1000).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }));
+    }
+    showSongs('up-next', live ? s.next || [] : [], () => '');
+    showSongs('played', (s.recent || []).slice(0, 5), (song) => agoText(song.ago));
     text('name', 'Live Radio');
     text('sub', s.name && s.name.toLowerCase() !== 'radio' ? s.name : '');
     const key = s.live && s.art ? String(s.track) : '';
@@ -281,7 +338,7 @@ const refresh = async () => {
     $('lyrics-btn').hidden = !hasLyrics;
     if (!hasLyrics) closeLyrics();
     else if (lyricsOpen && lyricsFor !== String(s.track)) loadLyrics(String(s.track));
-    text('title', live ? s.title : wanted ? 'Waiting for the host to go live...' : 'The stream is off right now. Press play to join when it starts.');
+    text('title', live ? s.title : offAir());
     text('status', live ? (s.listeners === 1 ? '1 listening' : s.listeners + ' listening') : 'Off air');
     if (!live && was && wanted) { detach(); tries = 0; text('msg', 'The stream stopped. Waiting for it to start again...'); }
     if (live && wanted && !hearing && !timer && !audio.getAttribute('src')) connect();
@@ -449,6 +506,7 @@ export const LISTENER_PAGE = `<!doctype html>
   <p id="sub"></p>
   <p id="title"></p>
   <p id="meta"></p>
+  <div id="countdown" hidden><i id="soon">Starts in</i> <b id="left" role="timer"></b><span id="when"></span></div>
   <button id="lyrics-btn" type="button" aria-expanded="false" hidden>Lyrics</button>
   <pre id="lyrics" hidden></pre>
   <div id="time" hidden><span id="pos">0:00</span><progress id="bar" max="1" value="0" aria-hidden="true"></progress><span id="rem">-0:00</span></div>
@@ -462,6 +520,8 @@ export const LISTENER_PAGE = `<!doctype html>
   <label id="keep" class="keep" hidden><input id="awake" type="checkbox"> Keep screen on</label>
   <label class="vol">Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="1"></label>
   <audio id="audio" preload="none"></audio>
+  <section id="up-next" class="songs" aria-label="Up next" hidden><h2>Up next</h2><ol></ol></section>
+  <section id="played" class="songs" aria-label="Recently played" hidden><h2>Recently played</h2><ol></ol></section>
   <section id="party" aria-label="Listening together" hidden>
     <p id="here"></p>
     <p id="you-line"><span id="you"></span> <button id="rename" type="button" aria-expanded="false" aria-controls="name-form">Choose a nickname</button></p>
