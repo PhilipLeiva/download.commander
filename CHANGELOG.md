@@ -5,6 +5,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ## [Unreleased]
 
 ### Fixed
+- YouTube "This content isn't available, try again later" (rate limit) on big batches: container downloads now wait 5-10 seconds between videos and 1 second between requests, set in `yt-dlp.conf`.
 - Runs that use cookies.txt no longer end in a Python traceback ("Read-only file system"): each run uses a temporary copy of the file.
 
 ### Added
