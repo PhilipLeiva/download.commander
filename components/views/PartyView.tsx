@@ -39,7 +39,7 @@ const Party: React.FC<{ health: Health; player: Player }> = ({ health, player })
   return (
     <>
       {!health.stream && <p className={NOTE}>Live radio is not set up on this server. See the README.</p>}
-      <LiveStation station={station} />
+      <LiveStation station={station} playlists={playlists.playlists} />
       {health.stream && <ListenerRoom playlists={playlists.playlists} livePlaylistId={station.status?.playlistId} onAdded={onAdded} />}
       {playlists.available && (
         <PlaylistSection
