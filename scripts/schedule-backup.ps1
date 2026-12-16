@@ -16,10 +16,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$task = 'Download Commander backup'
+$task = 'Housecast backup'
+# The task's name before the app was renamed. Removed so the backup does not run twice.
+Get-ScheduledTask -TaskName 'Download Commander backup' -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
 
 if ($Remove) {
-    Unregister-ScheduledTask -TaskName $task -Confirm:$false
+    Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
     return
 }
 

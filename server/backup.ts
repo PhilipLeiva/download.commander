@@ -7,8 +7,10 @@ import { dirname, join, relative, sep } from 'node:path';
 import { EDIT_PREFIX } from './tags.ts';
 
 export const BACKUPS_KEPT = 2;
-const PREFIX = 'dl-commander-app-';
-const NAME = /^dl-commander-app-\d{8}-\d{9}$/;
+const PREFIX = 'housecast-app-';
+// Backups made before the app was renamed carry the old prefix and still count towards the ones kept.
+const NAME = /^(?:housecast|dl-commander)-app-(\d{8}-\d{9})$/;
+const stampOf = (name: string) => NAME.exec(name)?.[1] ?? '';
 
 export interface BackupResult {
   name: string;
@@ -102,7 +104,7 @@ export const runBackup = async (opts: {
   const old = (await readdir(opts.backupDir, { withFileTypes: true }))
     .filter((e) => e.isDirectory() && NAME.test(e.name))
     .map((e) => e.name)
-    .sort()
+    .sort((a, b) => stampOf(a).localeCompare(stampOf(b)))
     .slice(0, -BACKUPS_KEPT);
   for (const dir of old) await rm(join(opts.backupDir, dir), { recursive: true, force: true });
 
