@@ -26,8 +26,8 @@ const ModeNotice: React.FC<Props> = ({ health }) => {
           Help). Nothing is downloaded here.
         </p>
         <p className="mt-2 text-xs text-slate-400">
-          Prefer one click and no installs? Run Download Commander in its Docker container: it adds a Run here button that downloads for
-          you. See the README.
+          Prefer one click and no installs? Run Housecast in its Docker container: it adds a Run here button that downloads for you. See the
+          README.
         </p>
       </div>
     );

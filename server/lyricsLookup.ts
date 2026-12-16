@@ -5,7 +5,7 @@ import { rankLyrics, type LyricsCandidate, type LyricsLookupResult } from '../li
 import { SIDECAR_MAX_BYTES } from '../lib/lyrics.ts';
 import { MAX_LYRICS_LENGTH } from '../lib/tags.ts';
 
-const USER_AGENT = 'Download Commander (lyrics lookup)';
+const USER_AGENT = 'Housecast (lyrics lookup)';
 const MAX_RESULTS = 6;
 
 interface Row {

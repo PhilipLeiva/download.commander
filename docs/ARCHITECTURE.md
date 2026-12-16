@@ -1,6 +1,6 @@
 # Architecture
 
-Download Commander is a React 19 + Vite 6 + Tailwind 4 single-page app that builds `yt-dlp` and `ffmpeg` command lines for the user to copy into a terminal. An optional small Node server (`server/`), shipped in the Docker image, can also run `yt-dlp` inside the container and stream the log back.
+Housecast is a React 19 + Vite 6 + Tailwind 4 single-page app that builds `yt-dlp` and `ffmpeg` command lines for the user to copy into a terminal. An optional small Node server (`server/`), shipped in the Docker image, can also run `yt-dlp` inside the container and stream the log back.
 
 ## Layout
 
@@ -147,13 +147,28 @@ playlist files -> ffmpeg (one per file, -re, to raw PCM) -> ffmpeg (one, MP3 128
 - **Kept:** the switches in `DATA_DIR/party.json`. Names, chat and requests are in memory and gone after a restart.
 - Tests: `tests/party.test.ts` (two-sided, with the fake yt-dlp), `tests/listener-page.test.ts`, `tests/stream.test.ts` (an approved request is played next).
 
+## Old names kept on purpose
+
+The app was called Download Commander until December 2026 (backlog #90, #107). These still carry the old name, because changing them would lose or orphan something:
+
+| Kept | Why |
+|---|---|
+| `dl-commander-*` browser storage keys | Settings, API key, history, notes, playlists and positions are stored under them |
+| `format: dl-commander-settings` | Settings files already exported must still import |
+| `dlc_session` cookie and the text it is derived from | Signed-in devices stay signed in |
+| `.dlc-edit-` prefix | Leftover temporary files are still recognised |
+| Extension id `send-to-download-commander@...` and its menu id | Firefox would treat a new id as a different add-on |
+| `dl-commander-backups\dl-commander-*` (weekly script) | Copy jobs outside the repo may match these names |
+| Checkout folder and Compose project name | Compose names the `data` volume after the folder; a new name starts with an empty volume |
+| GitHub repository address | Not renamed |
+
 ## Backup and restore
 
 There are two kinds of backup. Each keeps its **2 newest**, verifies every copied file by SHA-256 before keeping it (writing `manifest.sha256`), and prunes only after a good run.
 
 | | `scripts/backup.ps1` (weekly task) | "Back up now" (Settings tab, `server/backup.ts`) |
 |---|---|---|
-| Folder | `%USERPROFILE%\dl-commander-backups\dl-commander-<date>-<time>` | `BACKUP_DIR` (default `./backups`), `dl-commander-app-<date>-<time>` |
+| Folder | `%USERPROFILE%\dl-commander-backups\dl-commander-<date>-<time>` | `BACKUP_DIR` (default `./backups`), `housecast-app-<date>-<time>` |
 | Notes, job history, downloads | yes | yes |
 | `.env*` files (secrets) | yes | no |
 | Browser settings | no | yes (`settings.json`) |
@@ -164,7 +179,8 @@ powershell -ExecutionPolicy Bypass -File scripts\schedule-backup.ps1
 ```
 
 - Script options: `-Destination <folder>` (ideally another drive; refused inside the repo), `-Keep <n>`, `-SkipDownloads`. The container must exist, running or not. Each run adds `OK` or `FAILED` to `backup.log` in the destination; a failed run removes its `.partial` folder.
-- The task "Download Commander backup" runs Sundays at 12:00 while the user is signed in, and catches up after a missed time. Docker must be running. `-Day`, `-At` and `-Remove` change it; re-run it after moving the repo.
+- The task "Housecast backup" runs Sundays at 12:00 while the user is signed in, and catches up after a missed time. Docker must be running. `-Day`, `-At` and `-Remove` change it; re-run it after moving the repo.
+- Button backups made before the rename are called `dl-commander-app-*`; they still count towards the 2 kept, newest by date. The script's folders keep the old name.
 - Button: `POST /api/backup` `{ "settings": "<export JSON>" }`, signed-in only, one at a time, answers with a summary and never serves backup content. Shown when `BACKUP_DIR` is set (`health.backup`). On Linux the host folder must be writable by uid 1000. A very large downloads folder can outlast a proxy's request timeout (Cloudflare: 100 s); the backup still finishes.
 - Saved history (`history.json`) is in `/data`, so both include it. Not included in either: the browser-only history of a browser without the container, playback positions, `cookies/`.
 
@@ -196,7 +212,7 @@ Decisions and why:
 - **Pre-fill only.** Any website can link to a local app, so a link must never start a job.
 - **Fragment, not query.** It is not sent to the server, so it stays out of server and tunnel logs.
 - **Bookmark.** The same Help card always offers a bookmarklet from `bookmarkletFor(origin)` in `lib/incoming.ts`; it opens `<origin>/#url=<page>`. React refuses `javascript:` hrefs, so the link gets its `href` through a ref. The extension option still appears only in Firefox with the signed file.
-- **Install button.** `components/InstallExtension.tsx` (Help page) shows only in Firefox and only when `HEAD /send-to-download-commander.xpi` answers `application/x-xpinstall`. The signed file lives in `public/`; the server sends that type and answers 404, not the page, when it is missing. It is served without sign-in, like the rest of the page. Replace it after each signed version.
+- **Install button.** `components/InstallExtension.tsx` (Help page) shows only in Firefox and only when `HEAD /send-to-housecast.xpi` answers `application/x-xpinstall`. The signed file lives in `public/`; the server sends that type and answers 404, not the page, when it is missing. It is served without sign-in, like the rest of the page. Replace it after each signed version.
 - **A new tab each time.** Reusing an open one needs broader permissions.
 
 Gotchas: bump `version` in `manifest.json` for every signed build (Mozilla refuses a repeat), and keep `gecko.id` unchanged or Firefox treats it as a different add-on. The folder is excluded from the Docker image.

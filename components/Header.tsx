@@ -42,7 +42,7 @@ const Header: React.FC<HeaderProps> = ({ view, home, setView, hasConfirmedInstal
     <header className="mb-4 sm:mb-6 text-center md:text-left lg:flex lg:items-end lg:justify-between border-b border-slate-700/50 pb-4 sm:pb-8">
       <div>
         <h1 className="text-3xl sm:text-4xl sm:whitespace-nowrap font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">
-          Download Commander
+          Housecast
         </h1>
         <p className="mt-1 sm:mt-2 text-sm sm:text-base text-slate-400">
           A high-precision <span className="text-slate-300 font-mono">yt-dlp</span> command generator.

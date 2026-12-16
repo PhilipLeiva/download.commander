@@ -188,7 +188,7 @@ describe('export and import', () => {
   });
   it('rejects foreign files and sanitises bad values', () => {
     const s = loadSettings(store(), store(), 'linux');
-    expect(() => importSettings('{"a":1}', s)).toThrow(/not a Download Commander/);
+    expect(() => importSettings('{"a":1}', s)).toThrow(/not a Housecast/);
     expect(() => importSettings('nope', s)).toThrow();
     const bad = JSON.stringify({
       format: EXPORT_FORMAT,

@@ -31,6 +31,8 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Listener page: shows artist, album and release date, and a Lyrics button when the track has lyrics.
 - Help page: "Send pages here from your browser" offers a draggable bookmark (any desktop browser) beside the Firefox extension, with the pros and cons of each and a copy button for the bookmark code.
 ### Changed
+- The app is now called **Housecast** (it was Download Commander). Saved settings, history, notes, playlists and sign-ins carry over. The Docker image is now `housecast`; the checkout folder should keep its name, because Compose names the data volume after it.
+- The Firefox extension is now "Send to Housecast" (1.0.1). The install button looks for `public/send-to-housecast.xpi`, so it stays hidden until a newly signed file is there.
 - Live stream: the track title comes from the file's title tag (the file name when there is none); players that show stream info get "Artist - Title".
 - Run panel: when a download fails with "Video unavailable" or a sign-in error, it suggests using a signed-in `cookies.txt`.
 

@@ -65,7 +65,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
     const url = URL.createObjectURL(new Blob([exportText()], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'download-commander-settings.json';
+    a.download = 'housecast-settings.json';
     a.click();
     URL.revokeObjectURL(url);
     setShareMessage({ ok: true, text: 'Saved. The file has your options and paths, but not your API key or the current link.' });

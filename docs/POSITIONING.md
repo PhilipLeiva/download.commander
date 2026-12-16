@@ -4,7 +4,7 @@ This records a decision so it is not re-litigated from scratch. It is general ba
 
 ## Decision
 
-Download Commander is a **free, open-source command builder** that people run themselves. Three ways to use it:
+Housecast is a **free, open-source command builder** that people run themselves. Three ways to use it:
 
 1. **Static page** (the hosted demo, backlog #38, built with `npm run build:demo` and published as a private artifact; the owner decides who can see it): builds the command text only. Nothing is downloaded or stored by the host.
 2. **Local dev server** (`npm run dev`): the same, on the user's machine.

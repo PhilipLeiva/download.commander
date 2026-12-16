@@ -54,7 +54,7 @@ const HelpView: React.FC<HelpViewProps> = ({ container, os, onConfirmInstall }) 
 
       <div className="space-y-8">
         <section>
-          <h3 className="text-lg font-semibold text-slate-200 mb-3 border-b border-slate-700 pb-2">Two ways to use Download Commander</h3>
+          <h3 className="text-lg font-semibold text-slate-200 mb-3 border-b border-slate-700 pb-2">Two ways to use Housecast</h3>
           <div className="bg-slate-900/50 rounded-lg p-4 border border-slate-700/50 space-y-2 text-sm text-slate-300">
             <p>
               <span className="font-semibold">Command builder (this page alone):</span> you copy the command and run it in your own
