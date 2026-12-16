@@ -213,3 +213,127 @@ describe('listener page, songs and countdown', () => {
     expect(text('title')).toContain('The stream is off');
   });
 });
+
+describe('listener page, settings', () => {
+  const live = { live: true, name: 'Radio', title: 'Song', art: true, track: 3, listeners: 1 };
+  const gear = () => document.getElementById('settings-btn') as HTMLButtonElement;
+  const panel = () => document.getElementById('settings') as HTMLElement;
+  const box = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const tintTo = (r: number, g: number, b: number) => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: () => undefined,
+      getImageData: () => ({ data: Uint8ClampedArray.from(Array.from({ length: 576 }, () => [r, g, b, 255]).flat()) }),
+    } as never);
+    document.getElementById('art')!.dispatchEvent(new Event('load'));
+  };
+
+  it('opens from the button as a dialog, holds focus, and closes with Escape, the cross or the backdrop', async () => {
+    await open(live);
+    expect(panel().hidden).toBe(true);
+    expect(gear().getAttribute('aria-label')).toBe('Settings');
+    gear().focus();
+    gear().click();
+    expect(panel().hidden).toBe(false);
+    expect(gear().getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelector('[role=dialog]')!.getAttribute('aria-modal')).toBe('true');
+    expect(document.activeElement).toBe(document.getElementById('settings-close'));
+
+    // Tab stays inside: from the last control it wraps to the first
+    const items = [...panel().querySelectorAll<HTMLElement>('button, input')].filter((el) => !el.closest('[hidden]'));
+    items[items.length - 1].focus();
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    items[items.length - 1].dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(items[0]);
+
+    panel().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(panel().hidden).toBe(true);
+    expect(document.activeElement).toBe(gear()); // focus goes back to where it was
+    gear().click();
+    document.getElementById('settings-close')!.click();
+    expect(panel().hidden).toBe(true);
+    gear().click();
+    panel().click(); // the dark area around the card
+    expect(panel().hidden).toBe(true);
+    expect(document.body.classList.contains('modal')).toBe(false);
+  });
+
+  it('holds the keep-screen-on option, and says so when the browser cannot', async () => {
+    await open(live);
+    expect(panel().contains(document.getElementById('keep'))).toBe(true);
+    expect(document.getElementById('keep')!.hidden).toBe(true); // jsdom has no wake lock
+    expect(document.getElementById('keep-none')!.hidden).toBe(false);
+  });
+
+  it('turns the cover colours off and on, and remembers the choice', async () => {
+    await open(live);
+    expect(box('colours').checked).toBe(true);
+    tintTo(0, 0, 255);
+    expect(document.body.style.getPropertyValue('--c1')).toBe('hsl(240,45%,9%)');
+    box('colours').checked = false;
+    box('colours').dispatchEvent(new Event('change'));
+    expect(document.body.style.getPropertyValue('--c1')).toBe('');
+    expect(localStorage.getItem('pref-colours')).toBe('0');
+    tintTo(255, 0, 0); // a new song while they are off: still the plain look
+    expect(document.body.style.getPropertyValue('--c1')).toBe('');
+    box('colours').checked = true;
+    box('colours').dispatchEvent(new Event('change'));
+    expect(document.body.style.getPropertyValue('--c1')).toBe('hsl(0,45%,9%)'); // the newest cover, no new picture needed
+    vi.restoreAllMocks();
+
+    localStorage.setItem('pref-colours', '0');
+    await open(live);
+    expect(box('colours').checked).toBe(false);
+    tintTo(0, 0, 255);
+    expect(document.body.style.getPropertyValue('--c1')).toBe('');
+    vi.restoreAllMocks();
+  });
+
+  it('reduces motion on request, follows the phone by default, and lets the listener overrule it', async () => {
+    await open(live);
+    expect(box('calm').checked).toBe(false);
+    box('calm').checked = true;
+    box('calm').dispatchEvent(new Event('change'));
+    expect(document.body.classList.contains('calm')).toBe(true);
+    expect(localStorage.getItem('pref-calm')).toBe('1');
+    box('calm').checked = false;
+    box('calm').dispatchEvent(new Event('change'));
+    expect(document.body.classList.contains('calm')).toBe(false);
+
+    // a phone set to reduce motion starts calm; choosing motion adds the class that switches the style rule off
+    localStorage.clear();
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener: () => undefined }));
+    await open(live);
+    expect(box('calm').checked).toBe(true);
+    box('calm').checked = false;
+    box('calm').dispatchEvent(new Event('change'));
+    expect(document.body.classList.contains('motion')).toBe(true);
+    expect(localStorage.getItem('pref-calm')).toBe('0');
+  });
+
+  it('forgets the nickname and every setting on this device, and says what to do next', async () => {
+    for (const [k, v] of Object.entries({
+      keepAwake: '1',
+      nick: 'Sam',
+      'pref-colours': '0',
+      'pref-calm': '1',
+      listenerKey: 'a'.repeat(32),
+      other: 'x',
+    }))
+      localStorage.setItem(k, v);
+    await open(live);
+    expect(box('colours').checked).toBe(false);
+    document.getElementById('forget')!.click();
+    expect(['keepAwake', 'nick', 'pref-colours', 'pref-calm', 'listenerKey'].map((k) => localStorage.getItem(k))).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(localStorage.getItem('other')).toBe('x'); // only this page's own keys
+    expect(box('colours').checked).toBe(true);
+    expect(box('calm').checked).toBe(false);
+    expect(text('forgot')).toMatch(/forgotten your nickname and settings/);
+  });
+});

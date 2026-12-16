@@ -87,9 +87,34 @@ footer a{color:inherit}
 .fl{position:absolute;bottom:-10px;display:flex;flex-direction:column;align-items:center;font-size:34px;line-height:1;animation:rise 3s ease-out forwards}
 .fl small{margin-top:3px;padding:1px 8px;border-radius:99px;background:#0006;font-size:11px;color:#fff}
 @keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}10%{opacity:1;transform:translateY(-40px) scale(1)}100%{transform:translateY(-72vh) translateX(var(--dx,0)) scale(1.1);opacity:0}}
+#settings-btn{position:fixed;top:12px;right:12px;z-index:5;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid #ffffff22;border-radius:50%;background:#ffffff14;color:#e9e5ff;cursor:pointer;transition:background .2s,transform .12s}
+#settings-btn:hover{background:#ffffff26}
+#settings-btn:active{transform:scale(.92)}
+#settings-btn:focus-visible,#settings button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#settings-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#settings-btn svg circle{fill:var(--c1,#1b1033)}
+.modal{overflow:hidden}
+#settings{position:fixed;inset:0;z-index:20;display:grid;align-items:end;justify-items:center;background:#000a}
+#settings[hidden]{display:none}
+.sheet{width:100%;max-width:420px;max-height:88vh;overflow:auto;padding:18px 20px 26px;border:1px solid #ffffff22;border-radius:20px 20px 0 0;background:linear-gradient(160deg,var(--c2,#2a1458),var(--c1,#1b1033));box-shadow:0 -10px 50px #0008;text-align:left;animation:sheet .22s ease-out}
+@media (min-width:600px){#settings{align-items:center}.sheet{border-radius:20px;box-shadow:0 20px 60px #0008}}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.sheet h2{margin:0;font-size:20px}
+.sheet h3{margin:18px 0 4px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--t2,#a78bfa)}
+#settings-close{width:36px;height:36px;border:0;border-radius:50%;background:#ffffff14;color:#e9e5ff;font-size:16px;cursor:pointer}
+#settings-close:hover{background:#ffffff26}
+.opt{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid #ffffff14;font-size:14px;cursor:pointer}
+.opt input{margin-top:3px;accent-color:#a855f7}
+.opt small{display:block;color:var(--t1,#c4b5fd);font-size:12px}
+.sheet .keep{justify-content:flex-start;margin:0}
+.hint{margin:6px 0 0;font-size:13px;color:var(--t1,#c4b5fd)}
+#forget{margin-top:8px;padding:8px 16px;border:1px solid #ffffff33;border-radius:99px;background:#ffffff14;color:#e9e5ff;font:inherit;font-size:13px;cursor:pointer}
+#forget:hover{background:#ffffff24}
+.calm *{animation:none!important;transition:none!important}
+@keyframes sheet{from{transform:translateY(24px);opacity:0}}
 @keyframes eq{0%,100%{height:6px}50%{height:28px}}
 @keyframes pulse{50%{opacity:.35}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){body:not(.motion) *{animation:none!important;transition:none!important}}
 `;
 
 const SCRIPT = `
@@ -107,9 +132,13 @@ art.addEventListener('load', () => tintFrom(art));
 // text colours, kept dark and light enough to read. Set through the style object, which the CSP allows. Art with no
 // colour in it, or an image that cannot be read, puts the default purple back.
 const TINT = { c1: '--c1', c2: '--c2', c3: '--c3', t1: '--t1', t2: '--t2' };
+// Settings can turn the colours off; the last hue is kept so turning them back on needs no new picture.
+let colours = (() => { try { return localStorage.getItem('pref-colours') !== '0'; } catch { return true; } })();
+let lastHue = null;
 const tint = (hue) => {
+  lastHue = hue;
   const style = document.body.style;
-  const v = hue === null ? null : { c1: 'hsl(' + hue + ',45%,9%)', c2: 'hsl(' + hue + ',45%,15%)', c3: 'hsl(' + hue + ',50%,22%)', t1: 'hsl(' + hue + ',90%,82%)', t2: 'hsl(' + hue + ',80%,74%)' };
+  const v = hue === null || !colours ? null : { c1: 'hsl(' + hue + ',45%,9%)', c2: 'hsl(' + hue + ',45%,15%)', c3: 'hsl(' + hue + ',50%,22%)', t1: 'hsl(' + hue + ',90%,82%)', t2: 'hsl(' + hue + ',80%,74%)' };
   for (const [k, name] of Object.entries(TINT)) { if (v) style.setProperty(name, v[k]); else style.removeProperty(name); }
 };
 const tintFrom = (img) => {
@@ -467,6 +496,65 @@ const join = () => {
   source.addEventListener('error', () => { buttons.forEach((b) => { b.disabled = true; }); if (source.readyState === 2) { $('party').hidden = true; setTimeout(join, 15000); } });
 };
 if (window.EventSource) join();
+
+// ---- settings: options kept on this device only ----
+const panel = $('settings'), gear = $('settings-btn');
+const SAVED = ['keepAwake', 'nick', 'pref-colours', 'pref-calm', 'listenerKey'];
+let returnTo = null;
+const openSettings = () => {
+  returnTo = document.activeElement;
+  panel.hidden = false;
+  document.body.classList.add('modal');
+  gear.setAttribute('aria-expanded', 'true');
+  $('settings-close').focus();
+};
+const closeSettings = () => {
+  panel.hidden = true;
+  document.body.classList.remove('modal');
+  gear.setAttribute('aria-expanded', 'false');
+  (returnTo || gear).focus();
+};
+gear.addEventListener('click', () => (panel.hidden ? openSettings() : closeSettings()));
+$('settings-close').addEventListener('click', closeSettings);
+panel.addEventListener('click', (e) => { if (e.target === panel) closeSettings(); });
+panel.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') return closeSettings();
+  if (e.key !== 'Tab') return;
+  const items = [...panel.querySelectorAll('button, input')].filter((el) => !el.disabled && !el.closest('[hidden]'));
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+$('keep-none').hidden = Boolean(navigator.wakeLock);
+
+const coloursBox = $('colours');
+coloursBox.checked = colours;
+coloursBox.addEventListener('change', () => {
+  colours = coloursBox.checked;
+  store.set('pref-colours', colours ? '1' : '0');
+  tint(lastHue);
+});
+// Reduce motion follows the phone's own setting until the listener chooses.
+const systemCalm = Boolean(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const calmBox = $('calm');
+const setCalm = (on) => {
+  document.body.classList.toggle('calm', on);
+  document.body.classList.toggle('motion', !on && systemCalm);
+  calmBox.checked = on;
+};
+setCalm(store.get('pref-calm') ? store.get('pref-calm') === '1' : systemCalm);
+calmBox.addEventListener('change', () => { store.set('pref-calm', calmBox.checked ? '1' : '0'); setCalm(calmBox.checked); });
+
+$('forget').addEventListener('click', () => {
+  try { SAVED.forEach((k) => localStorage.removeItem(k)); } catch { /* private mode */ }
+  $('nick').value = '';
+  if ($('awake').checked) { $('awake').checked = false; awake = false; unwake(); }
+  colours = true;
+  coloursBox.checked = true;
+  tint(lastHue);
+  setCalm(systemCalm);
+  text('forgot', 'Done. This device has forgotten your nickname and settings. Reload the page to start fresh.');
+});
 `;
 
 const hash = (s: string) => `'sha256-${createHash('sha256').update(s).digest('base64')}'`;
@@ -517,7 +605,6 @@ export const LISTENER_PAGE = `<!doctype html>
   <div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   <p id="msg" role="status" aria-live="polite"></p>
   <div id="react" class="react" role="group" aria-label="Reactions"></div>
-  <label id="keep" class="keep" hidden><input id="awake" type="checkbox"> Keep screen on</label>
   <label class="vol">Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="1"></label>
   <audio id="audio" preload="none"></audio>
   <section id="up-next" class="songs" aria-label="Up next" hidden><h2>Up next</h2><ol></ol></section>
@@ -543,6 +630,24 @@ export const LISTENER_PAGE = `<!doctype html>
   <footer>Plays in this page. No app or player needed.</footer>
 </main>
 <div id="floaters" aria-hidden="true"></div>
+<button id="settings-btn" type="button" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+</button>
+<div id="settings" hidden>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="sheet-head"><h2 id="settings-title">Settings</h2><button id="settings-close" type="button" aria-label="Close settings">&#x2715;</button></div>
+    <p class="hint">These stay on this device. Nothing here is sent to anyone.</p>
+    <h3>Listening</h3>
+    <label id="keep" class="opt keep" hidden><input id="awake" type="checkbox"><span>Keep screen on<small>While you are listening, so the page is not put to sleep.</small></span></label>
+    <p id="keep-none" class="hint" hidden>Keeping the screen on is not available in this browser.</p>
+    <h3>Look</h3>
+    <label class="opt"><input id="colours" type="checkbox"><span>Colours from the cover<small>The page takes its colours from the picture of the song.</small></span></label>
+    <label class="opt"><input id="calm" type="checkbox"><span>Reduce motion<small>Less moving: no bouncing bars, floating emoji or slides. Follows your phone until you choose.</small></span></label>
+    <h3>This device</h3>
+    <button id="forget" type="button">Forget my nickname and settings</button>
+    <p id="forgot" class="hint" role="status"></p>
+  </section>
+</div>
 <script>${SCRIPT}</script>
 </body>
 </html>
