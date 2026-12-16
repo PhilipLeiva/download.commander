@@ -25,7 +25,7 @@ Exposure follows who makes the copy and who distributes the downloading code. A 
 
 ## Live stream of your own playlists
 
-Decided 2026-12-14 by the owner: the container can broadcast a playlist to people who have a secret link, including over the internet. It does not let listeners choose, browse or save files, and it is not a download service. It does send audio to others, which can need a licence: the user is the broadcaster and is told so in the app and README. Do not add public listing or directory announcement without new advice.
+Decided 2026-12-14 by the owner: the container can broadcast a playlist to people who have a secret link, including over the internet. It does not let listeners choose, browse or save files, and it is not a download service. It does send audio to others, which can need a licence: the user is the broadcaster and is told so in the app and README. Listeners can suggest a song (2026-12-15), but nothing is downloaded or played unless the host approves it, and the file stays with the host. Do not add public listing or directory announcement without new advice.
 
 ## Options considered
 

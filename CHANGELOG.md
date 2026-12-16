@@ -8,10 +8,12 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Runs that use cookies.txt no longer end in a Python traceback ("Read-only file system"): each run uses a temporary copy of the file.
 
 ### Added
-- Listener page: emoji reactions that float up on everyone's screen, an optional nickname, and a "who is here" line (also for people waiting for the stream to start).
+- Listener page: emoji reactions that float up on everyone's screen.
 - Lyrics next to a track: a same-named `.lrc` file (or captions for audio) shows in the Lyrics tab with the current line highlighted; click a line to jump there, or save the words into the file.
 - Lyrics saved by iTunes and other taggers with a language code are now shown, and editing them replaces them rather than adding a duplicate.
 - Listener page: the background and soft text take their colour from the cover art of the track on now.
+- Listener page: choose a nickname, see who is here, chat with everyone, and request a song by title or link (also while waiting for the stream to start).
+- Party tab: see who has the listen page open, chat as Host, remove messages, and approve or decline song requests; an approved song is downloaded into the playlist and plays next. Chat and requests can each be turned off.
 - Listener page: a generic link preview ("Live Radio") for group chats, with no track details.
 - Listener page: play and pause from the phone's lock screen, picks the stream back up when you return to the page, and an optional "Keep screen on" while listening.
 - Listener page: shows artist, album and release date, and a Lyrics button when the track has lyrics.
