@@ -91,12 +91,22 @@ export const imageType = (b: Buffer): string | undefined => {
   return undefined;
 };
 
+/**
+ * iTunes and most taggers store mp3 lyrics with a language ("lyrics-eng"), and Vorbis files sometimes use "unsyncedlyrics".
+ * Returns every such key present, the one shown first.
+ */
+const LYRICS_KEY = /^(lyrics(-[a-z0-9]{2,3})?|unsyncedlyrics)$/;
+export const lyricsKeys = (all: Record<string, string>): string[] =>
+  Object.keys(all)
+    .filter((k) => LYRICS_KEY.test(k) && all[k].trim())
+    .sort((a, b) => Number(b === 'lyrics') - Number(a === 'lyrics'));
+
 export const readInfo = async (tools: Tools, file: string): Promise<MediaInfo> => {
   const p = await probe(tools, file);
   const all = allTags(p);
   const tags: Tags = {};
   for (const { key } of TAG_FIELDS) {
-    const value = all[key] ?? (key === 'album_artist' ? all.albumartist : undefined);
+    const value = key === 'lyrics' ? all[lyricsKeys(all)[0]] : (all[key] ?? (key === 'album_artist' ? all.albumartist : undefined));
     if (value) tags[key] = value;
   }
   return { tags, hasArtwork: Boolean(pictureStream(p) || all.metadata_block_picture) };
@@ -183,13 +193,27 @@ const oggArgs = async (tools: Tools, file: string, before: Probe, changes: Tags,
     const type = imageType(image);
     if (type) tags.metadata_block_picture = pictureBlock(type, image);
   }
-  Object.assign(tags, changes);
+  Object.assign(tags, fileChanges(before, changes));
   const escape = (s: string) => s.replace(/[=;#\\\n]/g, '\\$&');
   const lines = Object.entries(tags)
     .filter(([, v]) => v !== '')
     .map(([k, v]) => `${escape(k)}=${escape(v)}`);
   await writeFile(metaFile, [';FFMETADATA1', ...lines, ''].join('\n'));
   return ['-f', 'ffmetadata', '-i', metaFile, '-map', '0:a', '-c', 'copy', '-map_metadata', '-1', '-map_metadata:s:a:0', '1:g'];
+};
+
+/**
+ * New lyrics replace the frame the file already has (such as "lyrics-eng") instead of adding a second one beside it, and any
+ * other language's copy is removed so that what was saved is what is shown.
+ */
+export const fileChanges = (before: Probe, changes: Tags): Record<string, string> => {
+  const { lyrics, ...rest } = changes;
+  const out: Record<string, string> = { ...rest };
+  if (lyrics === undefined) return out;
+  const existing = lyricsKeys(allTags(before));
+  for (const key of existing) out[key] = key === existing[0] ? lyrics : '';
+  if (existing.length === 0) out.lyrics = lyrics;
+  return out;
 };
 
 /**
@@ -208,7 +232,7 @@ export const writeTags = async (tools: Tools, file: string, changes: Tags): Prom
       args = await oggArgs(tools, file, before, changes, metaFile);
     } else {
       args = ['-map', '0', '-c', 'copy', '-map_metadata', '0'];
-      for (const [key, value] of Object.entries(changes)) args.push('-metadata', `${key}=${value}`);
+      for (const [key, value] of Object.entries(fileChanges(before, changes))) args.push('-metadata', `${key}=${value}`);
       if (ext === '.mp3') args.push('-id3v2_version', '3');
     }
     await run(tools.ffmpeg, ['-v', 'error', ...LOCAL_ONLY, '-i', file, ...args, tmp], 5 * 60_000).catch(() => {

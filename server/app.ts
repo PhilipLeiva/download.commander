@@ -16,10 +16,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { readdir, realpath, stat } from 'node:fs/promises';
-import { basename, extname, join, normalize, relative, resolve, sep } from 'node:path';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { basename, dirname, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { runBackup } from './backup.ts';
 import { argValues, buildYtDlpArgs } from '../lib/args.ts';
+import { SIDECAR_EXTENSIONS, SIDECAR_MAX_BYTES, type Sidecar } from '../lib/lyrics.ts';
 import { mediaType } from '../lib/media.ts';
 import { NOTES_MAX_CHARS, type Notes } from '../lib/notes.ts';
 import { parsePlaylists, PLAYLISTS_MAX_CHARS, type Playlists } from '../lib/playlists.ts';
@@ -685,6 +686,31 @@ export const createApp = (cfg: ServerConfig): App => {
     }
   };
 
+  // ---- lyrics beside the file ----
+
+  /** GET /api/lyrics?path=: the .lrc (or else .srt/.vtt) that sits beside a media file and shares its name. */
+  const handleSidecar = async (res: ServerResponse, rel: string) => {
+    if (!mediaType(rel)) return send(res, 415, { error: 'Not a playable media file' });
+    const found = await resolveInside(rel);
+    if (!found) return send(res, 404, { error: 'Not found' });
+    const stem = basename(rel, extname(rel));
+    const order = (name: string) =>
+      SIDECAR_EXTENSIONS.indexOf(extname(name).toLowerCase() as '.lrc') +
+      (name.startsWith(`${stem}.`) && name.slice(stem.length + 1).includes('.') ? 10 : 0);
+    const names = (await readdir(dirname(found.real)).catch(() => []))
+      .filter((n) => n.startsWith(`${stem}.`) && SIDECAR_EXTENSIONS.includes(extname(n).toLowerCase() as '.lrc'))
+      .sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+    for (const name of names) {
+      // Through the same check as every other file, so a link pointing outside the downloads folder is never followed.
+      const side = await resolveInside(join(dirname(rel), name));
+      if (!side || side.size > SIDECAR_MAX_BYTES) continue;
+      const kind = extname(name).toLowerCase() === '.lrc' ? 'lrc' : 'captions';
+      const body: Sidecar = { kind, name, text: (await readFile(side.real, 'utf8')).replaceAll('\0', '') };
+      return send(res, 200, body);
+    }
+    return send(res, 404, { error: 'No lyrics file' });
+  };
+
   // ---- tag lookup ----
   const lookups: number[] = [];
 
@@ -790,6 +816,9 @@ export const createApp = (cfg: ServerConfig): App => {
     if (path === '/api/playlists' && (method === 'GET' || method === 'POST')) return await handlePlaylists(req, res);
     if (path === '/api/stream' && (method === 'GET' || method === 'POST')) return await handleStream(req, res);
     if (path === '/api/backup' && method === 'POST') return await handleBackup(req, res);
+    if (path === '/api/lyrics' && method === 'GET') {
+      return await handleSidecar(res, new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '');
+    }
     if (path === '/api/lookup' && method === 'POST') return await handleLookup(req, res);
     if (path === '/api/jobs' && method === 'GET') return send(res, 200, [...jobs.values()].map(summary).reverse());
     if (path === '/api/jobs' && method === 'POST') {

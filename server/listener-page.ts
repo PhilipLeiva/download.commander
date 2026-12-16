@@ -5,21 +5,21 @@ import { createHash } from 'node:crypto';
 
 const STYLE = `
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e9e5ff;background:linear-gradient(135deg,#1b1033,#2a1458 55%,#4c1d95)}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e9e5ff;background:linear-gradient(135deg,var(--c1,#1b1033),var(--c2,#2a1458) 55%,var(--c3,#4c1d95))}
 main{width:100%;max-width:420px;text-align:center}
-.badge{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:99px;background:#ffffff14;font-size:13px;color:#c4b5fd}
+.badge{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:99px;background:#ffffff14;font-size:13px;color:var(--t1,#c4b5fd)}
 .dot{width:8px;height:8px;border-radius:50%;background:#64748b}
 .on .dot{background:#f87171;animation:pulse 1.6s ease-in-out infinite}
 #art{display:block;width:min(260px,70vw);aspect-ratio:1;object-fit:cover;margin:20px auto 0;border-radius:16px;box-shadow:0 10px 40px #0008}
 #art[hidden]{display:none}
-#sub{margin:0;font-size:14px;color:#a78bfa}
+#sub{margin:0;font-size:14px;color:var(--t2,#a78bfa)}
 h1{margin:20px 0 4px;font-size:28px;overflow-wrap:anywhere}
-#meta{min-height:1.2em;margin:-22px 0 20px;font-size:13px;color:#a78bfa;overflow-wrap:anywhere}
+#meta{min-height:1.2em;margin:-22px 0 20px;font-size:13px;color:var(--t2,#a78bfa);overflow-wrap:anywhere}
 #lyrics-btn{margin:-8px 0 20px;padding:6px 16px;border:1px solid #ffffff33;border-radius:99px;background:#ffffff14;color:#e9e5ff;font:inherit;font-size:13px;cursor:pointer}
 #lyrics-btn:hover{background:#ffffff24}
 #lyrics-btn[hidden],#lyrics[hidden]{display:none}
 #lyrics{max-height:40vh;overflow:auto;margin:0 0 20px;padding:14px 16px;border-radius:12px;background:#00000040;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;line-height:1.6;color:#ddd6fe}
-#title{min-height:1.4em;margin:0 0 28px;color:#c4b5fd;overflow-wrap:anywhere}
+#title{min-height:1.4em;margin:0 0 28px;color:var(--t1,#c4b5fd);overflow-wrap:anywhere}
 #play{width:112px;height:112px;border:0;border-radius:50%;cursor:pointer;color:#fff;background:linear-gradient(135deg,#a855f7,#6366f1);box-shadow:0 10px 40px #7c3aed66;transition:transform .15s,box-shadow .2s}
 #play:hover{transform:scale(1.05)}
 #play:active{transform:scale(.96)}
@@ -28,19 +28,19 @@ h1{margin:20px 0 4px;font-size:28px;overflow-wrap:anywhere}
 #pause,.playing #go{display:none}
 .playing #pause{display:inline}
 .bars{display:flex;justify-content:center;align-items:flex-end;gap:4px;height:28px;margin:24px 0 8px}
-.bars i{width:5px;height:6px;border-radius:3px;background:#c4b5fd;opacity:.4}
+.bars i{width:5px;height:6px;border-radius:3px;background:var(--t1,#c4b5fd);opacity:.4}
 .hearing .bars i{opacity:1;animation:eq 1s ease-in-out infinite}
 .bars i:nth-child(2){animation-delay:-.3s}.bars i:nth-child(3){animation-delay:-.6s}.bars i:nth-child(4){animation-delay:-.15s}.bars i:nth-child(5){animation-delay:-.45s}
-#time{display:flex;align-items:center;gap:10px;margin:0 auto 20px;max-width:300px;font-size:13px;font-variant-numeric:tabular-nums;color:#c4b5fd}
+#time{display:flex;align-items:center;gap:10px;margin:0 auto 20px;max-width:300px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--t1,#c4b5fd)}
 #time[hidden]{display:none}
 #bar{flex:1;height:6px;accent-color:#a855f7}
 #msg{min-height:1.4em;margin:0;font-size:14px;color:#ddd6fe}
-.vol{display:flex;align-items:center;gap:10px;margin:20px auto 0;max-width:260px;font-size:13px;color:#c4b5fd}
-.keep{display:flex;justify-content:center;align-items:center;gap:8px;margin:16px 0 0;font-size:13px;color:#c4b5fd;cursor:pointer}
+.vol{display:flex;align-items:center;gap:10px;margin:20px auto 0;max-width:260px;font-size:13px;color:var(--t1,#c4b5fd)}
+.keep{display:flex;justify-content:center;align-items:center;gap:8px;margin:16px 0 0;font-size:13px;color:var(--t1,#c4b5fd);cursor:pointer}
 .keep[hidden]{display:none}
 .keep input{accent-color:#a855f7}
 .vol input{flex:1;accent-color:#a855f7}
-footer{margin-top:32px;font-size:12px;color:#a78bfa}
+footer{margin-top:32px;font-size:12px;color:var(--t2,#a78bfa)}
 footer a{color:inherit}
 @keyframes eq{0%,100%{height:6px}50%{height:28px}}
 @keyframes pulse{50%{opacity:.35}}
@@ -53,7 +53,38 @@ const $ = (id) => document.getElementById(id);
 const audio = $('audio'), play = $('play'), root = document.body, art = $('art');
 let live = false, wanted = false, hearing = false, shown = '', tries = 0, timer = 0, stall = 0;
 let clock = { elapsed: 0, length: 0, at: 0 };
-art.addEventListener('error', () => { art.hidden = true; });
+art.addEventListener('error', () => { art.hidden = true; tint(null); });
+art.addEventListener('load', () => tintFrom(art));
+
+// Colours from the cover art: the dominant hue of the picture (grey pixels ignored) sets the background and the soft
+// text colours, kept dark and light enough to read. Set through the style object, which the CSP allows. Art with no
+// colour in it, or an image that cannot be read, puts the default purple back.
+const TINT = { c1: '--c1', c2: '--c2', c3: '--c3', t1: '--t1', t2: '--t2' };
+const tint = (hue) => {
+  const style = document.body.style;
+  const v = hue === null ? null : { c1: 'hsl(' + hue + ',45%,9%)', c2: 'hsl(' + hue + ',45%,15%)', c3: 'hsl(' + hue + ',50%,22%)', t1: 'hsl(' + hue + ',90%,82%)', t2: 'hsl(' + hue + ',80%,74%)' };
+  for (const [k, name] of Object.entries(TINT)) { if (v) style.setProperty(name, v[k]); else style.removeProperty(name); }
+};
+const tintFrom = (img) => {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 24;
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, 24, 24);
+    const px = g.getImageData(0, 0, 24, 24).data;
+    let x = 0, y = 0, weight = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i] / 255, gr = px[i + 1] / 255, b = px[i + 2] / 255;
+      const hi = Math.max(r, gr, b), chroma = hi - Math.min(r, gr, b);
+      if (chroma < 0.08 || hi < 0.15) continue;
+      const sector = hi === r ? ((gr - b) / chroma) % 6 : hi === gr ? (b - r) / chroma + 2 : (r - gr) / chroma + 4;
+      const w = chroma * hi, angle = sector * Math.PI / 3;
+      x += Math.cos(angle) * w; y += Math.sin(angle) * w; weight += w;
+    }
+    if (weight < 15) return tint(null);
+    tint(Math.round((Math.atan2(y, x) * 180 / Math.PI + 360) % 360));
+  } catch { tint(null); }
+};
 
 let trackId = '', hasLyrics = false, lyricsOpen = false, lyricsFor = '';
 const shownDate = (d) => {
@@ -206,7 +237,7 @@ const refresh = async () => {
     if (key !== shown) {
       shown = key;
       if (key) art.src = base + '.art?t=' + encodeURIComponent(key);
-      else art.removeAttribute('src');
+      else { art.removeAttribute('src'); tint(null); }
       art.hidden = !key;
     }
     const line = [s.artist, s.album, shownDate(s.date)].filter(Boolean).join(' \u00b7 ');

@@ -69,6 +69,32 @@ describe('listener page script', () => {
     expect(text('status')).toBe('Off air');
   });
 
+  it('tints the page from the cover art and goes back to the default for grey or unreadable art', async () => {
+    await open({ live: true, name: 'Radio', title: 'Song', art: true, track: 7, listeners: 1 });
+    const art = document.getElementById('art') as HTMLImageElement;
+    const fake = (rgba: number[]) =>
+      vi
+        .spyOn(HTMLCanvasElement.prototype, 'getContext')
+        .mockReturnValue({ drawImage: () => undefined, getImageData: () => ({ data: Uint8ClampedArray.from(rgba) }) } as never);
+    const fill = (r: number, g: number, b: number) => Array.from({ length: 576 }, () => [r, g, b, 255]).flat();
+
+    fake(fill(0, 0, 255)); // blue: hue 240
+    art.dispatchEvent(new Event('load'));
+    expect(document.body.style.getPropertyValue('--c1')).toBe('hsl(240,45%,9%)');
+    expect(document.body.style.getPropertyValue('--t1')).toContain('hsl(240,');
+
+    fake(fill(128, 128, 128)); // grey: no colour to take
+    art.dispatchEvent(new Event('load'));
+    expect(document.body.style.getPropertyValue('--c1')).toBe('');
+
+    fake(fill(255, 0, 0));
+    art.dispatchEvent(new Event('load'));
+    expect(document.body.style.getPropertyValue('--c1')).toBe('hsl(0,45%,9%)');
+    art.dispatchEvent(new Event('error')); // art that fails to load puts the default back
+    expect(document.body.style.getPropertyValue('--c1')).toBe('');
+    vi.restoreAllMocks();
+  });
+
   it('offers keep-screen-on only where the phone supports it, and holds a wake lock while listening', async () => {
     const live = { live: true, name: 'Radio', title: 'Song', track: 1, listeners: 1 };
     await open(live);
