@@ -25,6 +25,16 @@ afterEach(() => {
   localStorage.clear();
 });
 
+describe('listener page link preview', () => {
+  it('carries a generic preview and no track data, image or address', () => {
+    const head = /<head>([\s\S]*?)<\/head>/.exec(LISTENER_PAGE)![1];
+    expect(head).toContain('<meta property="og:title" content="Live Radio">');
+    expect(head).toContain('<meta property="og:description"');
+    expect(head).not.toMatch(/og:(image|url)/);
+    expect(head).not.toMatch(/\/listen\//);
+  });
+});
+
 describe('listener page script', () => {
   it('shows artist, album, date, time and a lyrics button that opens the lyrics', async () => {
     await open({

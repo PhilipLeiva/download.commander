@@ -8,6 +8,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Runs that use cookies.txt no longer end in a Python traceback ("Read-only file system"): each run uses a temporary copy of the file.
 
 ### Added
+- Listener page: a generic link preview ("Live Radio") for group chats, with no track details.
 - Listener page: play and pause from the phone's lock screen, picks the stream back up when you return to the page, and an optional "Keep screen on" while listening.
 - Listener page: shows artist, album and release date, and a Lyrics button when the track has lyrics.
 - Help page: "Send pages here from your browser" offers a draggable bookmark (any desktop browser) beside the Firefox extension, with the pros and cons of each and a copy button for the bookmark code.
