@@ -5,6 +5,9 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ## [Unreleased]
 
 ### Fixed
+- Live stream: it no longer ends when Icecast or the encoder fails for a moment. It starts again by itself and listeners stay connected, usually without hearing it. A file that hangs is skipped instead of leaving listeners cut off.
+- Listener page: waiting listeners hear the music about a second after the host goes live (it took up to 6), the title changes at once, and the page reconnects by itself after a change of network, a failed status check or a silent stop.
+- Downloads and conversions run at a lower priority, so they do not disturb the live stream.
 - Live stream: music was sent slightly slower than it plays (about 6% on Docker Desktop, plus a moment per track), so every listener's player ran dry after a minute or so. It now keeps to the clock, and listeners have 8 seconds in hand instead of 4. A skip is heard that much later.
 - Listener page: High starts in under a second instead of almost five; the automatic reconnect after the music stops can no longer be cancelled by accident; listeners stay on when the host starts another playlist; the title changes when the song is heard; "Forget my nickname" now really forgets the nickname.
 - Listener page: tapping a reaction twice quickly no longer zooms the page on iPhone (`touch-action: manipulation`; pinch zoom still works).
