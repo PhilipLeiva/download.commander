@@ -498,7 +498,7 @@ const tick = () => {
 setInterval(tick, 500);
 
 // One look at a time, each with a limit: on a dying connection they would pile up. Asked for again meanwhile: one more.
-let looking = false, lookAgain = false, misses = 0;
+let looking = false, lookAgain = false, misses = 0, run = '';
 const refresh = async () => {
   if (looking) { lookAgain = true; return; }
   looking = true;
@@ -507,6 +507,8 @@ const refresh = async () => {
     const r = await fetch(base + '.json', { cache: 'no-store', signal: abort.signal });
     if (!r.ok) throw new Error();
     const s = await r.json();
+    const restarted = Boolean(run && s.run && run !== s.run), back = misses > 0 || restarted;
+    run = s.run || '';
     misses = 0;
     const was = live;
     live = Boolean(s.live);
@@ -539,6 +541,10 @@ const refresh = async () => {
     text('title', live ? s.title : offAir());
     text('status', live ? (s.listeners === 1 ? '1 listening' : s.listeners + ' listening') : 'Off air');
     if (!live && was && wanted) { detach(); tries = 0; text('msg', 'The stream stopped. Waiting for it to start again...'); }
+    // The server is back after it could not be reached: no need to sit out the rest of a long wait.
+    if (back && live && wanted && timer) { clearTimeout(timer); timer = 0; tries = 0; }
+    // After a crash the browser may not notice that the old connection is dead: connect anew when the music runs out.
+    if (restarted && live && wanted && audio.getAttribute('src')) { if (stall) { tries = 0; retry(); } else movedAt = performance.now(); }
     if (live && wanted && !hearing && !timer && !audio.getAttribute('src')) connect();
     raise(newTrack);
     if (navigator.mediaSession && lastTrack !== (live ? s.track + ':' + Boolean(s.art) : '')) {

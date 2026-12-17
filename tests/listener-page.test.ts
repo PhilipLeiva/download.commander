@@ -517,6 +517,47 @@ describe('listener page, quality', () => {
     expect(playing()).toBe('.mp3');
   });
 
+  it('connects anew when the app was restarted and the old connection hangs', async () => {
+    await listen();
+    const restart = (run: string) =>
+      vi
+        .mocked(fetch)
+        .mockImplementation(
+          async () => new Response(JSON.stringify({ live: true, run, name: 'Radio', title: 'Song', track, listeners: 1 })),
+        );
+    const plays = () => vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length;
+    restart('a');
+    await pass(5000);
+    const before = plays();
+    restart('b');
+    await pass(5000);
+    expect(plays()).toBe(before); // what is in hand plays on
+    hear('waiting');
+    await pass(300);
+    expect(plays()).toBe(before + 1);
+    hear('waiting'); // silent already when the page learns of it
+    restart('c');
+    await pass(5000);
+    await pass(300);
+    expect(plays()).toBe(before + 2);
+  });
+
+  it('does not sit out a long wait once the server is back', async () => {
+    await listen();
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockRejectedValue(new Error('restarting'));
+    hear('waiting');
+    for (let i = 0; i < 5; i++) {
+      hear('error'); // refused again and again: the waits get longer
+      await pass(2000);
+    }
+    vi.mocked(fetch).mockImplementation(answer);
+    hear('error');
+    expect(audio().getAttribute('src')).toBeNull();
+    await pass(5000);
+    expect(playing()).toBe('.mp3');
+  });
+
   it('goes up at a new track after a calm spell if there is room, and waits longer after a try that failed', async () => {
     await listen();
     const sink = async () => {
