@@ -23,7 +23,7 @@ import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { isTimed, parseLrc, SIDECAR_EXTENSIONS, SIDECAR_MAX_BYTES, type Sidecar } from '../lib/lyrics.ts';
 import { applyOp, parseHistory, parseOp, type HistoryEntry } from '../lib/history.ts';
 import { isVideo, mediaType } from '../lib/media.ts';
-import { NOTES_MAX_CHARS, type Notes } from '../lib/notes.ts';
+import { findLinks, NOTES_MAX_CHARS, type Notes } from '../lib/notes.ts';
 import { isLink, isPublicLink, cleanLine, REQUEST_MAX } from '../lib/party.ts';
 import { addToPlaylist, parsePlaylists, PLAYLISTS_MAX_CHARS, type Playlist, type Playlists } from '../lib/playlists.ts';
 import { cacheKey, createConverter } from './convert.ts';
@@ -126,6 +126,8 @@ const COOKIE_NAME = 'dlc_session';
 // more player client (web_safari), which gets through noticeably more often than yt-dlp's defaults.
 const BOT_CHECK = /confirm you.{1,3}re not a bot/i;
 const MAX_ATTEMPTS = 3;
+/** A link that has failed this many tries in a row is written into the notes, to try again later. */
+const FAILS_BEFORE_NOTE = 3;
 const RETRY_ARGS = ['--extractor-args', 'youtube:player_client=default,web_safari'];
 
 type Status = 'running' | 'done' | 'failed' | 'cancelled';
@@ -140,6 +142,8 @@ interface Job {
   files: string[];
   child?: ChildProcess;
   cancelRequested?: boolean;
+  /** How many times yt-dlp has been started for this job. */
+  tries?: number;
   /** Set while waiting to run yt-dlp again. */
   retry?: NodeJS.Timeout;
   /** Private copy of cookies.txt for this run: yt-dlp rewrites the file it is given, and the mounted one is read-only. */
@@ -225,6 +229,7 @@ export const createApp = (cfg: ServerConfig): App => {
         exitCode: j.exitCode,
         lines: j.lines.slice(-SAVED_LOG_LINES),
         files: j.files,
+        tries: j.tries,
       }));
       writeFileSync(`${jobsFile}.tmp`, JSON.stringify(data));
       renameSync(`${jobsFile}.tmp`, jobsFile);
@@ -248,6 +253,7 @@ export const createApp = (cfg: ServerConfig): App => {
           exitCode: typeof r.exitCode === 'number' ? r.exitCode : null,
           lines,
           files: Array.isArray(r.files) ? r.files.filter((f: unknown) => typeof f === 'string') : [],
+          tries: Number(r.tries) || undefined,
           listeners: new Set(),
         });
       }
@@ -264,6 +270,29 @@ export const createApp = (cfg: ServerConfig): App => {
     const raw = JSON.parse(readFileSync(notesFile, 'utf8')) as Partial<Notes> | null;
     if (typeof raw?.text !== 'string' || typeof raw.rev !== 'number') throw new Error('notes.json is not valid');
     return { text: raw.text, rev: raw.rev };
+  };
+
+  /** Append a link that keeps failing to the notes, unless it is already there. Returns whether it was added. */
+  const noteFailedLink = (url: string, tries: number): boolean => {
+    if (!notesFile) return false;
+    try {
+      const { text, rev } = readNotes();
+      if (findLinks(text).includes(url) || text.split(/\s+/).includes(url)) return false;
+      const line = `${url} (failed ${tries} times, ${new Date().toISOString().slice(0, 10)})`;
+      const next: Notes = { text: `${text}${text && !text.endsWith('\n') ? '\n' : ''}${line}\n`, rev: rev + 1 };
+      if (next.text.length > NOTES_MAX_CHARS) return false;
+      writeNotes(next);
+      return true;
+    } catch (e) {
+      console.error('Could not add a failed link to the notes:', (e as Error).message);
+      return false;
+    }
+  };
+
+  const writeNotes = (next: Notes) => {
+    mkdirSync(cfg.dataDir, { recursive: true });
+    writeFileSync(`${notesFile}.tmp`, JSON.stringify(next));
+    renameSync(`${notesFile}.tmp`, notesFile);
   };
 
   const handleNotes = async (req: IncomingMessage, res: ServerResponse) => {
@@ -283,9 +312,7 @@ export const createApp = (cfg: ServerConfig): App => {
     const current = readNotes();
     if (body.rev !== current.rev) return send(res, 409, { error: 'The notes were changed somewhere else' });
     const next: Notes = { text: body.text, rev: current.rev + 1 };
-    mkdirSync(cfg.dataDir, { recursive: true });
-    writeFileSync(`${notesFile}.tmp`, JSON.stringify(next));
-    renameSync(`${notesFile}.tmp`, notesFile);
+    writeNotes(next);
     return send(res, 200, { rev: next.rev });
   };
 
@@ -545,6 +572,17 @@ export const createApp = (cfg: ServerConfig): App => {
     }
   };
 
+  /** Failed tries for this link since it last downloaded, across this job and earlier ones. Cancelled runs do not count. */
+  const failedTries = (url: string) => {
+    let total = 0;
+    for (const j of [...jobs.values()].reverse()) {
+      if (j.url !== url) continue;
+      if (j.status === 'done') break;
+      if (j.status === 'failed') total += j.tries ?? 1;
+    }
+    return total;
+  };
+
   const finish = (job: Job, status: Status, code: number | null) => {
     if (job.status !== 'running') return;
     job.status = status;
@@ -553,6 +591,11 @@ export const createApp = (cfg: ServerConfig): App => {
     if (job.cookiesCopy) rmSync(job.cookiesCopy, { force: true });
     job.cookiesCopy = undefined;
     collectFiles(job);
+    if (status === 'failed') {
+      const tries = failedTries(job.url);
+      if (tries >= FAILS_BEFORE_NOTE && noteFailedLink(job.url, tries))
+        addLine(job, `(Failed ${tries} times. The link is saved in Notes to try again later.)`);
+    }
     emit(job, 'end', { status, exitCode: code, files: job.files });
     for (const l of job.listeners) l.end();
     job.listeners.clear();
@@ -633,6 +676,7 @@ export const createApp = (cfg: ServerConfig): App => {
     jobs.set(job.id, job);
     const run = (attempt: number) => {
       job.retry = undefined;
+      job.tries = attempt;
       const end = argv.lastIndexOf('--'); // options must come before the URL separator
       const args = attempt === 1 ? argv : [...argv.slice(0, end), ...RETRY_ARGS, ...argv.slice(end)];
       addLine(

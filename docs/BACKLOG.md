@@ -185,6 +185,7 @@ From the market review of 2026-12-15 (see [MARKET.md](MARKET.md)). The build is 
 | 93 | ✅ Send-to-app bookmark beside the Firefox extension | S | — | Done: the Help card offers a draggable bookmark for any desktop browser, with pros and cons of each option and a copy button. |
 | 94 | ✅ Cookies: run with a private copy of cookies.txt | S | — | Done: yt-dlp rewrites the cookie file it is given, which crashed on the read-only mount after the real error. Each run now gets a temporary copy, removed when it ends. A rotated login still needs a fresh export. |
 | 107 | ✅ Rename the app to Housecast | M | — | Done 2026-12-15: interface, README, docs, package, images, CI, backup task and extension. Names kept on purpose are listed in [ARCHITECTURE.md](ARCHITECTURE.md) ("Old names kept on purpose"). The GitHub repository is now `PhilipLeiva/housecast`; the old address redirects, so never create a new repository called `download.commander`. |
+| 108 | ✅ Notes: save a link that keeps failing | S | sonnet | Done: after 3 failed tries in a row in Run here, the server adds the link to the notes with the date, once. |
 
 ## P2: live stream controls
 
