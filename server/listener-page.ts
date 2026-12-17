@@ -378,7 +378,7 @@ const retry = () => {
   detach();
   text('msg', 'Reconnecting...');
   sync();
-  const delay = Math.min(1000 * 2 ** tries, 10000);
+  const delay = tries ? Math.min(1000 * 2 ** (tries - 1), 10000) : 250;
   tries += 1;
   timer = setTimeout(() => { timer = 0; connect(); }, delay);
 };
@@ -399,6 +399,7 @@ audio.addEventListener('playing', () => { hearing = true; tries = 0; clearTimeou
 audio.addEventListener('timeupdate', () => { if (audio.currentTime > stoppedAt + 0.5) { clearTimeout(stall); stall = 0; } });
 audio.addEventListener('waiting', async () => {
   if (!wanted || stall) return;
+  if (performance.now() - movedAt < MINUTE) { movedAt = -Infinity; return retry(); }
   stoppedAt = audio.currentTime;
   // Only a stop in music that was playing counts as a repeat: the wait at the start of a connection is normal.
   if (hearing) {
@@ -424,6 +425,24 @@ if (navigator.mediaSession) {
     try { navigator.mediaSession.setActionHandler(action, handler); } catch { /* not supported here */ }
   }
 }
+// Another network (wifi to mobile data): the old connection is dead, but the browser may wait on it for minutes. What is
+// in hand plays on; the moment it runs out, connect anew instead of hoping.
+let movedAt = -Infinity;
+const moved = () => {
+  movedAt = performance.now();
+  tries = 0;
+  if (timer) { clearTimeout(timer); timer = 0; connect(); }
+  refresh();
+};
+window.addEventListener('online', moved);
+if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', () => { if (navigator.onLine) moved(); });
+// The last resort: some browsers stop without any event. Music that should play but has not moved for 15 s is started again.
+let lastAt = -1, movingAt = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  if (!wanted || !live || timer || !audio.getAttribute('src') || audio.currentTime !== lastAt) { lastAt = audio.currentTime; movingAt = now; return; }
+  if (now - movingAt > 15000) { movingAt = now; retry(); }
+}, 1000);
 $('volume').addEventListener('input', (e) => { audio.volume = Number(e.target.value); });
 
 const clockText = (seconds) => {
@@ -473,11 +492,17 @@ const tick = () => {
 };
 setInterval(tick, 500);
 
+// One look at a time, each with a limit: on a dying connection they would pile up. Asked for again meanwhile: one more.
+let looking = false, lookAgain = false, misses = 0;
 const refresh = async () => {
+  if (looking) { lookAgain = true; return; }
+  looking = true;
+  const abort = new AbortController(), late = setTimeout(() => abort.abort(), 10000);
   try {
-    const r = await fetch(base + '.json', { cache: 'no-store' });
+    const r = await fetch(base + '.json', { cache: 'no-store', signal: abort.signal });
     if (!r.ok) throw new Error();
     const s = await r.json();
+    misses = 0;
     const was = live;
     live = Boolean(s.live);
     clock = { elapsed: Number(s.elapsed) || 0, length: Number(s.length) || 0, at: performance.now() };
@@ -516,11 +541,15 @@ const refresh = async () => {
       navigator.mediaSession.metadata = live ? new MediaMetadata({ title: s.title || 'Live Radio', artist: s.artist || 'Live Radio', album: s.album || '', artwork: s.art ? [{ src: base + '.art?t=' + s.track }] : [] }) : null;
     }
   } catch {
-    live = false;
-    text('status', 'Cannot reach the stream');
+    // One failed look says nothing about the music, which comes over its own connection: what was known stays true.
+    misses += 1;
+    if (!hearing || misses > 1) text('status', 'Cannot reach the stream');
   }
+  clearTimeout(late);
+  looking = false;
   sync();
   tick();
+  if (lookAgain) { lookAgain = false; refresh(); }
 };
 refresh();
 setInterval(refresh, 5000);
@@ -630,6 +659,7 @@ const join = () => {
   const source = new EventSource(base + '.events?k=' + me);
   source.addEventListener('open', () => { restored = false; });
   source.addEventListener('room', (e) => showRoom(JSON.parse(e.data)));
+  source.addEventListener('station', refresh); // on or off air, or another song
   source.addEventListener('chat', (e) => showChat(JSON.parse(e.data)));
   // The browser reconnects by itself after a dropped line, but gives up after a refusal (full, or a replaced link).
   source.addEventListener('reaction', (e) => { const r = JSON.parse(e.data); rise(r.e, r.n); });

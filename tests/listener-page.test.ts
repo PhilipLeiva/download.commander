@@ -367,7 +367,13 @@ describe('listener page, quality', () => {
     choice(value).click(); // as a person would: a choice that is already ticked does nothing
     expect(choice(value).checked).toBe(true);
   };
-  const hear = (type: string) => audio().dispatchEvent(new Event(type));
+  /** Where the player is: it moves with the clock, except while the music has stopped. */
+  let frozenAt: number | undefined;
+  const hear = (type: string) => {
+    if (type === 'waiting') frozenAt = now / 1000;
+    if (type === 'playing') frozenAt = undefined;
+    audio().dispatchEvent(new Event(type));
+  };
   const pass = async (ms: number) => {
     now += ms;
     await vi.advanceTimersByTimeAsync(ms);
@@ -385,6 +391,7 @@ describe('listener page, quality', () => {
     HTMLMediaElement.prototype.play = vi.fn(async () => undefined);
     HTMLMediaElement.prototype.pause = vi.fn();
     HTMLMediaElement.prototype.load = vi.fn();
+    vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockImplementation(() => frozenAt ?? now / 1000);
     const status = () => ({ live: true, name: 'Radio', title: 'Song', track, listeners: 1 });
     await open(status());
     vi.mocked(fetch).mockImplementation(async (url) => {
@@ -398,7 +405,7 @@ describe('listener page, quality', () => {
   };
 
   beforeEach(() => {
-    [now, room, track] = [1000, true, 1];
+    [now, room, track, frozenAt] = [1000, true, 1, undefined];
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -470,6 +477,42 @@ describe('listener page, quality', () => {
     hear('pause'); // lock screen, headphones
     await pass(15_000);
     expect(audio().getAttribute('src')).toBeNull();
+  });
+
+  it('starts the music again when the browser has stopped without saying so', async () => {
+    await listen();
+    const before = audio().getAttribute('src');
+    frozenAt = now / 1000;
+    for (let i = 0; i < 14; i++) await pass(1000);
+    expect(audio().getAttribute('src')).toBe(before);
+    for (let i = 0; i < 4; i++) await pass(1000);
+    expect(audio().getAttribute('src')).not.toBe(before);
+  });
+
+  it('connects at once when the music runs out after a change of network', async () => {
+    await listen();
+    const connections = vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length;
+    window.dispatchEvent(new Event('online'));
+    await pass(3000);
+    expect(vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length).toBe(connections); // what is in hand plays on
+    hear('waiting');
+    await pass(300);
+    expect(vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length).toBe(connections + 1);
+  });
+
+  it('keeps playing and reconnecting when the page cannot get the station details', async () => {
+    await listen();
+    vi.mocked(fetch).mockRejectedValue(new Error('no line'));
+    await pass(5000);
+    expect(text('status')).toBe('1 listening'); // once can happen to anyone
+    await pass(5000);
+    expect(text('status')).toBe('Cannot reach the stream');
+    expect(audio().getAttribute('src')).not.toBeNull();
+    const ended = vi.spyOn(audio(), 'ended', 'get').mockReturnValue(true);
+    hear('ended');
+    ended.mockReturnValue(false);
+    await pass(300);
+    expect(playing()).toBe('.mp3');
   });
 
   it('goes up at a new track after a calm spell if there is room, and waits longer after a try that failed', async () => {
