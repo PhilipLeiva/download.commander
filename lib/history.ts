@@ -25,6 +25,8 @@ export interface LinkInfo {
   duration?: number;
   /** Set for a playlist or channel page: how many items it lists. */
   count?: number;
+  /** Names the small picture the container keeps for this link (`/api/thumb?id=`). Never an address of the site. */
+  thumb?: string;
 }
 
 export interface HistoryEntry {
@@ -44,6 +46,7 @@ export const HISTORY_KEY = 'dl-commander-history';
 export const HISTORY_LIMIT = 25;
 export const PINNED_LIMIT = 100;
 const TEXT_MAX = 300;
+export const THUMB_ID = /^[0-9a-f]{32}$/;
 
 const BOOLEANS = [
   'isAudioOnly',
@@ -84,6 +87,7 @@ export const cleanInfo = (raw: unknown): LinkInfo | undefined => {
   if (uploader?.trim()) info.uploader = uploader.trim();
   if (typeof raw.duration === 'number' && Number.isFinite(raw.duration) && raw.duration > 0) info.duration = Math.round(raw.duration);
   if (typeof raw.count === 'number' && Number.isInteger(raw.count) && raw.count > 0) info.count = raw.count;
+  if (typeof raw.thumb === 'string' && THUMB_ID.test(raw.thumb)) info.thumb = raw.thumb;
   return info;
 };
 

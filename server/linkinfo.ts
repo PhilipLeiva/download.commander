@@ -20,6 +20,15 @@ export const summariseLink = (json: unknown): LinkInfo | undefined => {
   });
 };
 
+/** Where the site keeps its picture of the link: its own choice, else the largest listed, else the first item's. */
+export const pictureOf = (json: unknown): string | undefined => {
+  if (typeof json !== 'object' || json === null) return undefined;
+  const j = json as Record<string, unknown>;
+  const listed = Array.isArray(j.thumbnails) ? (j.thumbnails as ({ url?: unknown } | null)[]).map((t) => t?.url) : [];
+  const found = [j.thumbnail, ...listed.reverse()].find((u) => typeof u === 'string' && /^https?:\/\//i.test(u));
+  return (found as string | undefined) ?? (Array.isArray(j.entries) ? pictureOf(j.entries[0]) : undefined);
+};
+
 export interface LinkQuery {
   bin: string;
   prefix: string[];
@@ -28,7 +37,7 @@ export interface LinkQuery {
 }
 
 /** Throws with a short message that is safe to show: never the command line, which may name a cookies file. */
-export const lookupLink = ({ bin, prefix, url, cookiesFile }: LinkQuery): Promise<LinkInfo> =>
+export const lookupLink = ({ bin, prefix, url, cookiesFile }: LinkQuery): Promise<{ info: LinkInfo; picture?: string }> =>
   new Promise((ok, fail) => {
     const args = [
       ...prefix,
@@ -44,8 +53,9 @@ export const lookupLink = ({ bin, prefix, url, cookiesFile }: LinkQuery): Promis
         return fail(new Error(why ?? (err.killed ? 'The site took too long to answer.' : 'Could not read that link.')));
       }
       try {
-        const info = summariseLink(JSON.parse(out));
-        return info ? ok(info) : fail(new Error('The site did not give a title for that link.'));
+        const json: unknown = JSON.parse(out);
+        const info = summariseLink(json);
+        return info ? ok({ info, picture: pictureOf(json) }) : fail(new Error('The site did not give a title for that link.'));
       } catch {
         return fail(new Error('Could not read that link.'));
       }

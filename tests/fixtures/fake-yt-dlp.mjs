@@ -17,12 +17,21 @@ if (args.includes('--dump-single-json')) {
     console.error('ERROR: boom with /secret/path');
     process.exit(1);
   }
+  // "pic=<address>" in the link is what the site gives as its picture.
+  const thumbnail = new URL(url).searchParams.get('pic') ?? undefined;
   const cookies = args.includes('--cookies') ? { cookies: true } : {};
   if (url.includes('playlist'))
     console.log(JSON.stringify({ _type: 'playlist', title: 'Mix', uploader: 'DJ', entries: [{}, {}, {}], ...cookies }));
   else
     console.log(
-      JSON.stringify({ title: 'A song', channel: 'The Band', duration: 215.4, formats: [{ big: 'x'.repeat(5000) }], ...cookies }),
+      JSON.stringify({
+        title: 'A song',
+        channel: 'The Band',
+        duration: 215.4,
+        thumbnail,
+        formats: [{ big: 'x'.repeat(5000) }],
+        ...cookies,
+      }),
     );
   process.exit(0);
 }
