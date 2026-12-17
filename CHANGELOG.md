@@ -26,6 +26,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Party tab: a health line for the live stream. It shows whether the stream is healthy, running low or reconnecting, who listens on a lower quality, and the last problems.
 - A link that fails to download three times is saved in Notes to try again later.
 - Party tab: "Open player" opens the listener page in a new tab, and both copy buttons now confirm on the button itself, or say that nothing was copied.
+- Listener page: settings shows which quality and format (Opus or MP3) is playing.
 - Listener page: sound quality. High (128k), Medium (64k), Low (32k, mono) or Automatic, which goes lower on a slow connection and back up when there is room. Rebuild both containers (`docker compose up --build -d`).
 - "Find lyrics" in the player's Details panel searches LRCLIB by artist, title and track length. "Use lyrics" fills the lyrics box for review, and "Save timed (.lrc)" writes the timed version beside the track so the player follows along.
 - Listener page: a settings button opens a panel with Keep screen on, Colours from the cover, Reduce motion and "Forget my nickname and settings". All kept on the listener's device.

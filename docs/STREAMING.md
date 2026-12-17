@@ -113,7 +113,7 @@ This shows what is cut off, not how good it sounds; published listening tests pu
 
 - **Why not AAC:** every iPhone plays it, but the ffmpeg in the image has only plain AAC, which gains little at these speeds. The kind made for them (HE-AAC) needs an encoder that Debian does not build in, for licence reasons.
 - **Constant bitrate (`-vbr off`) is a must.** Opus normally sends next to nothing in a quiet passage. Chrome waits for blocks of 32 KB, and would stop in the middle of a soft song. Tested with 40 s of silence.
-- **Apple devices get MP3 for now.** Safari 18.4 is said to play Ogg Opus files; whether an endless stream lasts, also with the phone locked, nobody has tested here. To try: add `#opus` to the listen link and choose Low. If it holds, remove the `Apple` check in `server/listener-page.ts`.
+- **Apple devices get MP3 for now.** Safari 18.4 is said to play Ogg Opus files; whether an endless stream lasts, also with the phone locked, nobody has tested here. To try: add `#opus` to the listen link and choose Low (High is always MP3). The line under "Sound quality" in the page's settings must say `Now: Low (32 kbps, Opus)`; the Icecast access log shows `/live-32.ogg` once the listener leaves. If it holds, remove the `Apple` check in `server/listener-page.ts`.
 - **The way back:** if Opus does not start three times in a row, the page uses MP3 until it is loaded again.
 - **Song titles** are only announced on the MP3 mounts: Icecast does not take them this way for Ogg.
 

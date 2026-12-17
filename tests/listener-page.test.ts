@@ -424,7 +424,7 @@ describe('listener page, quality', () => {
     expect(playing()).toMatch(/\.32\.mp3$/);
     expect(localStorage.getItem('pref-quality')).toBe('32');
     hear('playing');
-    expect(text('level-now')).toBe('Now: Low (32 kbps)');
+    expect(text('level-now')).toBe('Now: Low (32 kbps, MP3)');
 
     await listen();
     expect(choice('32').checked).toBe(true);
@@ -567,21 +567,28 @@ describe('listener page, quality', () => {
     HTMLMediaElement.prototype.canPlayType = can;
     vi.stubGlobal('navigator', browserBy('Google Inc.'));
     const src = () => audio().getAttribute('src') ?? '';
+    const now = () => document.getElementById('level-now')!.textContent;
     await listen();
     expect(playing()).toBe('.mp3'); // the best level has only the one
+    expect(now()).toBe('Now: High (128 kbps, MP3)');
     pick('32');
     expect(src()).toContain('.32.ogg?');
+    expect(now()).toBe('Now: Low (32 kbps, Opus)');
     hear('playing');
     for (let i = 0; i < 4; i++) {
       hear('error');
       await pass(4100);
     }
     expect(src()).toContain('.32.mp3?');
+    expect(now()).toBe('Now: Low (32 kbps, MP3)');
 
     vi.stubGlobal('navigator', browserBy('Apple Computer, Inc.'));
     await listen();
     expect(src()).toContain('.32.mp3?');
     location.hash = '#opus';
+    window.dispatchEvent(new Event('hashchange')); // typed into the address of a page that is already open
+    expect(src()).toContain('.32.ogg?');
+    expect(now()).toBe('Now: Low (32 kbps, Opus)');
     await listen();
     expect(src()).toContain('.32.ogg?');
     location.hash = '';

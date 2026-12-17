@@ -309,9 +309,17 @@ const LEVELS = ${JSON.stringify(LEVELS.map(({ kbps, name, suffix, opus }) => ({ 
 const PROBE_BYTES = ${PROBE_BYTES};
 // The lower levels sound much better as Opus. Not on Apple devices until somebody has heard it last there, also with the
 // phone locked: add #opus to the address to try. Where it will not start three times in a row, MP3 takes over.
-let opus = Boolean(audio.canPlayType && audio.canPlayType('${OPUS_TYPE}')) && (!/Apple/.test(navigator.vendor || '') || location.hash === '#opus');
+const opusHere = () => Boolean(audio.canPlayType && audio.canPlayType('${OPUS_TYPE}')) && (!/Apple/.test(navigator.vendor || '') || location.hash === '#opus');
+let opus = opusHere();
 let opusFails = 0;
 const address = () => (opus && LEVELS[level].opus) || LEVELS[level].suffix;
+const showLevel = () => text('level-now', 'Now: ' + LEVELS[level].name + ' (' + LEVELS[level].kbps + ' kbps, ' + (address() === LEVELS[level].opus ? 'Opus' : 'MP3') + ')');
+// Adding #opus to the address of an open page does not load it again.
+addEventListener('hashchange', () => {
+  const before = address();
+  opus = opusHere(); opusFails = 0;
+  if (address() !== before) connect();
+});
 const MINUTE = 60000, LONGEST = 30 * MINUTE;
 const savedQuality = (() => { try { return localStorage.getItem('pref-quality'); } catch { return null; } })();
 let level = LEVELS.findIndex((l) => String(l.kbps) === savedQuality), auto = level < 0;
@@ -320,7 +328,6 @@ let stalls = [], stoppedAt = 0, calmSince = 0, raisedAt = -Infinity, patience = 
 const canDrop = () => auto && level < LEVELS.length - 1;
 const setLevel = (to, note) => {
   level = to;
-  text('level-now', 'Now: ' + LEVELS[level].name + ' (' + LEVELS[level].kbps + ' kbps)');
   tries = 0;
   connect(note);
 };
@@ -371,6 +378,7 @@ const stop = (message) => {
   sync();
 };
 const connect = async (note) => {
+  showLevel();
   if (!wanted || !live) return;
   detach();
   text('msg', note || (tries ? 'Reconnecting...' : 'Connecting...'));
@@ -849,7 +857,8 @@ export const LISTENER_PAGE = `<!doctype html>
     <p class="hint">These are kept on this device only.</p>
     <h3>Listening</h3>
     <fieldset class="levels"><legend>Sound quality</legend>
-      <label class="opt"><input type="radio" name="quality" value="auto"><span>Automatic<small>Starts with the best, and goes lower if your connection is too slow for it.</small><small id="level-now"></small></span></label>
+      <p id="level-now" class="hint"></p>
+      <label class="opt"><input type="radio" name="quality" value="auto"><span>Automatic<small>Starts with the best, and goes lower if your connection is too slow for it.</small></span></label>
 ${LEVEL_OPTIONS}
     </fieldset>
     <label id="keep" class="opt keep" hidden><input id="awake" type="checkbox"><span>Keep screen on<small>While you are listening, so the page is not put to sleep.</small></span></label>
