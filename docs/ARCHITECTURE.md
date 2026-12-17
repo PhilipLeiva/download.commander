@@ -311,6 +311,33 @@ npm run format       # Prettier (format:check in CI)
 npm test             # Vitest: unit tests plus jsdom UI tests (tests/ui.test.tsx)
 ```
 
+## Testing and checking changes
+
+A second copy of the server can run beside the container, on its own ports and throwaway folders (PowerShell, from the repo root):
+
+```powershell
+npm run build
+New-Item -ItemType Directory -Force "$env:TEMP\hc\dl" | Out-Null
+$env:HOST='127.0.0.1'; $env:PORT='8099'; $env:STREAM_PORT='8098'; $env:DOWNLOAD_DIR="$env:TEMP\hc\dl"; $env:DATA_DIR="$env:TEMP\hc\data"; node server/index.ts
+```
+
+Set `HOST`: the default is `0.0.0.0`, and without `AUTH_TOKEN` the copy is open to the network. The variables stay set in that shell. A server left running keeps port 8099, and the next one stops with `EADDRINUSE`.
+
+jsdom does no layout, so check a new or changed screen in a real browser:
+
+- a real file, as another program writes it, not only one this app wrote;
+- very long content, and scrolling by hand while the view follows along;
+- widths of 320, 390 and 768 px, with a long folder path as well as a short one;
+- a right-to-left language (the tests can only assert `dir="auto"`);
+- every other list or card built the same way.
+
+Test gotchas:
+
+- A new request made when a view opens shifts the call order in UI tests that read `fetch` calls by index. Answer by URL in new tests.
+- A size limit has to hold at every layer: send a maximum-size value through the real route, not only through the validator.
+- The tag tests run real ffmpeg and are the slow ones. While working, run the files you touched (`npx vitest run tests/ui.test.tsx`), then `npm test` before pushing.
+- Outside services are pointed at local fakes (`lookupSources`). Fixtures use invented lyrics and no personal names or paths.
+
 ## Known issues
 
 See [BACKLOG.md](BACKLOG.md). The API key is still stored in plain localStorage (#13).
