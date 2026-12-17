@@ -8,6 +8,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - New icon, a house on dark purple, for the app and now also the live radio page.
 
 ### Fixed
+- Live stream: at Low, a restart of Icecast could stop the music with a decoding error.
 - Live stream: pressing Skip a few times quickly no longer ends the show.
 - Live stream: it no longer ends when Icecast or the encoder fails for a moment. It starts again by itself and listeners stay connected, usually without hearing it. A file that hangs is skipped instead of leaving listeners cut off.
 - Listener page: waiting listeners hear the music about a second after the host goes live (it took up to 6), the title changes at once, and the page reconnects by itself after a change of network, a failed status check or a silent stop.
@@ -19,6 +20,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Runs that use cookies.txt no longer end in a Python traceback ("Read-only file system"): each run uses a temporary copy of the file.
 
 ### Added
+- Live stream: Medium and Low sound much better (Opus, and Low is now stereo) in browsers that play it. Others, iPhones among them, get MP3 as before. Rebuild both containers (`docker compose up --build -d`).
 - Live stream: after a restart, crash or rebuild of the app the show goes on by itself with the same song, if it was away for less than 10 minutes. Stop the stream first to stay off air.
 - Party tab: a health line for the live stream. It shows whether the stream is healthy, running low or reconnecting, who listens on a lower quality, and the last problems.
 - A link that fails to download three times is saved in Notes to try again later.

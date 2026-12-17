@@ -62,7 +62,7 @@ Measured on one machine, at home, with Chrome. Not yet on a real phone or throug
 | Failure | Before | Now | Where |
 |---|---|---|---|
 | Icecast or the encoder goes away | The show ended for everybody, until the host noticed | The encoder is started again after 0.5, 1, 2, 4, 8, 10 ... s (12 tries in a row). The host sees "Trying again" | `encode` |
-| The same, for listeners | Cut off | Their connection is held for up to 10 s and goes on with the new stream (an MP3 can be joined anywhere), so it is not heard while the cushion lasts. Players that asked for ICY titles are cut off instead, because the titles sit at fixed distances | `attach` in `listen` |
+| The same, for listeners | Cut off | Their connection is held for up to 10 s and goes on with the new stream (see "Joining two streams"), so it is not heard while the cushion lasts. Players that asked for ICY titles are cut off instead, because the titles sit at fixed distances | `attach` in `listen` |
 | The encoder is running but takes no data (Icecast frozen) | Dead air | Killed after 15 s, then as above | `lookAfter` |
 | A file hangs, or the disk does | Listeners cut off after 10 s and refused from then on, while the host still saw "live" | Silence goes out when less than 2 s is left; after 15 s the next file plays | `lookAfter`, `within` |
 | A listener comes before the stream is ready | Refused, tried again 1 s later | The request waits for it, up to 10 s | `attach` |
@@ -98,6 +98,29 @@ The same moments are shown to the host: the Party tab has a health line (`compon
 
 Every recovery writes a line starting with `Stream` to the container's log: `docker logs housecast-app`. None of them should be there on a normal day.
 
+## Formats: Opus beside MP3
+
+Medium and Low are encoded twice, as Opus (`.64.ogg`, `.32.ogg`) and as MP3. High is MP3 only. The page takes Opus where the browser can play it.
+
+| | Treble kept (pink noise, 12 kHz / 15 kHz) | Channels |
+|---|---|---|
+| Medium, MP3 | -6 dB / -16 dB | stereo |
+| Medium, Opus | 0 / 0 | stereo |
+| Low, MP3 | -15 dB / -28 dB | mono |
+| Low, Opus | 0 / 0 | stereo |
+
+This shows what is cut off, not how good it sounds; published listening tests put Opus at 64k at or above MP3 at 96k and more. Five outputs take about 4% of one core, three took 2%.
+
+- **Why not AAC:** every iPhone plays it, but the ffmpeg in the image has only plain AAC, which gains little at these speeds. The kind made for them (HE-AAC) needs an encoder that Debian does not build in, for licence reasons.
+- **Constant bitrate (`-vbr off`) is a must.** Opus normally sends next to nothing in a quiet passage. Chrome waits for blocks of 32 KB, and would stop in the middle of a soft song. Tested with 40 s of silence.
+- **Apple devices get MP3 for now.** Safari 18.4 is said to play Ogg Opus files; whether an endless stream lasts, also with the phone locked, nobody has tested here. To try: add `#opus` to the listen link and choose Low. If it holds, remove the `Apple` check in `server/listener-page.ts`.
+- **The way back:** if Opus does not start three times in a row, the page uses MP3 until it is loaded again.
+- **Song titles** are only announced on the MP3 mounts: Icecast does not take them this way for Ogg.
+
+### Joining two streams
+
+When Icecast restarts, a listener's connection goes on with the new stream. Ogg begins with its own headers, and Chrome plays on without a gap. MP3 needs care: the old stream ends and the new one begins in the middle of a frame, and what lies around the seam can look like a frame of another kind. Chrome then gave up with "Unsupported midstream configuration change" (seen at Low, mono taken for stereo). `server/mp3.ts` fills up the cut frame with zeros and starts the new stream at its first real frame. Checked with four restarts in a row at every level.
+
 ## Measuring
 
 `scripts/check-stream.mjs` listens like a player and reports the time to the first sound, the cushion, and every drop. It ends with an error if the music would have stopped.
@@ -120,4 +143,4 @@ node scripts/check-stream.mjs <listen link> 300 128
 
 Then do it once more with the page open in a real browser: `jsdom` has no player, and both Chrome faults above were only found that way. In the page, log `playing`, `waiting`, `pause` and `ended` with `currentTime`. Use a low volume rather than mute: a muted page may be paused by the browser.
 
-Automated: `tests/pace.test.ts`, `tests/stream.test.ts` ("when something fails"), `tests/listener-page.test.ts` ("quality").
+Automated: `tests/pace.test.ts`, `tests/mp3.test.ts`, `tests/stream.test.ts` ("when something fails"), `tests/listener-page.test.ts` ("quality").
