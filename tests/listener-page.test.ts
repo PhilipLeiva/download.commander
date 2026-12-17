@@ -117,6 +117,8 @@ describe('listener page script', () => {
     expect(main[0]).toBeGreaterThan(main[1] * 2);
     expect(second[1]).toBeGreaterThan(second[0] * 2);
     for (const name of ['--c1', '--c2', '--c3']) expect(rgb(name)[2]).toBeLessThan(100);
+    // The play button takes the strongest colour, brighter than the page behind it.
+    expect(Math.max(...rgb('--a1'))).toBeGreaterThan(Math.max(...rgb('--c2')));
 
     art.dispatchEvent(new Event('error')); // art that fails to load puts the default back
     expect(document.body.style.getPropertyValue('--c2')).toBe('');

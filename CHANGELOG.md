@@ -31,7 +31,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Listener page: emoji reactions that float up on everyone's screen.
 - Lyrics next to a track: a same-named `.lrc` file (or captions for audio) shows in the Lyrics tab with the current line highlighted; click a line to jump there, or save the words into the file.
 - Lyrics saved by iTunes and other taggers with a language code are now shown, and editing them replaces them rather than adding a duplicate.
-- Listener page: the background and soft text take the colours of the cover art of the track on now, and fade from one track's colours to the next.
+- Listener page: the background, soft text and play button take the colours of the cover art of the track on now, and fade from one track's colours to the next.
 - Listener page: choose a nickname, see who is here, chat with everyone, and request a song by title or link (also while waiting for the stream to start).
 - Party tab: see who has the listen page open, chat as Host, remove messages, and approve or decline song requests; an approved song is downloaded into the playlist and plays next. Chat and requests can each be turned off.
 - Listener page: a generic link preview ("Live Radio") for group chats, with no track details.

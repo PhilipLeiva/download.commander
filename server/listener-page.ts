@@ -11,7 +11,9 @@ const STYLE = `
 @property --c3{syntax:'<color>';inherits:true;initial-value:#4c1d95}
 @property --t1{syntax:'<color>';inherits:true;initial-value:#c4b5fd}
 @property --t2{syntax:'<color>';inherits:true;initial-value:#a78bfa}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e9e5ff;background:linear-gradient(135deg,var(--c1,#1b1033),var(--c2,#2a1458) 55%,var(--c3,#4c1d95));transition:--c1 1.6s,--c2 1.6s,--c3 1.6s,--t1 1.6s,--t2 1.6s}
+@property --a1{syntax:'<color>';inherits:true;initial-value:#a855f7}
+@property --a2{syntax:'<color>';inherits:true;initial-value:#6366f1}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e9e5ff;background:linear-gradient(135deg,var(--c1,#1b1033),var(--c2,#2a1458) 55%,var(--c3,#4c1d95));transition:--c1 1.6s,--c2 1.6s,--c3 1.6s,--t1 1.6s,--t2 1.6s,--a1 1.6s,--a2 1.6s}
 main{width:100%;max-width:420px;text-align:center}
 .badge{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:99px;background:#ffffff14;font-size:13px;color:var(--t1,#c4b5fd)}
 .dot{width:8px;height:8px;border-radius:50%;background:#64748b}
@@ -26,7 +28,7 @@ h1{margin:20px 0 4px;font-size:28px;overflow-wrap:anywhere}
 #lyrics-btn[hidden],#lyrics[hidden]{display:none}
 #lyrics{max-height:40vh;overflow:auto;margin:0 0 20px;padding:14px 16px;border-radius:12px;background:#00000040;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;line-height:1.6;color:#ddd6fe}
 #title{min-height:1.4em;margin:0 0 28px;color:var(--t1,#c4b5fd);overflow-wrap:anywhere}
-#play{width:112px;height:112px;border:0;border-radius:50%;cursor:pointer;color:#fff;background:linear-gradient(135deg,#a855f7,#6366f1);box-shadow:0 10px 40px #7c3aed66;transition:transform .15s,box-shadow .2s}
+#play{width:112px;height:112px;border:0;border-radius:50%;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--a1,#a855f7),var(--a2,#6366f1));box-shadow:0 10px 40px color-mix(in srgb,var(--a1,#7c3aed) 40%,transparent);transition:transform .15s,box-shadow .2s}
 #play:hover{transform:scale(1.05)}
 #play:active{transform:scale(.96)}
 #play:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -139,7 +141,7 @@ art.addEventListener('load', () => tintFrom(art));
 // Colours from the cover art, set on the body through the style object (which the CSP allows). The properties are
 // registered in the style above, so a change of cover fades into the next. No art, or an image that cannot be read,
 // puts the default purple back.
-const TINT = ['c1', 'c2', 'c3', 't1', 't2'];
+const TINT = ['c1', 'c2', 'c3', 't1', 't2', 'a1', 'a2'];
 // The cover's own colours: pixels are grouped by likeness (in OKLab, where distance matches what the eye sees), the
 // three groups that matter most are kept (common ones, with colourful ones favoured), and each is only made darker or
 // lighter as far as reading the text needs, so its hue stays that of the picture.
@@ -209,6 +211,9 @@ const paletteOf = (px) => {
     c3: back(second, second === main ? 1.25 : 1),
     t1: hex(0.91, Math.min(accent.chroma, 0.08), accent.hue),
     t2: hex(0.83, Math.min(accent.chroma, 0.11), accent.hue),
+    // The play button: the most colourful of them, bright enough to stand out and dark enough for its white icon.
+    a1: hex(0.63, Math.min(accent.chroma, 0.2), accent.hue),
+    a2: hex(0.5, Math.min(accent.chroma, 0.18), accent.hue),
   };
 };
 // Settings can turn the colours off; the last palette is kept so turning them back on needs no new picture.
