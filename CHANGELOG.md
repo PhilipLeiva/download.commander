@@ -4,6 +4,9 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Changed
+- New icon, a house on dark purple, for the app and now also the live radio page.
+
 ### Fixed
 - Live stream: pressing Skip a few times quickly no longer ends the show.
 - Live stream: it no longer ends when Icecast or the encoder fails for a moment. It starts again by itself and listeners stay connected, usually without hearing it. A file that hangs is skipped instead of leaving listeners cut off.

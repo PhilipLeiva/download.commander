@@ -44,7 +44,7 @@ Housecast is a React 19 + Vite 6 + Tailwind 4 single-page app that builds `yt-dl
 | `lib/commands.ts` | Pure builders for the `yt-dlp` and `ffmpeg` command lines. |
 | `tests/` | Vitest tests: `*.test.ts` (logic, node) and `ui.test.tsx` (jsdom, Testing Library). |
 | `eslint.config.js`, `.prettierrc.json` | Lint (typescript-eslint, react-hooks) and format rules; both run in CI. |
-| `public/` | Static files served as-is (favicon). |
+| `public/` | Static files served as-is (the icons). `favicon.svg` is the source; `favicon.ico` and the square `apple-touch-icon.png` are rendered from it with ImageMagick. `server/icon.ts` holds copies for the listener port, which serves no files (a test compares them). |
 | `components/TerminalOutput.tsx` | Renders the fake terminal and copy button for the generated command. |
 | `components/Icons.tsx`, `components/CommandForm.tsx` | Unused / empty (see backlog #11). |
 | `constants.ts` | OS detection, per-OS default paths read from `VITE_*` env vars, browser list. |

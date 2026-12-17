@@ -296,6 +296,13 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
     const probe = await fetch(open + path.replace(/\.mp3$/, '.probe'));
     expect([probe.headers.get('cache-control'), (await probe.arrayBuffer()).byteLength]).toEqual(['no-store', PROBE_BYTES]);
     expect((await fetch(open + path.replace(/\.mp3$/, '.48.mp3'))).status).toBe(404);
+    for (const [file, type] of [
+      ['icon.svg', 'image/svg+xml'],
+      ['icon.png', 'image/png'],
+    ]) {
+      const icon = await fetch(`${open}/listen/${file}`);
+      expect([icon.status, icon.headers.get('content-type')]).toEqual([200, type]);
+    }
     await until(async () => (await status()).listeners === 1);
 
     const { pagePath } = await status();

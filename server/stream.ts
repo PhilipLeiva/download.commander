@@ -9,6 +9,7 @@ import { basename, dirname, extname } from 'node:path';
 import type { StreamHealth } from '../lib/runner.ts';
 import type { Tags } from '../lib/tags.ts';
 import { HEAD_START_SECONDS, LEVELS, PROBE_BYTES, type Level } from './levels.ts';
+import { ICON_PNG, ICON_SVG } from './icon.ts';
 import { LISTENER_PAGE, LISTENER_PAGE_CSP } from './listener-page.ts';
 import { createShowFile, type SavedShow } from './onair.ts';
 import { createPacer, type Pacer } from './pace.ts';
@@ -581,6 +582,13 @@ export const createStation = (opts: StationOptions) => {
         'Referrer-Policy': 'no-referrer',
         'X-Robots-Tag': 'noindex',
       };
+      // The page's icon is the same for everyone, so it needs no token and may be cached.
+      const icon = path === '/listen/icon.svg' ? ICON_SVG : path === '/listen/icon.png' ? ICON_PNG : undefined;
+      if (icon && (req.method === 'GET' || req.method === 'HEAD')) {
+        const type = icon === ICON_SVG ? 'image/svg+xml' : 'image/png';
+        const head = { 'Content-Type': type, 'Cache-Control': 'max-age=86400', 'X-Content-Type-Options': 'nosniff' };
+        return res.writeHead(200, head).end(req.method === 'HEAD' ? undefined : icon);
+      }
       if (opts.party && req.method === 'POST' && path === `/listen/${token}.say`) return void opts.party.say(req, res, noindex);
       if (req.method !== 'GET' && req.method !== 'HEAD') return refuse(404, 'Not found');
       if (opts.party && req.method === 'GET' && path === `/listen/${token}.events`) return opts.party.events(req, res, noindex);

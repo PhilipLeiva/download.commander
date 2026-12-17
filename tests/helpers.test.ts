@@ -68,7 +68,8 @@ describe('listener page', () => {
     expect(LISTENER_PAGE_CSP).toContain(`script-src ${hash(inline('script'))}`);
     expect(LISTENER_PAGE_CSP).toContain(`style-src ${hash(inline('style'))}`);
     expect(LISTENER_PAGE_CSP).toContain("default-src 'none'");
-    expect(LISTENER_PAGE).not.toMatch(/<(script|link|img|iframe)[^>]+(src|href)=/);
+    const own = LISTENER_PAGE.replace(/<link [^>]*href="\/listen\/icon\.(svg|png)"[^>]*>/g, ''); // its own icon
+    expect(own).not.toMatch(/<(script|link|img|iframe)[^>]+(src|href)=/);
   });
 });
 

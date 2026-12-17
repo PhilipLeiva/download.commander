@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { ICON_PNG, ICON_SVG } from '../server/icon';
 import { LISTENER_PAGE } from '../server/listener-page';
 
 /** Runs the page's own script against stubbed answers, so a mistake in it shows up here and not on a phone. */
@@ -47,7 +49,7 @@ describe('listener page link preview', () => {
     expect(head).toContain('<meta property="og:title" content="Live Radio">');
     expect(head).toContain('<meta property="og:description"');
     expect(head).not.toMatch(/og:(image|url)/);
-    expect(head).not.toMatch(/\/listen\//);
+    expect(head).not.toMatch(/\/listen\/(?!icon\.)/); // the icon is public, the secret address is not
   });
 });
 
@@ -595,5 +597,14 @@ describe('listener page, quality', () => {
     await pass(2 * MINUTE);
     await newTrack();
     expect(playing()).not.toContain('64');
+  });
+});
+
+describe('listener page icon', () => {
+  it('is linked, and the copy served to listeners matches the app icon', () => {
+    expect(LISTENER_PAGE).toContain('href="/listen/icon.svg"');
+    expect(LISTENER_PAGE).toContain('href="/listen/icon.png"');
+    expect(ICON_SVG.trim()).toBe(readFileSync('public/favicon.svg', 'utf8').replace(/\r\n/g, '\n').trim());
+    expect(ICON_PNG.equals(readFileSync('public/apple-touch-icon.png'))).toBe(true);
   });
 });
