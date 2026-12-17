@@ -16,6 +16,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Runs that use cookies.txt no longer end in a Python traceback ("Read-only file system"): each run uses a temporary copy of the file.
 
 ### Added
+- Live stream: after a restart, crash or rebuild of the app the show goes on by itself with the same song, if it was away for less than 10 minutes. Stop the stream first to stay off air.
 - Party tab: a health line for the live stream. It shows whether the stream is healthy, running low or reconnecting, who listens on a lower quality, and the last problems.
 - A link that fails to download three times is saved in Notes to try again later.
 - Party tab: "Open player" opens the listener page in a new tab, and both copy buttons now confirm on the button itself, or say that nothing was copied.

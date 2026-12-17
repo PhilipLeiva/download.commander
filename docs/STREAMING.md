@@ -11,6 +11,7 @@ What a listener notices is simple: how soon the music starts, and whether it eve
 | Host starts another playlist, gap for listeners | under 1 s | 0.6 s |
 | Music in hand while playing (High, Medium) | 8 s, never under 2 s | 7 to 8 s |
 | Encoder or Icecast restarts | not heard | not heard (2 s away) |
+| The app restarts, gap for listeners | under 3 s, same song goes on | 1.8 s (restart); 3 s (killed, back after 3 s) |
 | A file hangs | next file, no dropped listeners | silence for a few seconds, then the next |
 
 Measured on one machine, at home, with Chrome. Not yet on a real phone or through the tunnel (#83).
@@ -21,7 +22,7 @@ Measured on one machine, at home, with Chrome. Not yet on a real phone or throug
 2. **A listener's cushion is the only protection there is.** It is what Icecast sends at once (`burst` in `server/levels.ts`), and it never grows back by itself: anything that sends even 1% too slowly empties it sooner or later. So whatever can take time (tags, a slow disk, a track change) has to fit inside it.
 3. **Never let the source go quiet.** Icecast drops a source after 10 s without data (`source-timeout`), and with it every listener.
 4. **Never wait without a limit** for a disk, a process, a connection or a fetch. Each wait has a time after which something else happens.
-5. **Nothing ends a show except the host, or a minute and a half of failed restarts.**
+5. **Nothing ends a show except the host, a minute and a half of failed restarts of the encoder, or the app being away for more than 10 minutes.**
 6. **A failure of one thing is not a failure of another.** The page gets its details and its music over different connections: one failed look at `.json` does not mean that the music stopped.
 7. **Do not believe browser events alone.** They come late, twice or not at all. `currentTime` moving is the only proof of music.
 8. **Test for minutes, not seconds, and against the clock of the host.** The worst bug was invisible for the first minute.
@@ -73,7 +74,19 @@ Measured on one machine, at home, with Chrome. Not yet on a real phone or throug
 | Downloads and conversions use every core | Same priority as the stream | Lower priority | `server/priority.ts` |
 | A proxy reuses a connection that the server just closed (an occasional 502) | Possible, Node closes idle ones after 5 s | Kept 95 s, longer than cloudflared's 90 s | `KEEP_ALIVE` |
 
-A restart of the app still ends the show (#110).
+| The app restarts, crashes or is rebuilt | The show was over | It goes on by itself, see below | `server/onair.ts`, `resume`, `suspend` |
+
+## After a restart of the app
+
+While a show is on, `DATA_DIR/onair.json` holds the playlist as it is being played (with requests put in), which file is on and how far it had been *sent*. It is written at the start, every 5 s, and once more when the app closes in an orderly way. `createApp` reads it and goes on from there.
+
+- **From what was sent, not what was heard:** listeners still play the 8 s they have in hand, and then get what follows. After a crash, up to 5 s are heard twice.
+- **It does not start by itself when** the host stopped the show (the file is removed), the app was away for more than 10 minutes, or the show was started this way 3 times without running for a minute (it may be what brings the app down).
+- **The host is told:** "The app was restarted, and the show went on by itself" in the health line.
+- **Not kept:** recently played, chat and requests. They are in memory.
+- **`resume()` has to be the last thing in `createApp`.** It looks up files at once. Called earlier, it ran before the look-up existed, every file seemed to be missing, and the show went on with the wrong song. Only a test through the whole app shows this.
+- **The page** finds out from `run` in `.json`, a value that is new for each process. After a crash a browser may not notice that its connection is dead (Chrome sat silent for 12 s), so the page connects anew when its music runs out, or at once if it already has.
+- To stay off air over a restart, stop the stream first.
 
 The same moments are shown to the host: the Party tab has a health line (`components/StreamHealth.tsx`, from `health` in `GET /api/stream`).
 
