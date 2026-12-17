@@ -179,17 +179,20 @@ export const sendHistoryOp = async (op: HistoryOp): Promise<HistoryEntry[]> => {
   return Array.isArray(data.entries) ? data.entries : [];
 };
 
-/** Ask the container what a link is. Nothing is downloaded. */
-export const checkLink = async (url: string, useCookiesFile = false): Promise<LinkInfo> => {
+/** Ask the container what a link is. Nothing is downloaded; `picture` also keeps a small picture of it for History. */
+export const checkLink = async (url: string, useCookiesFile = false, picture = false): Promise<LinkInfo> => {
   const res = await fetch('/api/linkinfo', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url, useCookiesFile }),
+    body: JSON.stringify({ url, useCookiesFile, ...(picture ? { picture } : {}) }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
   return data;
 };
+
+/** The container's own copy, so showing it tells the site nothing. */
+export const thumbUrl = (id: string) => `/api/thumb?id=${id}`;
 
 export const getPlaylists = async (): Promise<Playlists> => {
   const res = await fetch('/api/playlists');

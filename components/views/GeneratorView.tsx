@@ -182,6 +182,7 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({
           url={config.url}
           enabled={server}
           cookies={Boolean(health?.cookiesFile)}
+          picture={config.keepHistory}
           known={known}
           onInfo={(u, info) => {
             setChecked({ url: u, info });

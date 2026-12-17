@@ -48,6 +48,17 @@ describe('history panel', () => {
     expect(onRemove).toHaveBeenCalledWith(titled);
   });
 
+  it('shows the pictures the container keeps, and loads nothing in a browser-only history', () => {
+    const list = [entry({ info: { title: 'A song', thumb: 'a'.repeat(32) } }), entry({ url: 'https://example.com/plain' })];
+    const panel = (where: 'container' | 'browser') => (
+      <HistoryPanel history={list} where={where} keep onUse={noop} onPin={noop} onRemove={noop} onClear={noop} />
+    );
+    const { container, rerender } = render(panel('container'));
+    expect([...container.querySelectorAll('img')].map((i) => i.getAttribute('src'))).toEqual([`/api/thumb?id=${'a'.repeat(32)}`]);
+    rerender(panel('browser'));
+    expect(container.querySelector('img')).toBeNull();
+  });
+
   it('says when history is off, and stays out of the way when there is nothing to show', () => {
     const { container, rerender } = render(
       <HistoryPanel history={[]} where="browser" keep onUse={noop} onPin={noop} onRemove={noop} onClear={noop} />,

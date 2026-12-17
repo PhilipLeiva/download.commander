@@ -21,6 +21,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Runs that use cookies.txt no longer end in a Python traceback ("Read-only file system"): each run uses a temporary copy of the file.
 
 ### Added
+- History: a small picture beside each checked link. The container fetches it once and keeps its own copy, so your browser never contacts the site; it is deleted with the entry.
 - Notes: each link shows whether it has downloaded, with every attempt, how it ended and why it failed.
 - Notes: a "Run here" button on each link downloads it in the container, without going to the Download tab first.
 - Live stream: Medium and Low sound much better (Opus, and Low is now stereo) in browsers that play it. Others, iPhones among them, get MP3 as before. Rebuild both containers (`docker compose up --build -d`).

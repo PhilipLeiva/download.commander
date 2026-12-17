@@ -20,13 +20,15 @@ interface Props {
   enabled: boolean;
   /** A cookies.txt is mounted, which is tried once if the site wants a sign-in. */
   cookies: boolean;
+  /** Also keep a small picture of the link, for History. */
+  picture?: boolean;
   /** What is known about the current link, from this check or from history. */
   known?: LinkInfo;
   onInfo: (url: string, info: LinkInfo) => void;
 }
 
 /** "Check link": shows what the site says the link is, before anything is downloaded. */
-const LinkCheck: React.FC<Props> = ({ url, enabled, cookies, known, onInfo }) => {
+const LinkCheck: React.FC<Props> = ({ url, enabled, cookies, picture = false, known, onInfo }) => {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ url: string; message: string } | null>(null);
   const clean = url.trim();
@@ -40,10 +42,10 @@ const LinkCheck: React.FC<Props> = ({ url, enabled, cookies, known, onInfo }) =>
     try {
       let info: LinkInfo;
       try {
-        info = await checkLink(clean);
+        info = await checkLink(clean, false, picture);
       } catch (e) {
         if (!cookies || !/sign-in/i.test(String((e as Error).message))) throw e;
-        info = await checkLink(clean, true);
+        info = await checkLink(clean, true, picture);
       }
       onInfo(clean, info);
     } catch (e) {
@@ -60,7 +62,9 @@ const LinkCheck: React.FC<Props> = ({ url, enabled, cookies, known, onInfo }) =>
       </button>
       {known && !error && (
         <p className="min-w-0 text-sm">
-          <span className="font-semibold text-slate-100 break-words">{known.title}</span>
+          <span dir="auto" className="font-semibold text-slate-100 break-words">
+            {known.title}
+          </span>
           {describe(known) && <span className="text-slate-400"> · {describe(known)}</span>}
         </p>
       )}

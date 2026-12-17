@@ -1,7 +1,9 @@
 import React from 'react';
 import { HiStar, HiXMark } from 'react-icons/hi2';
 import type { HistoryEntry } from '../lib/history';
+import { thumbUrl } from '../lib/runner';
 import { describe } from './LinkCheck';
+import Thumb from './Thumb';
 import { button, ICON_BUTTON } from './ui';
 
 interface Props {
@@ -21,6 +23,8 @@ const HistoryPanel: React.FC<Props> = ({ history, where, keep, error, onUse, onP
   if (history.length === 0 && keep) return null;
   const sorted = [...history.filter((e) => e.pinned), ...history.filter((e) => !e.pinned)];
   const pinned = history.filter((e) => e.pinned).length;
+  // Only the container keeps pictures. Until one link has one, the rows stay as they are.
+  const pictures = where === 'container' && history.some((e) => e.info?.thumb);
   return (
     <details className="mt-6 bg-slate-800/50 border border-slate-700 rounded-xl text-left">
       <summary className="px-4 py-3 cursor-pointer text-sm font-semibold text-slate-200 select-none">
@@ -42,19 +46,29 @@ const HistoryPanel: React.FC<Props> = ({ history, where, keep, error, onUse, onP
               >
                 <HiStar className="w-4 h-4" />
               </button>
-              <div className="min-w-0 grow">
-                <div className="truncate text-sm text-slate-200" title={e.url}>
-                  {e.info?.title ?? e.url}
-                </div>
-                <div className="truncate text-xs text-slate-400">
-                  {e.info ? `${describe(e.info) ? `${describe(e.info)} · ` : ''}` : ''}
-                  {e.via === 'run' ? 'Run in container' : 'Copied'} · {new Date(e.at).toLocaleString()}
-                </div>
-                {e.info && (
-                  <div className="truncate text-xs text-slate-500" title={e.url}>
-                    {e.url}
-                  </div>
+              {/* On a phone the picture goes above the text, which would otherwise have no room left. */}
+              <div className="min-w-0 grow flex flex-col sm:flex-row sm:items-center gap-x-3 gap-y-1">
+                {pictures && (
+                  <span
+                    className={`${e.info?.thumb ? 'flex' : 'hidden sm:flex'} shrink-0 w-16 h-9 items-center justify-center overflow-hidden rounded bg-slate-900`}
+                  >
+                    <Thumb src={e.info?.thumb && thumbUrl(e.info.thumb)} />
+                  </span>
                 )}
+                <div className="min-w-0 max-w-full">
+                  <div dir="auto" className="truncate text-left text-sm text-slate-200" title={e.url}>
+                    {e.info?.title ?? e.url}
+                  </div>
+                  <div className="truncate text-xs text-slate-400">
+                    {e.info ? `${describe(e.info) ? `${describe(e.info)} · ` : ''}` : ''}
+                    {e.via === 'run' ? 'Run in container' : 'Copied'} · {new Date(e.at).toLocaleString()}
+                  </div>
+                  {e.info && (
+                    <div className="truncate text-xs text-slate-500" title={e.url}>
+                      {e.url}
+                    </div>
+                  )}
+                </div>
               </div>
               <button type="button" onClick={() => onUse(e)} className={`shrink-0 ${button()}`}>
                 Use again
