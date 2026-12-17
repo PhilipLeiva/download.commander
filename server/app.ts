@@ -44,6 +44,7 @@ import { lookupLyrics, parseLyricsLookup } from './lyricsLookup.ts';
 import { lookupLink } from './linkinfo.ts';
 import { readBytes, readJson } from './json.ts';
 import { createParty } from './party.ts';
+import { yieldToStream } from './priority.ts';
 import { createSchedule, MAX_AHEAD_MS } from './schedule.ts';
 import { createListenServer, createStation } from './stream.ts';
 import { parseRunRequest, type RunRequest } from './validate.ts';
@@ -692,7 +693,7 @@ export const createApp = (cfg: ServerConfig): App => {
         shell: false,
         detached: process.platform !== 'win32', // own process group, so cancel can stop ffmpeg too
       });
-      job.child = child;
+      job.child = yieldToStream(child);
       let blocked = false;
       const read = (line: string) => {
         blocked ||= BOT_CHECK.test(line);

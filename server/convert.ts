@@ -5,6 +5,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { yieldToStream } from './priority.ts';
 
 export interface ConvertStatus {
   state: 'running' | 'done' | 'failed';
@@ -101,7 +102,7 @@ export const createConverter = (opts: ConverterOptions) => {
         ...['-progress', 'pipe:1', '-nostats', '-f', 'mp4', part],
       ];
       await new Promise<void>((ok, fail) => {
-        const child = spawn(opts.ffmpeg, args, { stdio: ['ignore', 'pipe', 'ignore'], shell: false });
+        const child = yieldToStream(spawn(opts.ffmpeg, args, { stdio: ['ignore', 'pipe', 'ignore'], shell: false }));
         job.child = child;
         let rest = '';
         child.stdout.setEncoding('utf8');
