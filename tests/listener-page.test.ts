@@ -85,29 +85,41 @@ describe('listener page script', () => {
     expect(text('status')).toBe('Off air');
   });
 
-  it('tints the page from the cover art and goes back to the default for grey or unreadable art', async () => {
+  it('takes the colours of the cover, greys included, and goes back to the default when there is no picture', async () => {
     await open({ live: true, name: 'Radio', title: 'Song', art: true, track: 7, listeners: 1 });
     const art = document.getElementById('art') as HTMLImageElement;
-    const fake = (rgba: number[]) =>
-      vi
-        .spyOn(HTMLCanvasElement.prototype, 'getContext')
-        .mockReturnValue({ drawImage: () => undefined, getImageData: () => ({ data: Uint8ClampedArray.from(rgba) }) } as never);
-    const fill = (r: number, g: number, b: number) => Array.from({ length: 576 }, () => [r, g, b, 255]).flat();
+    const show = (...parts: [number, number, number, number][]) => {
+      const data = parts.flatMap(([r, g, b, n]) => Array.from({ length: n }, () => [r, g, b, 255]).flat());
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+        drawImage: () => undefined,
+        getImageData: () => ({ data: Uint8ClampedArray.from(data) }),
+      } as never);
+      art.dispatchEvent(new Event('load'));
+    };
+    const rgb = (name: string) => {
+      const hex = document.body.style.getPropertyValue(name);
+      expect(hex).toMatch(/^#[0-9a-f]{6}$/);
+      return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    };
 
-    fake(fill(0, 0, 255)); // blue: hue 240
-    art.dispatchEvent(new Event('load'));
-    expect(document.body.style.getPropertyValue('--c1')).toBe('hsl(240,45%,9%)');
-    expect(document.body.style.getPropertyValue('--t1')).toContain('hsl(240,');
+    show([0, 0, 255, 2304]);
+    const [r, g, b] = rgb('--c2');
+    expect(b).toBeGreaterThan(Math.max(r, g) * 2);
+    expect(Math.max(...rgb('--c2'))).toBeLessThan(200); // dark enough for light text
 
-    fake(fill(128, 128, 128)); // grey: no colour to take
-    art.dispatchEvent(new Event('load'));
-    expect(document.body.style.getPropertyValue('--c1')).toBe('');
+    show([128, 128, 128, 2304]); // a grey cover gives a grey page, not a made-up colour
+    const grey = rgb('--c2');
+    expect(Math.max(...grey) - Math.min(...grey)).toBeLessThan(3);
 
-    fake(fill(255, 0, 0));
-    art.dispatchEvent(new Event('load'));
-    expect(document.body.style.getPropertyValue('--c1')).toBe('hsl(0,45%,9%)');
+    // Two colours stay two colours instead of averaging into a third; a few stray pixels are ignored.
+    show([220, 20, 20, 1500], [20, 180, 40, 780], [0, 0, 255, 24]);
+    const [main, second] = [rgb('--c2'), rgb('--c3')];
+    expect(main[0]).toBeGreaterThan(main[1] * 2);
+    expect(second[1]).toBeGreaterThan(second[0] * 2);
+    for (const name of ['--c1', '--c2', '--c3']) expect(rgb(name)[2]).toBeLessThan(100);
+
     art.dispatchEvent(new Event('error')); // art that fails to load puts the default back
-    expect(document.body.style.getPropertyValue('--c1')).toBe('');
+    expect(document.body.style.getPropertyValue('--c2')).toBe('');
     vi.restoreAllMocks();
   });
 
@@ -277,7 +289,8 @@ describe('listener page, settings', () => {
     await open(live);
     expect(box('colours').checked).toBe(true);
     tintTo(0, 0, 255);
-    expect(document.body.style.getPropertyValue('--c1')).toBe('hsl(240,45%,9%)');
+    const blue = document.body.style.getPropertyValue('--c1');
+    expect(blue).toMatch(/^#/);
     box('colours').checked = false;
     box('colours').dispatchEvent(new Event('change'));
     expect(document.body.style.getPropertyValue('--c1')).toBe('');
@@ -286,7 +299,8 @@ describe('listener page, settings', () => {
     expect(document.body.style.getPropertyValue('--c1')).toBe('');
     box('colours').checked = true;
     box('colours').dispatchEvent(new Event('change'));
-    expect(document.body.style.getPropertyValue('--c1')).toBe('hsl(0,45%,9%)'); // the newest cover, no new picture needed
+    expect(document.body.style.getPropertyValue('--c1')).toMatch(/^#/);
+    expect(document.body.style.getPropertyValue('--c1')).not.toBe(blue); // the newest cover, no new picture needed
     vi.restoreAllMocks();
 
     localStorage.setItem('pref-colours', '0');
