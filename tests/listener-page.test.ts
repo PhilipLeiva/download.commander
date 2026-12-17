@@ -560,6 +560,37 @@ describe('listener page, quality', () => {
     expect(playing()).toBe('.mp3');
   });
 
+  const browserBy = (vendor: string) => Object.create(navigator, { vendor: { value: vendor } });
+
+  it('plays Opus at the lower levels where the browser can, and MP3 where it cannot or will not start', async () => {
+    const can = vi.fn((type: string): CanPlayTypeResult => (type.includes('opus') ? 'probably' : ''));
+    HTMLMediaElement.prototype.canPlayType = can;
+    vi.stubGlobal('navigator', browserBy('Google Inc.'));
+    const src = () => audio().getAttribute('src') ?? '';
+    await listen();
+    expect(playing()).toBe('.mp3'); // the best level has only the one
+    pick('32');
+    expect(src()).toContain('.32.ogg?');
+    hear('playing');
+    for (let i = 0; i < 4; i++) {
+      hear('error');
+      await pass(4100);
+    }
+    expect(src()).toContain('.32.mp3?');
+
+    vi.stubGlobal('navigator', browserBy('Apple Computer, Inc.'));
+    await listen();
+    expect(src()).toContain('.32.mp3?');
+    location.hash = '#opus';
+    await listen();
+    expect(src()).toContain('.32.ogg?');
+    location.hash = '';
+    can.mockReturnValue('');
+    vi.stubGlobal('navigator', browserBy('Google Inc.'));
+    await listen();
+    expect(src()).toContain('.32.mp3?');
+  });
+
   it('goes up at a new track after a calm spell if there is room, and waits longer after a try that failed', async () => {
     await listen();
     const sink = async () => {

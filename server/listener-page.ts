@@ -2,7 +2,7 @@
 // document (everything that varies arrives as JSON and is written with textContent), and its CSP lists the hashes of
 // its own style and script, so nothing else can run on it even if the address were framed or injected into.
 import { createHash } from 'node:crypto';
-import { LEVELS, PROBE_BYTES } from './levels.ts';
+import { LEVELS, OPUS_TYPE, PROBE_BYTES } from './levels.ts';
 
 const STYLE = `
 *{box-sizing:border-box;touch-action:manipulation}
@@ -305,8 +305,13 @@ const sync = () => {
 // Quality: every level is its own address. On Automatic the page starts with the best one, goes down a level when the
 // music keeps stopping and a test shows the connection is slow, and goes up again only after a long calm spell and a test that shows there is room. If the
 // better level does not hold, the next try waits twice as long, so it does not go back and forth.
-const LEVELS = ${JSON.stringify(LEVELS.map(({ kbps, name, suffix }) => ({ kbps, name, suffix })))};
+const LEVELS = ${JSON.stringify(LEVELS.map(({ kbps, name, suffix, opus }) => ({ kbps, name, suffix, opus: opus?.suffix })))};
 const PROBE_BYTES = ${PROBE_BYTES};
+// The lower levels sound much better as Opus. Not on Apple devices until somebody has heard it last there, also with the
+// phone locked: add #opus to the address to try. Where it will not start three times in a row, MP3 takes over.
+let opus = Boolean(audio.canPlayType && audio.canPlayType('${OPUS_TYPE}')) && (!/Apple/.test(navigator.vendor || '') || location.hash === '#opus');
+let opusFails = 0;
+const address = () => (opus && LEVELS[level].opus) || LEVELS[level].suffix;
 const MINUTE = 60000, LONGEST = 30 * MINUTE;
 const savedQuality = (() => { try { return localStorage.getItem('pref-quality'); } catch { return null; } })();
 let level = LEVELS.findIndex((l) => String(l.kbps) === savedQuality), auto = level < 0;
@@ -369,7 +374,7 @@ const connect = async (note) => {
   if (!wanted || !live) return;
   detach();
   text('msg', note || (tries ? 'Reconnecting...' : 'Connecting...'));
-  const src = base + LEVELS[level].suffix + '?r=' + Date.now();
+  const src = base + address() + '?r=' + Date.now();
   audio.src = src;
   try { await audio.play(); }
   catch (e) {
@@ -380,6 +385,7 @@ const connect = async (note) => {
 };
 const retry = () => {
   if (!wanted) return;
+  if (!hearing && address() === LEVELS[level].opus && ++opusFails > 2) opus = false;
   detach();
   text('msg', 'Reconnecting...');
   sync();
@@ -399,7 +405,7 @@ const start = () => {
 };
 
 play.addEventListener('click', () => (wanted ? stop('') : start()));
-audio.addEventListener('playing', () => { hearing = true; tries = 0; clearTimeout(stall); stall = 0; text('msg', ''); sync(); });
+audio.addEventListener('playing', () => { hearing = true; tries = 0; opusFails = 0; clearTimeout(stall); stall = 0; text('msg', ''); sync(); });
 // Chrome sends one more of these after the music has stopped, so only real progress means it goes on.
 audio.addEventListener('timeupdate', () => { if (audio.currentTime > stoppedAt + 0.5) { clearTimeout(stall); stall = 0; } });
 audio.addEventListener('waiting', async () => {

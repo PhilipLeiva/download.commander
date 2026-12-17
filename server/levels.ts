@@ -1,10 +1,8 @@
 // The quality levels of the live stream, best first. The station encodes one Icecast mount per level, the listener
 // page offers them as options. `icecast/start.sh` sets a burst size per mount: keep it in step (a test checks it).
 
-export interface Level {
-  kbps: number;
-  name: string;
-  hint: string;
+/** One encoding of a level: an Icecast mount and the address that leads to it. */
+export interface Source {
   mount: string;
   /** What follows the secret token in the address of this level. */
   suffix: string;
@@ -16,6 +14,21 @@ export interface Level {
   burst: number;
 }
 
+export interface Level extends Source {
+  kbps: number;
+  name: string;
+  hint: string;
+  /** The same speed with much better sound, for browsers that play it. The MP3 stays for all others. */
+  opus?: Source;
+}
+
+/** What Opus is sent as, and what a browser is asked about. */
+export const OPUS_TYPE = 'audio/ogg; codecs=opus';
+
+// A constant bitrate, although Opus sounds a little better without: in a quiet passage it would send so little that the
+// next 32 KB block takes a minute to fill, and Chrome stops. Short pages, so that little waits in the encoder.
+const opus = (kbps: number) => ['-c:a', 'libopus', '-b:a', `${kbps}k`, '-vbr', 'off', '-page_duration', '200000'];
+
 const mp3 = (kbps: number, ...more: string[]) => ['-c:a', 'libmp3lame', '-b:a', `${kbps}k`, ...more];
 
 export const LEVELS: Level[] = [
@@ -24,13 +37,21 @@ export const LEVELS: Level[] = [
   {
     ...{ kbps: 64, name: 'Medium', hint: '64 kbps, about 29 MB an hour', mount: '/live-64.mp3', suffix: '.64.mp3', burst: 65536 },
     encode: mp3(64, '-ar', '32000'),
+    opus: { mount: '/live-64.ogg', suffix: '.64.ogg', burst: 65536, encode: opus(64) },
   },
   {
     // One channel at half the sample rate: stereo at this rate sounds watery in MP3.
-    ...{ kbps: 32, name: 'Low', hint: '32 kbps mono, about 14 MB an hour', mount: '/live-32.mp3', suffix: '.32.mp3', burst: 49152 },
+    ...{ kbps: 32, name: 'Low', hint: '32 kbps, about 14 MB an hour', mount: '/live-32.mp3', suffix: '.32.mp3', burst: 49152 },
     encode: mp3(32, '-ar', '24000', '-ac', '1'),
+    opus: { mount: '/live-32.ogg', suffix: '.32.ogg', burst: 49152, encode: opus(32) },
   },
 ];
+
+/** Everything the station encodes. */
+export const SOURCES: (Source & { level: Level; type: string; format: string })[] = LEVELS.flatMap((level) => [
+  { ...level, level, type: 'audio/mpeg', format: 'mp3' },
+  ...(level.opus ? [{ ...level.opus, level, type: 'audio/ogg', format: 'ogg' }] : []),
+]);
 
 /** How far listeners are behind the broadcast: the burst in seconds (Low: 12). It is also sent ahead when a show starts. */
 export const HEAD_START_SECONDS = 8;

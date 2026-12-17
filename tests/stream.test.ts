@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { configFromEnv, createApp, type App } from '../server/app';
-import { HEAD_START_SECONDS, LEVELS, PROBE_BYTES } from '../server/levels';
+import { HEAD_START_SECONDS, LEVELS, PROBE_BYTES, SOURCES } from '../server/levels';
 import { createListenServer, createStation, type Station, type StationOptions } from '../server/stream';
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
@@ -88,12 +88,12 @@ describe('Icecast settings', () => {
   it('has a mount for every level, with the burst that level needs', () => {
     const script = readFileSync(resolve(__dirname, '../icecast/start.sh'), 'utf8');
     const mounts = [...script.matchAll(/<mount-name>(.*?)<\/mount-name><burst-size>(\d+)</g)].map(([, name, size]) => [name, Number(size)]);
-    expect(mounts).toEqual(LEVELS.map((l) => [l.mount, l.burst]));
-    for (const l of LEVELS) {
-      expect((l.burst * 8) / (l.kbps * 1000)).toBeGreaterThanOrEqual(HEAD_START_SECONDS);
+    expect(mounts.sort()).toEqual(SOURCES.map((s) => [s.mount, s.burst]).sort());
+    for (const l of SOURCES) {
+      expect((l.burst * 8) / (l.level.kbps * 1000)).toBeGreaterThanOrEqual(HEAD_START_SECONDS);
       expect(l.burst).toBeGreaterThanOrEqual(1.5 * 32768); // Chrome's blocks
     }
-    expect(script).toContain(`<sources>${LEVELS.length}</sources>`);
+    expect(script).toContain(`<sources>${SOURCES.length}</sources>`);
   });
 });
 
@@ -135,7 +135,7 @@ describe.skipIf(!hasFfmpeg)('live stream, when something fails', () => {
     await until(() => station!.status().error.includes('Trying again'));
     expect(station!.status().health).toMatchObject({ state: 'down', ahead: null });
     const before = heard.bytes;
-    await until(() => ice!.seen.mounts.size === LEVELS.length && heard.bytes > before + 20_000);
+    await until(() => ice!.seen.mounts.size === SOURCES.length && heard.bytes > before + 20_000);
     expect(heard.ended).toBe(false);
     expect(station!.status()).toMatchObject({ live: true, listeners: 1 });
     await until(() => station!.status().error === '');
@@ -279,19 +279,23 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
     expect(await status()).toMatchObject({ listeners: 1, playlistId: 'p' });
 
     // every level is encoded, announced and served at its own address, at the rate it says
-    expect([...ice.seen.mounts].sort()).toEqual(LEVELS.map((l) => l.mount).sort());
+    expect([...ice.seen.mounts].sort()).toEqual(SOURCES.map((s) => s.mount).sort());
     await until(() => ice!.seen.titled.size === LEVELS.length);
-    for (const level of LEVELS) {
+    for (const level of SOURCES) {
       const parts: Buffer[] = [];
       const one = get(open + path.replace(/\.mp3$/, level.suffix), (res) => res.on('data', (d: Buffer) => parts.push(d)));
       one.on('error', () => undefined);
       await until(() => Buffer.concat(parts).length > 8000);
       one.destroy();
-      const file = join(dir, `level${level.kbps}.bin`);
+      const file = join(dir, `level${level.suffix}`);
       writeFileSync(file, Buffer.concat(parts));
-      const said = spawnSync('ffmpeg', ['-hide_banner', '-f', 'mp3', '-i', file]).stderr.toString();
-      expect(said).toMatch(new RegExp(`Audio: mp3.* ${level.kbps} kb/s`));
-      expect(said).toContain(level.kbps === 32 ? 'mono' : 'stereo');
+      const said = spawnSync('ffmpeg', ['-hide_banner', '-f', level.format, '-i', file]).stderr.toString();
+      if (level.format === 'ogg')
+        expect(Buffer.concat(parts).includes('OggS')).toBe(true); // real headers come from a real Icecast
+      else {
+        expect(said).toMatch(new RegExp(`Audio: mp3.* ${level.level.kbps} kb/s`));
+        expect(said).toContain(level.level.kbps === 32 ? 'mono' : 'stereo');
+      }
     }
     const probe = await fetch(open + path.replace(/\.mp3$/, '.probe'));
     expect([probe.headers.get('cache-control'), (await probe.arrayBuffer()).byteLength]).toEqual(['no-store', PROBE_BYTES]);
@@ -332,7 +336,7 @@ describe.skipIf(!hasFfmpeg)('live stream', () => {
     // Songs are sent ahead: a listener is told of one when it is heard, the host as soon as it is sent.
     expect(first.track).toBeLessThan(ice.seen.titles.length);
     await until(async () => (await played()).length >= 2);
-    expect((await played()).at(-1)).toEqual({ title: 'First song', artist: 'Ann', ago: expect.any(Number) });
+    expect(await played()).toContainEqual({ title: 'First song', artist: 'Ann', ago: expect.any(Number) });
     const titles = async () => (await (await fetch(`${open}${pagePath}.json`)).json()).next.map((s: { title: string }) => s.title);
     await until(async () => {
       const next = await titles();

@@ -9,7 +9,7 @@ random() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 
 cat > /tmp/icecast.xml <<EOF
 <icecast>
-  <limits><clients>50</clients><sources>3</sources></limits>
+  <limits><clients>50</clients><sources>5</sources></limits>
   <authentication>
     <source-password>$SOURCE_PASSWORD</source-password>
     <relay-password>$(random)</relay-password>
@@ -22,6 +22,8 @@ cat > /tmp/icecast.xml <<EOF
   <mount type="normal"><mount-name>/live.mp3</mount-name><burst-size>131072</burst-size></mount>
   <mount type="normal"><mount-name>/live-64.mp3</mount-name><burst-size>65536</burst-size></mount>
   <mount type="normal"><mount-name>/live-32.mp3</mount-name><burst-size>49152</burst-size></mount>
+  <mount type="normal"><mount-name>/live-64.ogg</mount-name><burst-size>65536</burst-size></mount>
+  <mount type="normal"><mount-name>/live-32.ogg</mount-name><burst-size>49152</burst-size></mount>
   <paths>
     <basedir>/usr/share/icecast</basedir>
     <logdir>/tmp</logdir>

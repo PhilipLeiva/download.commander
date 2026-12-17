@@ -8,9 +8,10 @@ import { createServer, request, type ClientRequest, type IncomingMessage, type S
 import { basename, dirname, extname } from 'node:path';
 import type { StreamHealth } from '../lib/runner.ts';
 import type { Tags } from '../lib/tags.ts';
-import { HEAD_START_SECONDS, LEVELS, PROBE_BYTES, type Level } from './levels.ts';
 import { ICON_PNG, ICON_SVG } from './icon.ts';
+import { HEAD_START_SECONDS, LEVELS, PROBE_BYTES, SOURCES, type Level } from './levels.ts';
 import { LISTENER_PAGE, LISTENER_PAGE_CSP } from './listener-page.ts';
+import { firstFrame, JOIN_BYTES, SEAM } from './mp3.ts';
 import { createShowFile, type SavedShow } from './onair.ts';
 import { createPacer, type Pacer } from './pace.ts';
 import type { Party } from './party.ts';
@@ -459,13 +460,16 @@ export const createStation = (opts: StationOptions) => {
   /** Start the encoder, and start it again whenever it ends: the show goes on where it was. */
   const encode = (current: Show) => {
     const source = `icecast://source:${encodeURIComponent(opts.password)}@${new URL(opts.icecastUrl).host}`;
-    const label = ['-content_type', 'audio/mpeg', '-ice_name', current.name.replace(/[^\x20-\x7e]/g, '?')];
+    const label = ['-ice_name', current.name.replace(/[^\x20-\x7e]/g, '?')];
     const encoder = spawn(
       opts.ffmpeg,
       [
         ...['-v', 'error', ...PCM, '-i', 'pipe:0'],
         // One process for all levels: they stay in time with each other, and start and fail together.
-        ...LEVELS.flatMap((l) => ['-map', '0:a', ...l.encode, '-flush_packets', '1', ...label, '-f', 'mp3', source + l.mount]),
+        ...SOURCES.flatMap((s) => [
+          ...['-map', '0:a', ...s.encode, '-flush_packets', '1', '-content_type', s.type, ...label],
+          ...['-f', s.format, source + s.mount],
+        ]),
       ],
       { stdio: ['pipe', 'ignore', 'pipe'], shell: false },
     );
@@ -640,23 +644,23 @@ export const createStation = (opts: StationOptions) => {
         const head = { ...noindex, 'Content-Type': 'application/octet-stream', 'Content-Length': PROBE.length };
         return res.writeHead(200, head).end(req.method === 'HEAD' ? undefined : PROBE);
       }
-      const level = LEVELS.find((l) => path === `/listen/${token}${l.suffix}`);
-      if (!level) return refuse(404, 'Not found');
+      const wanted = SOURCES.find((s) => path === `/listen/${token}${s.suffix}`);
+      if (!wanted) return refuse(404, 'Not found');
       if (!show) return refuse(503, 'The stream is off');
-      const headers = { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+      const headers = { 'Content-Type': wanted.type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
       if (req.method === 'HEAD') return res.writeHead(200, headers).end();
       if (listeners.size >= LISTENERS_MAX) return refuse(503, 'The stream is full');
-      listeners.set(res, level);
+      listeners.set(res, wanted.level);
       const current = show;
       const icy = req.headers['icy-metadata'];
       let upstream: ClientRequest | undefined;
       let again: ReturnType<typeof setTimeout> | undefined;
       let missing = performance.now();
       // Icecast may not have the stream yet, or lose it for a moment: the listener stays connected and simply gets what
-      // comes next (MP3 can be joined at any point). Not with titles mixed into the audio: those come at fixed distances.
+      // comes next (MP3 can be joined at any frame, and Ogg begins anew with its own headers). Not with titles mixed into the audio: those come at fixed distances.
       const attach = () => {
         const up = (upstream = request(
-          new URL(level.mount, opts.icecastUrl),
+          new URL(wanted.mount, opts.icecastUrl),
           { headers: icy ? { 'Icy-MetaData': icy } : {}, agent: false },
           (from) => {
             from.on('error', () => undefined); // 'close' follows
@@ -668,6 +672,16 @@ export const createStation = (opts: StationOptions) => {
             if (!res.headersSent) {
               const extra = Object.fromEntries(Object.entries(from.headers).filter(([k]) => k.startsWith('icy-')));
               res.writeHead(200, { ...extra, ...headers });
+            } else if (wanted.format === 'mp3') {
+              let start = Buffer.alloc(0);
+              const join = (data: Buffer) => {
+                start = Buffer.concat([start, data]);
+                if (start.length < JOIN_BYTES) return;
+                from.off('data', join);
+                res.write(Buffer.concat([SEAM, start.subarray(firstFrame(start))]));
+                from.pipe(res, { end: false });
+              };
+              return void from.on('data', join);
             }
             from.pipe(res, { end: false });
           },
