@@ -40,10 +40,13 @@ interface Props {
   reload: () => void;
   player: Player;
   onRun?: () => void;
+  /** A link to start as soon as it is the one in the box, as if "Run here" had been pressed. */
+  runRequest?: string | null;
+  onRunRequestHandled?: () => void;
 }
 
 /** Shown only when the app is served by the container server (GET /api/health succeeds). */
-const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) => {
+const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun, runRequest, onRunRequestHandled }) => {
   const [jobId, setJobId] = useState<string | null>(null);
   const [status, setStatus] = useState<JobStatus | null>(null);
   const [lines, setLines] = useState<string[]>([]);
@@ -55,6 +58,9 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
   const [warnedKey, setWarnedKey] = useState<string | null>(null);
   const sourceRef = useRef<EventSource | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const startedRef = useRef<string | null>(null);
+  const runButtonRef = useRef<HTMLButtonElement>(null);
   const playlists = usePlaylists(health?.loggedIn ? serverStorage : null);
   /** Media files of the run on screen, once it has ended. */
   const [made, setMade] = useState<string[]>([]);
@@ -91,6 +97,19 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
 
   const requestKey = JSON.stringify([config.url, config.playlistMode, config.playlistItems, config.stripUrlParams]);
   const confirmPlaylist = warnedKey === requestKey;
+
+  useEffect(() => {
+    if (!runRequest) {
+      startedRef.current = null;
+      return;
+    }
+    if (!ready || config.url !== runRequest || startedRef.current === runRequest) return;
+    startedRef.current = runRequest;
+    onRunRequestHandled?.();
+    panelRef.current?.scrollIntoView?.({ block: 'nearest' });
+    // Press the button itself, so a requested run asks about playlists exactly like a click does.
+    runButtonRef.current?.click();
+  }, [runRequest, ready, config.url, onRunRequestHandled]);
 
   if (!health) return null;
 
@@ -150,7 +169,7 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
   const progress = running ? latestProgress(lines) : null;
   const age = ytDlpAgeDays(health.ytDlp ?? null);
   return (
-    <div className="mt-6 bg-slate-800/50 rounded-xl border border-slate-700 p-4 text-left">
+    <div ref={panelRef} className="mt-6 bg-slate-800/50 rounded-xl border border-slate-700 p-4 text-left">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs text-slate-400">
           <span className="font-semibold text-slate-200">Run here (in the container)</span> · yt-dlp {health.ytDlp ?? 'not found'} · files
@@ -167,7 +186,7 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun }) =>
             <HiStop className="w-4 h-4" /> Cancel
           </button>
         ) : (
-          <button onClick={onRunClick} disabled={!config.url.trim()} className={button('primary', 'md')}>
+          <button ref={runButtonRef} onClick={onRunClick} disabled={!config.url.trim()} className={button('primary', 'md')}>
             <HiPlay className="w-4 h-4" /> {confirmPlaylist ? 'Run the whole playlist' : 'Run here'}
           </button>
         )}

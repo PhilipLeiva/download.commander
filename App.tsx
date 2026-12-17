@@ -42,6 +42,8 @@ const App = () => {
   // Kept here so files you opened stay open while you switch tabs.
   const localFiles = useLocalFiles();
   const notes = useNotes(health);
+  // A link another tab asked to have run; the Download tab starts it once and clears this.
+  const [runRequest, setRunRequest] = useState<string | null>(null);
   const resolvedTheme = useResolvedTheme(config.theme);
   // Kept here so the AI Metadata tab keeps its content while you switch tabs.
   const [metadata, setMetadata] = useState<MetadataFields>(EMPTY_METADATA);
@@ -100,6 +102,15 @@ const App = () => {
                 updateConfig('url', url);
                 show('download');
               }}
+              onRun={
+                health?.ok && health.loggedIn
+                  ? (url) => {
+                      updateConfig('url', url);
+                      setRunRequest(url);
+                      show('download');
+                    }
+                  : undefined
+              }
             />
           )}
           {view === 'download' && (
@@ -111,6 +122,8 @@ const App = () => {
               health={health}
               reloadHealth={reloadHealth}
               player={player}
+              runRequest={runRequest}
+              onRunRequestHandled={() => setRunRequest(null)}
             />
           )}
           {view === 'party' && <PartyView health={health} reloadHealth={reloadHealth} player={player} localFiles={localFiles} />}

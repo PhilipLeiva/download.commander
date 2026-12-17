@@ -26,9 +26,21 @@ interface GeneratorViewProps {
   health: Health | null | undefined;
   reloadHealth: () => void;
   player: Player;
+  runRequest?: string | null;
+  onRunRequestHandled?: () => void;
 }
 
-const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os, terminal, health, reloadHealth, player }) => {
+const GeneratorView: React.FC<GeneratorViewProps> = ({
+  config,
+  updateConfig,
+  os,
+  terminal,
+  health,
+  reloadHealth,
+  player,
+  runRequest,
+  onRunRequestHandled,
+}) => {
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [isShimmering, setIsShimmering] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
@@ -260,6 +272,8 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({ config, updateConfig, os,
             health={health}
             reload={reloadHealth}
             player={player}
+            runRequest={runRequest}
+            onRunRequestHandled={onRunRequestHandled}
             onRun={() => save(buildYtDlpCommand(config, os, terminal), 'run')}
           />
           <HistoryPanel

@@ -7,9 +7,11 @@ interface Props {
   notes: NotesState;
   /** Put a link into the generator's URL box. */
   onUse: (url: string) => void;
+  /** Start downloading a link in the container. Left out where there is no container to run it. */
+  onRun?: (url: string) => void;
 }
 
-const NotesView: React.FC<Props> = ({ notes, onUse }) => {
+const NotesView: React.FC<Props> = ({ notes, onUse, onRun }) => {
   const { text, setText, place, locked, unsaved, problem, reload, keepMine } = notes;
   // Pick up changes made in another tab or on another device.
   useEffect(() => void reload(), [reload]);
@@ -62,15 +64,25 @@ const NotesView: React.FC<Props> = ({ notes, onUse }) => {
       {links.length > 0 && (
         <>
           <h2 className="mt-6 text-sm font-semibold text-slate-200">Links ({links.length})</h2>
+          {onRun && (
+            <p className="mt-1 text-xs text-slate-400">Run here downloads in the container, with the options set on the Download tab.</p>
+          )}
           <ul className="mt-2 divide-y divide-slate-700">
             {links.map((link) => (
               <li key={link} className="py-2 flex items-center justify-between gap-3">
                 <a href={link} target="_blank" rel="noreferrer" className="min-w-0 truncate text-sm text-blue-300 hover:underline">
                   {link}
                 </a>
-                <button onClick={() => onUse(link)} aria-label={`Use ${link}`} className={`shrink-0 ${button()}`}>
-                  Use
-                </button>
+                <span className="shrink-0 flex items-center gap-2">
+                  <button onClick={() => onUse(link)} aria-label={`Use ${link}`} className={button()}>
+                    Use
+                  </button>
+                  {onRun && (
+                    <button onClick={() => onRun(link)} aria-label={`Run ${link} here`} className={button('primary')}>
+                      Run here
+                    </button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
