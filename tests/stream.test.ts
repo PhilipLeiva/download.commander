@@ -132,12 +132,18 @@ describe.skipIf(!hasFfmpeg)('live stream, when something fails', () => {
     ice!.seen.mounts.clear();
     ice!.drop();
     await until(() => station!.status().error.includes('Trying again'));
+    expect(station!.status().health).toMatchObject({ state: 'down', ahead: null });
     const before = heard.bytes;
     await until(() => ice!.seen.mounts.size === LEVELS.length && heard.bytes > before + 20_000);
     expect(heard.ended).toBe(false);
     expect(station!.status()).toMatchObject({ live: true, listeners: 1 });
     await until(() => station!.status().error === '');
+    const { health } = station!.status();
+    expect(health).toMatchObject({ state: 'good', levels: [{ name: 'High', listeners: 1 }, { listeners: 0 }, { listeners: 0 }] });
+    expect(health!.ahead).toBeGreaterThan(4);
+    expect(health!.problems).toEqual([{ text: 'Lost the connection to the streaming server', times: 1, ago: expect.any(Number) }]);
     station!.stop();
+    expect(station!.status().health).toBeNull();
     await until(() => heard.ended);
   }, 30_000);
 
@@ -148,7 +154,27 @@ describe.skipIf(!hasFfmpeg)('live stream, when something fails', () => {
     const heard = await onAir({ resolve: async () => (++asked === 1 ? join(dir, 'one.mp3') : slow()) });
     await until(() => heard.bytes > 0);
     await until(() => heard.bytes > (128_000 / 8) * 2.5); // the file has one second in it
-    expect(station!.status().live).toBe(true);
+    const { live, health } = station!.status();
+    expect(live).toBe(true);
+    expect(health).toMatchObject({ state: 'low', problems: [{ text: expect.stringMatching(/^Silence was sent/) }] });
+  }, 30_000);
+
+  it('tells the host which file it had to skip', async () => {
+    song(20);
+    await onAir({ resolve: async (item) => (item === 'one.mp3' ? join(dir, item) : undefined) });
+    station!.start('Mix', ['album/gone.mp3', 'one.mp3'], 'p');
+    await until(() => station!.status().health?.state === 'good');
+    expect(station!.status().health!.problems).toMatchObject([
+      { text: 'Skipped a file that is gone or cannot be played: gone.mp3', times: 1 },
+    ]);
+    // Skipping is not a problem, also when the next song has not begun to sound.
+    station!.start('Mix', ['one.mp3', 'one.mp3'], 'p');
+    for (let i = 0; i < 4; i++) {
+      station!.skip();
+      await new Promise((ok) => setTimeout(ok, 30));
+    }
+    await until(() => station!.status().health?.state === 'good');
+    expect(station!.status().health!.problems).toEqual([]);
   }, 30_000);
 });
 

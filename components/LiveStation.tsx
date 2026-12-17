@@ -4,6 +4,7 @@ import type { Station } from '../hooks/useStation';
 import type { Playlist } from '../lib/playlists';
 import CopyButton from './CopyButton';
 import PlannedStart from './PlannedStart';
+import StreamHealth from './StreamHealth';
 import { button, FIELD } from './ui';
 
 /** The live stream: what is on, and the link to give listeners. */
@@ -13,7 +14,7 @@ const LiveStation: React.FC<{ station: Station; playlists: Playlist[] }> = ({ st
   const origin = status.publicUrl ?? `${window.location.protocol}//${window.location.hostname}:${status.port}`;
   const link = `${origin}${status.pagePath}`;
   const direct = `${origin}${status.path}`;
-  const problem = error || status.error;
+  const problem = error || (status.health?.state === 'down' ? '' : status.error); // the health line says it already
 
   return (
     <section aria-label="Live stream" className="mt-4 space-y-2 rounded-xl bg-white/[0.03] p-3">
@@ -38,6 +39,7 @@ const LiveStation: React.FC<{ station: Station; playlists: Playlist[] }> = ({ st
           ? `${status.title || 'Starting'} · ${status.index + 1} of ${status.count} · ${status.listeners} listening`
           : 'Press the broadcast button on a playlist to go live. It repeats until you stop it.'}
       </p>
+      {status.live && <StreamHealth health={status.health} />}
       {status.live && status.next.length > 0 && (
         <p className="text-xs text-slate-500 break-words">Next: {status.next.map((s) => s.title).join(' · ')}</p>
       )}

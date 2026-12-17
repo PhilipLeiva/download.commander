@@ -209,7 +209,21 @@ export const savePlaylists = async (next: Playlists): Promise<Playlists | null> 
   return data;
 };
 
+/** How the live stream is doing, for the host. */
+export interface StreamHealth {
+  /** `low`: little music sent ahead. `down`: the encoder is being started again. */
+  state: 'starting' | 'good' | 'low' | 'down';
+  /** Seconds of music sent ahead, or null when that is not known. */
+  ahead: number | null;
+  /** Newest first, each text once. `ago` in seconds. */
+  problems: { text: string; times: number; ago: number }[];
+  /** Listeners per quality level, best first. */
+  levels: { name: string; listeners: number }[];
+}
+
 export interface StreamStatus {
+  /** Null while the stream is off. */
+  health: StreamHealth | null;
   live: boolean;
   name: string;
   title: string;

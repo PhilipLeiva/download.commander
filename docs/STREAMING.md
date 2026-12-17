@@ -75,6 +75,14 @@ Measured on one machine, at home, with Chrome. Not yet on a real phone or throug
 
 A restart of the app still ends the show (#110).
 
+The same moments are shown to the host: the Party tab has a health line (`components/StreamHealth.tsx`, from `health` in `GET /api/stream`).
+
+- **Healthy, running low, reconnecting.** "Running low" means under 4 s sent ahead; a clock correction alone can take 2 or 3 of the 8, which is why it is not higher. "Reconnecting" lasts until a new encoder has run for 3 s.
+- **Seconds in hand** is what the server has sent ahead, the same for everybody. It says nothing about one listener's own connection.
+- **Listeners on a lower quality** are counted per level. The server cannot tell a choice from Automatic giving way to a slow line; several at once suggests the host's own upload is too slow.
+- **Problems** of this show, the last 5, each text once with a count; the same one within 30 s is one problem that lasts. They are cleared at the next start. To report a new kind, call `note()` in `server/stream.ts` with words that a host understands and no path.
+- A file that the host skips before it sounds is neither a problem nor a failed file. It used to count as failed, so a few quick skips ended the show.
+
 Every recovery writes a line starting with `Stream` to the container's log: `docker logs housecast-app`. None of them should be there on a normal day.
 
 ## Measuring

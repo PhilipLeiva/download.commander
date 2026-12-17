@@ -6,8 +6,9 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer, request, type ClientRequest, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { basename, dirname, extname } from 'node:path';
+import type { StreamHealth } from '../lib/runner.ts';
 import type { Tags } from '../lib/tags.ts';
-import { HEAD_START_SECONDS, LEVELS, PROBE_BYTES } from './levels.ts';
+import { HEAD_START_SECONDS, LEVELS, PROBE_BYTES, type Level } from './levels.ts';
 import { LISTENER_PAGE, LISTENER_PAGE_CSP } from './listener-page.ts';
 import { createPacer, type Pacer } from './pace.ts';
 import type { Party } from './party.ts';
@@ -40,6 +41,11 @@ const HOLD = 10_000;
 const GONE = 60_000;
 /** Longer than a proxy in front (cloudflared: 90 s) keeps an idle connection, so that it never uses one we just closed. */
 const KEEP_ALIVE = 95_000;
+/** With less than this many seconds sent ahead, the host is told. A corrected clock alone can take 2 or 3 of the 8. */
+const WARN_SECONDS = 4;
+const PROBLEMS_KEPT = 5;
+/** The same problem again within this time is one problem that lasts. */
+const SAME_PROBLEM = 30_000;
 const TRYING_AGAIN = 'Lost the connection to the streaming server. Trying again...';
 
 /** The answer, or undefined if it fails or takes too long: a disk that hangs must not stop the music. */
@@ -91,6 +97,7 @@ export interface StationStatus {
   /** What plays after the file on now. */
   next: Song[];
   listeners: number;
+  health: StreamHealth | null;
   /** Path of the audio itself, at the best level, on the listener port (for players such as VLC). */
   path: string;
   /** Path of the listener page: the address to share, which plays in the browser. */
@@ -144,6 +151,10 @@ interface Show {
   heard: boolean;
   /** Any file has. */
   sounded: boolean;
+  /** The file on now was ended on purpose: no sound from it is not a fault of the file. */
+  cut: boolean;
+  /** Ended by the host: does not count as a file that failed, or a few quick skips would end the show. */
+  skipped: boolean;
   next: Song[];
   /** Counts the look-ups for `next`, so that only the latest one is used. */
   look: number;
@@ -170,11 +181,29 @@ export const createStation = (opts: StationOptions) => {
   /** Newest first. Outlives a show, so the last song can still be looked up after it. */
   let recent: (Song & { endedAt: number })[] = [];
   let token = (opts.tokenFile && readToken(opts.tokenFile)) || '';
-  const listeners = new Set<ServerResponse>();
+  const listeners = new Map<ServerResponse, Level>();
+  /** What went wrong in this show, newest first, for the host. */
+  let problems: { text: string; times: number; at: number }[] = [];
+  const note = (text: string) => {
+    const before = problems.find((p) => p.text === text);
+    const times = !before ? 1 : Date.now() - before.at < SAME_PROBLEM ? before.times : before.times + 1;
+    problems = [{ text, times, at: Date.now() }, ...problems.filter((p) => p !== before)].slice(0, PROBLEMS_KEPT);
+  };
+  const health = (): StreamHealth | null => {
+    if (!show) return null;
+    const down = show.lostAt > 0 || error === TRYING_AGAIN;
+    const ahead = down || !show.sounded ? null : Math.max(0, show.pacer.ahead());
+    return {
+      state: down ? 'down' : ahead === null ? 'starting' : ahead < WARN_SECONDS ? 'low' : 'good',
+      ahead,
+      problems: problems.map(({ text, times, at }) => ({ text, times, ago: Math.max(0, (Date.now() - at) / 1000) })),
+      levels: LEVELS.map((level) => ({ name: level.name, listeners: [...listeners.values()].filter((l) => l === level).length })),
+    };
+  };
 
   const newToken = () => {
     token = randomBytes(18).toString('base64url');
-    for (const l of listeners) l.destroy(); // whoever had the old link is cut off
+    for (const l of listeners.keys()) l.destroy(); // whoever had the old link is cut off
     opts.party?.reset();
     recent = [];
     if (!opts.tokenFile) return;
@@ -231,6 +260,7 @@ export const createStation = (opts: StationOptions) => {
 
   /** End the file on now at once, with what was read of it but not yet sent. */
   const cut = (current: Show | undefined) => {
+    if (current) current.cut = true;
     current?.decoder?.kill('SIGKILL');
     current?.decoder?.stdout?.destroy();
   };
@@ -244,7 +274,7 @@ export const createStation = (opts: StationOptions) => {
     clearInterval(ending.beat);
     cut(ending);
     ending.encoder?.kill('SIGKILL');
-    for (const l of listeners) l.end();
+    for (const l of listeners.keys()) l.end();
     listeners.clear();
     opts.party?.stationChanged();
   };
@@ -263,6 +293,7 @@ export const createStation = (opts: StationOptions) => {
     if (current.blocked) {
       if (now - current.blocked < STUCK) return;
       console.error('Stream: the encoder takes no more audio, starting it again');
+      note('The streaming server stopped taking audio');
       current.blocked = 0;
       current.encoder?.kill('SIGKILL');
       return;
@@ -271,6 +302,7 @@ export const createStation = (opts: StationOptions) => {
     const hungry = now - current.hungry;
     if (hungry > STUCK && current.decoder) {
       console.error('Stream: a file gives no sound, going on with the next');
+      note(`Skipped a file that hung: ${basename(current.items[current.index])}`);
       current.hungry = now;
       cut(current);
     }
@@ -279,11 +311,13 @@ export const createStation = (opts: StationOptions) => {
     if (short <= 0 || hungry < (current.sounded ? 2 * BEAT : 5000)) return;
     const bytes = Math.ceil((short + BEAT / 1000) * 44100) * FRAME;
     current.pacer.add(bytes);
+    if (current.sounded) note('Silence was sent because a file was slow to come');
     current.encoder?.stdin?.write(Buffer.alloc(bytes));
   };
 
   const play = async (current: Show): Promise<void> => {
     const item = current.items[current.index];
+    current.cut = current.skipped = false;
     current.hungry ||= performance.now();
     const file = await within(5000, opts.resolve(item));
     if (show !== current) return; // stopped or replaced while looking the file up
@@ -368,7 +402,8 @@ export const createStation = (opts: StationOptions) => {
   };
 
   const next = (current: Show, played: boolean): void => {
-    current.failed = played ? 0 : current.failed + 1;
+    if (!played && !current.cut) note(`Skipped a file that is gone or cannot be played: ${basename(current.items[current.index])}`);
+    current.failed = played ? 0 : current.failed + (current.skipped ? 0 : 1);
     if (current.failed >= current.items.length) return stop('None of the files in the playlist could be played');
     if (current.queued > 0) current.queued--;
     current.index = (current.index + 1) % current.items.length; // a station goes round until stopped
@@ -400,6 +435,7 @@ export const createStation = (opts: StationOptions) => {
       current.lost = performance.now() - current.since > STEADY ? 1 : current.lost + 1;
       if (current.lost > RESTARTS_MAX) return stop('Lost the connection to the streaming server');
       error = TRYING_AGAIN;
+      note('Lost the connection to the streaming server');
       if (!current.lostAt) {
         current.lostAt = Date.now();
         current.lostAhead = Math.max(0, current.pacer.ahead());
@@ -423,9 +459,10 @@ export const createStation = (opts: StationOptions) => {
   const start = (name: string, items: string[], playlistId = '') => {
     stop();
     error = '';
+    problems = [];
     const current: Show = {
       ...{ name, playlistId, items: [...items], index: 0, queued: 0 },
-      ...{ since: 0, lost: 0, lostAt: 0, lostAhead: 0, hungry: 0, blocked: 0, sounded: false },
+      ...{ since: 0, lost: 0, lostAt: 0, lostAhead: 0, hungry: 0, blocked: 0, sounded: false, cut: false, skipped: false },
       ...{ failed: 0, tracks: [], seq: 0, heard: false, next: [], look: 0, songs: new Map() },
       pacer: createPacer(BYTES_PER_SECOND, HEAD_START_SECONDS),
     };
@@ -439,7 +476,10 @@ export const createStation = (opts: StationOptions) => {
   return {
     start,
     stop: () => stop(),
-    skip: () => cut(show),
+    skip: () => {
+      if (show) show.skipped = true;
+      cut(show);
+    },
     newLink: newToken,
     /** Tell the host why something that happened by itself did not work. */
     report: (problem: string) => {
@@ -461,6 +501,7 @@ export const createStation = (opts: StationOptions) => {
       count: show?.items.length ?? 0,
       next: show?.next ?? [],
       listeners: listeners.size,
+      health: health(),
       path: `/listen/${token}.mp3`,
       pagePath: `/listen/${token}`,
       error,
@@ -533,7 +574,7 @@ export const createStation = (opts: StationOptions) => {
       const headers = { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
       if (req.method === 'HEAD') return res.writeHead(200, headers).end();
       if (listeners.size >= LISTENERS_MAX) return refuse(503, 'The stream is full');
-      listeners.add(res);
+      listeners.set(res, level);
       const current = show;
       const icy = req.headers['icy-metadata'];
       let upstream: ClientRequest | undefined;
