@@ -733,7 +733,16 @@ export const createApp = (cfg: ServerConfig): App => {
     return job;
   };
 
-  const summary = (j: Job) => ({ id: j.id, url: j.url, status: j.status, startedAt: j.startedAt, exitCode: j.exitCode });
+  /** Why a run failed: yt-dlp's last error, or else the last thing the log says. */
+  const failureOf = (j: Job) => ([...j.lines].reverse().find((l) => l.startsWith('ERROR:')) ?? j.lines.at(-1))?.slice(0, 300);
+  const summary = (j: Job) => ({
+    id: j.id,
+    url: j.url,
+    status: j.status,
+    startedAt: j.startedAt,
+    exitCode: j.exitCode,
+    ...(j.status === 'failed' ? { error: failureOf(j) } : {}),
+  });
 
   // ---- files ----
   /** Deleting moves a file here, inside the downloads folder, so a slip can be undone by moving it back. */

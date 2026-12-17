@@ -1,6 +1,10 @@
 import React, { useEffect } from 'react';
 import type { NotesState } from '../../hooks/useNotes';
+import { useHistory } from '../../hooks/useHistory';
+import { useJobList } from '../../hooks/useJobList';
+import { attemptsFor, linkState } from '../../lib/attempts';
 import { NOTES_MAX_CHARS, findLinks } from '../../lib/notes';
+import LinkAttempts from '../LinkAttempts';
 import { button, FIELD } from '../ui';
 
 interface Props {
@@ -15,7 +19,14 @@ const NotesView: React.FC<Props> = ({ notes, onUse, onRun }) => {
   const { text, setText, place, locked, unsaved, problem, reload, keepMine } = notes;
   // Pick up changes made in another tab or on another device.
   useEffect(() => void reload(), [reload]);
-  const links = findLinks(text);
+  const server = Boolean(onRun);
+  const jobs = useJobList(server);
+  const { history } = useHistory(server, false); // read only here
+  const links = findLinks(text).map((link) => {
+    const attempts = attemptsFor(link, jobs, history);
+    return { link, attempts, state: linkState(attempts) };
+  });
+  const outstanding = links.filter((l) => l.state !== 'done').length;
 
   if (locked)
     return (
@@ -63,26 +74,42 @@ const NotesView: React.FC<Props> = ({ notes, onUse, onRun }) => {
       )}
       {links.length > 0 && (
         <>
-          <h2 className="mt-6 text-sm font-semibold text-slate-200">Links ({links.length})</h2>
+          <h2 className="mt-6 text-sm font-semibold text-slate-200">
+            Links ({links.length}){outstanding < links.length && ` · ${outstanding} not downloaded`}
+          </h2>
+          <p className="mt-1 text-xs text-slate-400">
+            {server
+              ? 'Status comes from recent runs and history, so an old download can drop off.'
+              : 'Shows commands copied in this browser.'}
+          </p>
           {onRun && (
             <p className="mt-1 text-xs text-slate-400">Run here downloads in the container, with the options set on the Download tab.</p>
           )}
           <ul className="mt-2 divide-y divide-slate-700">
-            {links.map((link) => (
-              <li key={link} className="py-2 flex items-center justify-between gap-3">
-                <a href={link} target="_blank" rel="noreferrer" className="min-w-0 truncate text-sm text-blue-300 hover:underline">
-                  {link}
-                </a>
-                <span className="shrink-0 flex items-center gap-2">
-                  <button onClick={() => onUse(link)} aria-label={`Use ${link}`} className={button()}>
-                    Use
-                  </button>
-                  {onRun && (
-                    <button onClick={() => onRun(link)} aria-label={`Run ${link} here`} className={button('primary')}>
-                      Run here
+            {links.map(({ link, attempts, state }) => (
+              <li key={link} className="py-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <a
+                    href={link}
+                    target="_blank"
+                    rel="noreferrer"
+                    dir="ltr"
+                    className="min-w-0 flex-1 basis-48 truncate text-sm text-blue-300 hover:underline"
+                  >
+                    {link}
+                  </a>
+                  <span className="shrink-0 flex items-center gap-2">
+                    <button onClick={() => onUse(link)} aria-label={`Use ${link}`} className={button()}>
+                      Use
                     </button>
-                  )}
-                </span>
+                    {onRun && (
+                      <button onClick={() => onRun(link)} aria-label={`Run ${link} here`} className={button('primary')}>
+                        Run here
+                      </button>
+                    )}
+                  </span>
+                </div>
+                <LinkAttempts state={state} attempts={attempts} />
               </li>
             ))}
           </ul>

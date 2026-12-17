@@ -141,6 +141,8 @@ describe('container server with a fake yt-dlp', () => {
     const { id } = await (await s.post('/api/jobs', { url: 'https://example.com/fail' })).json();
     const job = await s.waitDone(id);
     expect(job).toMatchObject({ status: 'failed', exitCode: 1 });
+    const [listed] = await (await s.call('/api/jobs')).json();
+    expect(listed.error).toEqual(expect.any(String));
   });
 
   it("retries when YouTube's bot check blocks a run, then gives up", async () => {

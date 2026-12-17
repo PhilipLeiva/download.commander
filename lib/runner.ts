@@ -32,6 +32,8 @@ export interface JobSummary {
   status: JobStatus;
   startedAt: number;
   exitCode: number | null;
+  /** Why it failed, on failed runs only. */
+  error?: string;
 }
 
 export interface FileInfo {
