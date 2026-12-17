@@ -1,14 +1,14 @@
-import React, { useState } from 'react';
-import { HiForward, HiSignal, HiStop } from 'react-icons/hi2';
+import React from 'react';
+import { HiArrowTopRightOnSquare, HiForward, HiSignal, HiStop } from 'react-icons/hi2';
 import type { Station } from '../hooks/useStation';
 import type { Playlist } from '../lib/playlists';
+import CopyButton from './CopyButton';
 import PlannedStart from './PlannedStart';
 import { button, FIELD } from './ui';
 
 /** The live stream: what is on, and the link to give listeners. */
 const LiveStation: React.FC<{ station: Station; playlists: Playlist[] }> = ({ station, playlists }) => {
   const { status, error, send } = station;
-  const [copied, setCopied] = useState(false);
   if (!status) return null;
   const origin = status.publicUrl ?? `${window.location.protocol}//${window.location.hostname}:${status.port}`;
   const link = `${origin}${status.pagePath}`;
@@ -50,28 +50,28 @@ const LiveStation: React.FC<{ station: Station; playlists: Playlist[] }> = ({ st
           onFocus={(e) => e.target.select()}
           className={`${FIELD} min-w-0 basis-full px-3 py-1.5 text-xs font-mono sm:basis-0 sm:grow`}
         />
-        <button
-          type="button"
-          onClick={() => navigator.clipboard?.writeText(link).then(() => setCopied(true))}
+        <CopyButton key={link} text={link} label="Copy link" done="Listen link copied" />
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Open the listener page in a new tab"
           className={button('secondary')}
         >
-          {copied ? 'Copied' : 'Copy link'}
-        </button>
-        <button
-          type="button"
+          <HiArrowTopRightOnSquare aria-hidden="true" className="w-3.5 h-3.5" /> Open player
+        </a>
+        <CopyButton
+          key={direct}
+          text={direct}
+          label="Copy audio link"
+          done="Audio link copied"
+          tone="quiet"
           title="The audio alone, for VLC or another player"
-          onClick={() => navigator.clipboard?.writeText(direct).then(() => setCopied(true))}
-          className={button('quiet')}
-        >
-          Copy audio link
-        </button>
+        />
         <button
           type="button"
           title="Make a new link and cut off the old one"
-          onClick={() => {
-            setCopied(false);
-            void send({ action: 'newLink' });
-          }}
+          onClick={() => void send({ action: 'newLink' })}
           className={button('quiet')}
         >
           New link

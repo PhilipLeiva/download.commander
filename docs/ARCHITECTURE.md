@@ -110,6 +110,8 @@ Behaviour:
 
 `server/stream.ts`, `icecast/`, `hooks/useStation.ts`, `components/LiveStation.tsx`.
 
+The Party tab's copy buttons are `components/CopyButton.tsx`: the label swaps for 2 seconds to "Copied" or "Not copied", and a hidden `role="status"` line says the same to screen readers. "Not copied" matters because a browser offers no clipboard on a plain http address other than localhost. "Open player" is an ordinary link to the listen link with `rel="noopener noreferrer"`, so the new tab gets no handle on the app.
+
 ```
 playlist files -> ffmpeg (one per file, to raw PCM) -> pacer -> ffmpeg (one, MP3 at 128k, 64k and 32k) -> icecast (one mount each) -> app listener port -> listeners
 ```
