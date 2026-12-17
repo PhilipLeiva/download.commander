@@ -47,7 +47,7 @@ const ModeNotice: React.FC<Props> = ({ health }) => {
         </Card>
         <Card title="2. Run here, inside the container">
           Press <span className="font-semibold">Run here</span> under the command. The container uses its own tools, so nothing needs
-          installing, and saves to <span className="font-mono">{folder}</span>. Target and path settings do not apply.
+          installing, and saves to <span className="font-mono break-all">{folder}</span>. Target and path settings do not apply.
           {locked && ' Sign in below first.'}
         </Card>
       </div>

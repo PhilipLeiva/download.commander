@@ -173,7 +173,7 @@ const RunPanel: React.FC<Props> = ({ config, health, reload, player, onRun, runR
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs text-slate-400">
           <span className="font-semibold text-slate-200">Run here (in the container)</span> · yt-dlp {health.ytDlp ?? 'not found'} · files
-          are saved to <code className="font-mono">{health.hostDownloadDir ?? health.downloadDir}</code>
+          are saved to <code className="font-mono break-all">{health.hostDownloadDir ?? health.downloadDir}</code>
           {status && (
             <>
               {' '}

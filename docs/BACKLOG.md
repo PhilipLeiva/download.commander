@@ -122,7 +122,7 @@ Proposal and reasoning in [MEDIA_PLAN.md](MEDIA_PLAN.md). #50 to #56 are done (t
 | # | Item | Size | Model | Notes |
 |---|------|------|-------|-------|
 | 63 | ✅ Player controls jump when the track changes | S | — | Done: the old cover stays until the next loads, the full window keeps a fixed-size layout, and the open Details panel no longer collapses. |
-| 113 | A long folder path widens the page on a phone | S | sonnet | With a long `DOWNLOAD_DIR` or `HOST_DOWNLOAD_HINT`, a 320 px screen becomes about 500 px wide: the path in the Run panel does not wrap (`components/RunPanel.tsx`). |
+| 113 | ✅ A long folder path widens the page on a phone | S | — | Done 2026-12-17: folder paths wrap in the Run panel, Settings, the backup panel and the run-on-your-computer notice. Checked in a browser at 320 px (the notice was not on screen there). |
 
 ## Decisions needed
 

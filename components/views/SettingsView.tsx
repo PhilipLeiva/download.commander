@@ -92,8 +92,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             </li>
             <li>
               <span className="font-semibold">Run here (in the container):</span> uses its own yt-dlp and ffmpeg and saves to{' '}
-              <span className="font-mono">{downloadFolder ?? '/downloads'}</span>. It follows your download options and the output template,
-              but ignores the Target, the three paths and the browser-cookies choice. For logins, put a{' '}
+              <span className="font-mono break-all">{downloadFolder ?? '/downloads'}</span>. It follows your download options and the output
+              template, but ignores the Target, the three paths and the browser-cookies choice. For logins, put a{' '}
               <span className="font-mono">cookies.txt</span> in the cookies folder and tick &quot;Use cookies.txt&quot; next to Run here.
             </li>
           </ul>

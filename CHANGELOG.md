@@ -8,6 +8,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - New icon, a house on dark purple, for the app and now also the live radio page.
 
 ### Fixed
+- A long folder path no longer makes the page wider than a phone screen.
 - Live stream: at Low, a restart of Icecast could stop the music with a decoding error.
 - Live stream: pressing Skip a few times quickly no longer ends the show.
 - Live stream: it no longer ends when Icecast or the encoder fails for a moment. It starts again by itself and listeners stay connected, usually without hearing it. A file that hangs is skipped instead of leaving listeners cut off.

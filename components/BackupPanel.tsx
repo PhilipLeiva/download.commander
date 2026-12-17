@@ -24,9 +24,9 @@ const BackupPanel: React.FC<{ folder: string | null; exportText: () => string }>
     <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-6">
       <h3 className="font-semibold text-slate-200 mb-1">Back up this container</h3>
       <p className="text-xs text-slate-400 mb-4">
-        Copies your notes, job history, downloads and these settings to <span className="font-mono">{folder ?? 'the backup folder'}</span>{' '}
-        on the computer running the container, checks every file, and keeps the 2 newest. Your API key and{' '}
-        <span className="font-mono">.env</span> files are not included.
+        Copies your notes, job history, downloads and these settings to{' '}
+        <span className="font-mono break-all">{folder ?? 'the backup folder'}</span> on the computer running the container, checks every
+        file, and keeps the 2 newest. Your API key and <span className="font-mono">.env</span> files are not included.
       </p>
       <button onClick={() => void run()} disabled={busy} className={button()}>
         {busy ? 'Backing up…' : 'Back up now'}
