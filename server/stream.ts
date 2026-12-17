@@ -10,6 +10,7 @@ import type { StreamHealth } from '../lib/runner.ts';
 import type { Tags } from '../lib/tags.ts';
 import { HEAD_START_SECONDS, LEVELS, PROBE_BYTES, type Level } from './levels.ts';
 import { LISTENER_PAGE, LISTENER_PAGE_CSP } from './listener-page.ts';
+import { createShowFile, type SavedShow } from './onair.ts';
 import { createPacer, type Pacer } from './pace.ts';
 import type { Party } from './party.ts';
 
@@ -17,6 +18,8 @@ import type { Party } from './party.ts';
 export const LISTENERS_MAX = 25;
 /** Random, so nothing on the way can shrink it. */
 const PROBE = randomBytes(PROBE_BYTES);
+/** Changes when the app is restarted, so a page knows that its connections from before are dead. */
+const RUN = randomBytes(4).toString('hex');
 /** Raw audio between the two ffmpegs: 16-bit stereo, so 4 bytes per sample frame. */
 const PCM = ['-f', 's16le', '-ar', '44100', '-ac', '2'];
 const FRAME = 4;
@@ -46,6 +49,10 @@ const WARN_SECONDS = 4;
 const PROBLEMS_KEPT = 5;
 /** The same problem again within this time is one problem that lasts. */
 const SAME_PROBLEM = 30_000;
+/** How often the place in the show is saved. After a crash, up to this much is heard twice. */
+const SAVE_EVERY = 5000;
+/** A show that went on after a restart and ran for this long is all right. */
+const SETTLED = 60_000;
 const TRYING_AGAIN = 'Lost the connection to the streaming server. Trying again...';
 
 /** The answer, or undefined if it fails or takes too long: a disk that hangs must not stop the music. */
@@ -59,6 +66,8 @@ export interface StationOptions {
   password: string;
   /** Where the secret part of the listen address is kept; empty keeps it in memory. */
   tokenFile: string;
+  /** Where the show on air is kept, to go on with it after a restart; empty or missing: a restart ends it. */
+  showFile?: string;
   /** Full path of a playlist item, or undefined if it is gone or outside the downloads folder. */
   resolve: (item: string) => Promise<string | undefined>;
   /** Tags of a resolved file (artist, album, date, lyrics). */
@@ -153,6 +162,12 @@ interface Show {
   sounded: boolean;
   /** The file on now was ended on purpose: no sound from it is not a fault of the file. */
   cut: boolean;
+  /** Where to begin in the next file, in seconds: after a restart, the place where it was. */
+  from: number;
+  /** When the show began or went on (`performance.now()`), and the tries so far (see `SavedShow`). */
+  begun: number;
+  tries: number;
+  savedAt: number;
   /** Ended by the host: does not count as a file that failed, or a few quick skips would end the show. */
   skipped: boolean;
   next: Song[];
@@ -182,6 +197,16 @@ export const createStation = (opts: StationOptions) => {
   let recent: (Song & { endedAt: number })[] = [];
   let token = (opts.tokenFile && readToken(opts.tokenFile)) || '';
   const listeners = new Map<ServerResponse, Level>();
+  const showFile = createShowFile(opts.showFile ?? '');
+  const save = (current: Show) => {
+    current.savedAt = performance.now();
+    if (current.savedAt - current.begun > SETTLED) current.tries = 0;
+    const { name, playlistId, items, queued, index, tries } = current;
+    const track = current.tracks.at(-1);
+    const ahead = current.lostAt ? current.lostAhead - (Date.now() - current.lostAt) / 1000 : current.pacer.ahead();
+    const sent = current.heard && track ? Math.max(0, (Date.now() - track.startedAt) / 1000 + ahead) : current.from;
+    showFile.write({ name, playlistId, items, queued, index, position: sent, at: Date.now(), tries });
+  };
   /** What went wrong in this show, newest first, for the host. */
   let problems: { text: string; times: number; at: number }[] = [];
   const note = (text: string) => {
@@ -271,6 +296,7 @@ export const createStation = (opts: StationOptions) => {
     remember(ending);
     show = undefined;
     error = why;
+    showFile.clear();
     clearInterval(ending.beat);
     cut(ending);
     ending.encoder?.kill('SIGKILL');
@@ -288,6 +314,7 @@ export const createStation = (opts: StationOptions) => {
   /** Called several times a second: covers for a file or an encoder that has stopped giving or taking data. */
   const lookAfter = (current: Show) => {
     const now = performance.now();
+    if (now - current.savedAt > SAVE_EVERY) save(current);
     if (current.lostAt) return; // being restarted
     if (error === TRYING_AGAIN && now - current.since > 3000) error = '';
     if (current.blocked) {
@@ -317,7 +344,9 @@ export const createStation = (opts: StationOptions) => {
 
   const play = async (current: Show): Promise<void> => {
     const item = current.items[current.index];
-    current.cut = current.skipped = false;
+    const { from } = current;
+    // Begun near its end, a file may have nothing left to play: not a fault.
+    current.cut = current.skipped = from > 0;
     current.hungry ||= performance.now();
     const file = await within(5000, opts.resolve(item));
     if (show !== current) return; // stopped or replaced while looking the file up
@@ -327,7 +356,8 @@ export const createStation = (opts: StationOptions) => {
     const tags = await within(3000, opts.tags?.(file));
     if (show !== current) return;
     const seq = ++current.seq;
-    const startedAt = Date.now() + Math.max(0, current.pacer.ahead()) * 1000;
+    const heardFrom = () => Date.now() + (Math.max(0, current.pacer.ahead()) - from) * 1000;
+    const startedAt = heardFrom();
     const track: Track = { title: songOf(item, tags).title, tags: tags ?? {}, startedAt, seq };
     const heard = onAir(current);
     current.tracks = [...current.tracks.slice(heard ? current.tracks.indexOf(heard) : 0), track];
@@ -349,7 +379,20 @@ export const createStation = (opts: StationOptions) => {
       .catch(() => undefined);
     const decoder = spawn(
       opts.ffmpeg,
-      ['-v', 'error', '-nostdin', '-protocol_whitelist', 'file,pipe', '-i', file, '-vn', ...LEVEL, ...PCM, 'pipe:1'],
+      [
+        '-v',
+        'error',
+        '-nostdin',
+        '-protocol_whitelist',
+        'file,pipe',
+        ...(from ? ['-ss', from.toFixed(2)] : []),
+        '-i',
+        file,
+        '-vn',
+        ...LEVEL,
+        ...PCM,
+        'pipe:1',
+      ],
       { stdio: ['ignore', 'pipe', 'ignore'], shell: false },
     );
     current.decoder = decoder;
@@ -362,7 +405,8 @@ export const createStation = (opts: StationOptions) => {
       if (!whole || show !== current || current.seq !== seq) return;
       if (!current.heard) {
         current.heard = current.sounded = true;
-        track.startedAt = Date.now() + Math.max(0, current.pacer.ahead()) * 1000;
+        current.from = 0;
+        track.startedAt = heardFrom();
         tellWhenHeard(current, track);
       }
       current.hungry = 0;
@@ -402,6 +446,7 @@ export const createStation = (opts: StationOptions) => {
   };
 
   const next = (current: Show, played: boolean): void => {
+    current.from = 0;
     if (!played && !current.cut) note(`Skipped a file that is gone or cannot be played: ${basename(current.items[current.index])}`);
     current.failed = played ? 0 : current.failed + (current.skipped ? 0 : 1);
     if (current.failed >= current.items.length) return stop('None of the files in the playlist could be played');
@@ -456,17 +501,19 @@ export const createStation = (opts: StationOptions) => {
     current.resume?.();
   };
 
-  const start = (name: string, items: string[], playlistId = '') => {
+  const start = (name: string, items: string[], playlistId = '', saved?: SavedShow) => {
     stop();
     error = '';
     problems = [];
     const current: Show = {
-      ...{ name, playlistId, items: [...items], index: 0, queued: 0 },
+      ...{ name, playlistId, items: [...items], index: saved?.index ?? 0, queued: saved?.queued ?? 0 },
+      ...{ from: saved?.position ?? 0, tries: saved ? saved.tries + 1 : 0, begun: performance.now(), savedAt: 0 },
       ...{ since: 0, lost: 0, lostAt: 0, lostAhead: 0, hungry: 0, blocked: 0, sounded: false, cut: false, skipped: false },
       ...{ failed: 0, tracks: [], seq: 0, heard: false, next: [], look: 0, songs: new Map() },
       pacer: createPacer(BYTES_PER_SECOND, HEAD_START_SECONDS),
     };
     show = current;
+    save(current); // at once: a crash on the way up has to count as a try
     current.beat = setInterval(() => lookAfter(current), BEAT);
     encode(current);
     void play(current);
@@ -474,8 +521,24 @@ export const createStation = (opts: StationOptions) => {
   };
 
   return {
-    start,
+    start: (name: string, items: string[], playlistId = '') => start(name, items, playlistId),
     stop: () => stop(),
+    /** Go on with the show that was on when the app ended, if that was not long ago. */
+    resume: () => {
+      const saved = showFile.read();
+      if (!saved) return showFile.clear();
+      console.log('Stream: going on with the show that was on before the restart');
+      start(saved.name, saved.items, saved.playlistId, saved);
+      note('The app was restarted, and the show went on by itself');
+    },
+    /** The app is closing: stop, but remember the show for `resume`. */
+    suspend: () => {
+      if (!show) return;
+      save(show);
+      const saved = showFile.read();
+      stop();
+      if (saved) showFile.write(saved);
+    },
     skip: () => {
       if (show) show.skipped = true;
       cut(show);
@@ -532,6 +595,7 @@ export const createStation = (opts: StationOptions) => {
         const next = [...coming.map((t) => ({ title: t.title, artist: t.tags.artist ?? '' })), ...(show?.next ?? [])];
         const body = JSON.stringify({
           live: Boolean(show),
+          run: RUN,
           name: show?.name ?? '',
           title: on?.title ?? '',
           art: Boolean(on?.art),

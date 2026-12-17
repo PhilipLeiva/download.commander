@@ -104,7 +104,8 @@ describe.skipIf(!hasFfmpeg)('live stream, when something fails', () => {
     spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `sine=duration=${seconds}`, file]);
     return file;
   };
-  const onAir = async (opts: Partial<StationOptions>) => {
+  const onAir = async (opts: Partial<StationOptions>, begin = (s: Station) => s.start('Mix', ['one.mp3'], 'p')) => {
+    ice?.close();
     ice = fakeIcecast();
     await listen(ice.server);
     station = createStation({
@@ -114,7 +115,7 @@ describe.skipIf(!hasFfmpeg)('live stream, when something fails', () => {
     door = createListenServer(station);
     await listen(door);
     const heard = { bytes: 0, ended: false, code: 0 };
-    station.start('Mix', ['one.mp3'], 'p');
+    begin(station);
     // At once, as a page does that was waiting for the start: the mount is not there yet.
     get(`http://127.0.0.1:${port(door)}${station.status().path}`, (res) => {
       heard.code = res.statusCode!;
@@ -159,6 +160,30 @@ describe.skipIf(!hasFfmpeg)('live stream, when something fails', () => {
     expect(health).toMatchObject({ state: 'low', problems: [{ text: expect.stringMatching(/^Silence was sent/) }] });
   }, 30_000);
 
+  it('goes on with the show after a restart, in the same song, but not with one that the host stopped', async () => {
+    song(60);
+    const showFile = join(dir, 'onair.json');
+    const onNow = async () => (await fetch(`http://127.0.0.1:${port(door!)}${station!.status().pagePath}.json`)).json();
+    await onAir({ showFile });
+    station!.start('Mix', ['gone.mp3', 'one.mp3'], 'p');
+    await until(() => (station!.status().health?.ahead ?? 0) > 7.5);
+    station!.suspend();
+    expect(station!.status().live).toBe(false);
+    door!.close();
+
+    await onAir({ showFile }, (s) => s.resume());
+    expect(station!.status()).toMatchObject({ live: true, name: 'Mix', playlistId: 'p', index: 1, count: 2 });
+    expect(station!.status().health!.problems[0].text).toMatch(/restarted/);
+    await until(() => station!.status().health?.state === 'good');
+    // Eight seconds had been sent ahead: those are not played again.
+    expect((await onNow()).elapsed).toBeGreaterThan(7);
+    expect((await onNow()).elapsed).toBeLessThan(15);
+
+    station!.stop();
+    station!.resume();
+    expect(station!.status().live).toBe(false);
+  }, 30_000);
+
   it('tells the host which file it had to skip', async () => {
     song(20);
     await onAir({ resolve: async (item) => (item === 'one.mp3' ? join(dir, item) : undefined) });
@@ -175,6 +200,38 @@ describe.skipIf(!hasFfmpeg)('live stream, when something fails', () => {
     }
     await until(() => station!.status().health?.state === 'good');
     expect(station!.status().health!.problems).toEqual([]);
+  }, 30_000);
+});
+
+describe.skipIf(!hasFfmpeg)('live stream, over a restart of the app', () => {
+  it('goes on with the same song', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'dlc-stream-'));
+    for (const name of ['one.mp3', 'two.mp3'])
+      spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=60', join(dir, name)]);
+    ice = fakeIcecast();
+    await listen(ice.server);
+    const begin = async () => {
+      const icecastUrl = `http://127.0.0.1:${port(ice!.server)}`;
+      app = createApp({ ...configFromEnv({ DATA_DIR: dir, DOWNLOAD_DIR: dir }), icecastUrl, icecastPassword: 'pw' });
+      await listen(app.server);
+      return `http://127.0.0.1:${port(app.server)}/api`;
+    };
+    const send = (url: string, body: unknown) =>
+      fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const ready = (api: string) => until(async () => (await (await fetch(`${api}/stream`)).json()).health?.state === 'good');
+
+    let api = await begin();
+    await send(`${api}/playlists`, { rev: 0, playlists: [{ id: 'p', name: 'Mix', items: ['one.mp3', 'two.mp3'] }] });
+    await send(`${api}/stream`, { action: 'start', playlistId: 'p' });
+    await ready(api);
+    await app!.close();
+
+    api = await begin();
+    await ready(api);
+    expect(await (await fetch(`${api}/stream`)).json()).toMatchObject({
+      ...{ live: true, title: 'one', index: 0 },
+      health: { problems: [{ text: expect.stringMatching(/restarted/) }] },
+    });
   }, 30_000);
 });
 

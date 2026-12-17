@@ -367,6 +367,7 @@ export const createApp = (cfg: ServerConfig): App => {
           icecastUrl: cfg.icecastUrl,
           password: cfg.icecastPassword,
           tokenFile: cfg.dataDir ? join(cfg.dataDir, 'stream.json') : '',
+          showFile: cfg.dataDir ? join(cfg.dataDir, 'onair.json') : '',
           resolve: async (item) => (mediaType(item) ? (await resolveInside(item))?.real : undefined),
           artwork: (file) => readArtwork(tools, file),
           duration: (file) => readDuration(tools, file),
@@ -1326,7 +1327,7 @@ export const createApp = (cfg: ServerConfig): App => {
         clearTimeout(j.retry);
         if (j.child) killGroup(j.child, 'SIGTERM');
       }
-      station?.stop();
+      station?.suspend();
       converter.close();
       party?.close();
       schedule?.close();
@@ -1336,5 +1337,6 @@ export const createApp = (cfg: ServerConfig): App => {
       server.close(() => ok());
     });
 
+  station?.resume(); // last: it looks up files at once, with what is set up above
   return { server, listener, jobs, close };
 };
