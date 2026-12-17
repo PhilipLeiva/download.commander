@@ -4,7 +4,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createServer, request, type ClientRequest, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { basename, dirname, extname } from 'node:path';
 import type { Tags } from '../lib/tags.ts';
 import { HEAD_START_SECONDS, LEVELS, PROBE_BYTES } from './levels.ts';
@@ -22,6 +22,29 @@ const FRAME = 4;
 const BYTES_PER_SECOND = 44100 * FRAME;
 /** One loudness for every file, so a quiet download is not followed by a loud one. */
 const LEVEL = ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11'];
+
+// What keeps the stream going when something behind it does not. Times in ms.
+/** How often the show is looked after. */
+const BEAT = 250;
+/** With less than this many seconds sent ahead and no music to send, silence is sent. Icecast drops a source after 10 s without data. */
+const LOW_SECONDS = 2;
+/** A file that gives no sound for this long is given up; so is an encoder that takes none. */
+const STUCK = 15_000;
+/** Tries in a row to get the encoder going again, waiting 0.5, 1, 2, 4, 8, 10, 10 ... s: a minute and a half in all. */
+const RESTARTS_MAX = 12;
+/** An encoder that ran for this long was all right: the count starts again. */
+const STEADY = 30_000;
+/** How long a listener's connection is kept open while the encoder or Icecast comes back. */
+const HOLD = 10_000;
+/** A listener who takes no data for this long is gone (a phone out of reach says no goodbye). */
+const GONE = 60_000;
+/** Longer than a proxy in front (cloudflared: 90 s) keeps an idle connection, so that it never uses one we just closed. */
+const KEEP_ALIVE = 95_000;
+const TRYING_AGAIN = 'Lost the connection to the streaming server. Trying again...';
+
+/** The answer, or undefined if it fails or takes too long: a disk that hangs must not stop the music. */
+const within = <T>(ms: number, answer: Promise<T> | undefined): Promise<T | undefined> =>
+  Promise.race([answer?.catch(() => undefined), new Promise<undefined>((ok) => setTimeout(ok, ms))]);
 
 export interface StationOptions {
   ffmpeg: string;
@@ -95,8 +118,22 @@ interface Show {
   /** How many of the next items were put there by `playNext`. */
   queued: number;
   index: number;
-  encoder: ChildProcess;
+  encoder?: ChildProcess;
+  /** When the encoder was started (`performance.now()`). */
+  since: number;
+  /** Times the encoder was lost in a row. */
+  lost: number;
+  /** When it was lost, while there is none (ms since epoch), and how many seconds had been sent ahead. */
+  lostAt: number;
+  lostAhead: number;
   pacer: Pacer;
+  beat?: ReturnType<typeof setInterval>;
+  /** Since when there is no music to send (`performance.now()`); 0 if there is. */
+  hungry: number;
+  /** Since when the encoder takes no more; 0 if it does. */
+  blocked: number;
+  /** Goes on with the file on now once the encoder takes data again. */
+  resume?: () => void;
   decoder?: ChildProcess;
   /** The one being heard, then those already being sent; the last is the file on now. */
   tracks: Track[];
@@ -105,6 +142,8 @@ interface Show {
   failed: number;
   /** The file on now has produced sound. */
   heard: boolean;
+  /** Any file has. */
+  sounded: boolean;
   next: Song[];
   /** Counts the look-ups for `next`, so that only the latest one is used. */
   look: number;
@@ -161,6 +200,11 @@ export const createStation = (opts: StationOptions) => {
     }
   };
 
+  const announceTrack = (current: Show) => {
+    const track = current.tracks.at(-1);
+    if (track) announce(track.tags.artist ? `${track.tags.artist} - ${track.title}` : track.title);
+  };
+
   /** The file on now is over: put it in the list of what was played. */
   const remember = (current: Show) => {
     if (!current.heard) return;
@@ -197,20 +241,56 @@ export const createStation = (opts: StationOptions) => {
     remember(ending);
     show = undefined;
     error = why;
+    clearInterval(ending.beat);
     cut(ending);
-    ending.encoder.kill('SIGKILL');
+    ending.encoder?.kill('SIGKILL');
     for (const l of listeners) l.end();
     listeners.clear();
+    opts.party?.stationChanged();
+  };
+
+  /** Tell the pages when listeners hear this file begin. */
+  const tellWhenHeard = (current: Show, track: Track) => {
+    const tell = () => show === current && onAir(current) === track && opts.party?.stationChanged();
+    setTimeout(tell, Math.max(0, track.startedAt - Date.now()) + 50).unref();
+  };
+
+  /** Called several times a second: covers for a file or an encoder that has stopped giving or taking data. */
+  const lookAfter = (current: Show) => {
+    const now = performance.now();
+    if (current.lostAt) return; // being restarted
+    if (error === TRYING_AGAIN && now - current.since > 3000) error = '';
+    if (current.blocked) {
+      if (now - current.blocked < STUCK) return;
+      console.error('Stream: the encoder takes no more audio, starting it again');
+      current.blocked = 0;
+      current.encoder?.kill('SIGKILL');
+      return;
+    }
+    if (!current.hungry) return;
+    const hungry = now - current.hungry;
+    if (hungry > STUCK && current.decoder) {
+      console.error('Stream: a file gives no sound, going on with the next');
+      current.hungry = now;
+      cut(current);
+    }
+    // Before the first sound nobody is waiting for the rest of a song, so silence would only delay the start.
+    const short = LOW_SECONDS - current.pacer.ahead();
+    if (short <= 0 || hungry < (current.sounded ? 2 * BEAT : 5000)) return;
+    const bytes = Math.ceil((short + BEAT / 1000) * 44100) * FRAME;
+    current.pacer.add(bytes);
+    current.encoder?.stdin?.write(Buffer.alloc(bytes));
   };
 
   const play = async (current: Show): Promise<void> => {
     const item = current.items[current.index];
-    const file = await opts.resolve(item);
+    current.hungry ||= performance.now();
+    const file = await within(5000, opts.resolve(item));
     if (show !== current) return; // stopped or replaced while looking the file up
     if (!file) return next(current, false);
     // The title tag if the file has one, else the file name. Tags are read first (a quick probe, but not allowed to
     // hold the music up for long) so the announced title is right from the first second.
-    const tags = await Promise.race([opts.tags?.(file).catch(() => undefined), new Promise<undefined>((ok) => setTimeout(ok, 3000))]);
+    const tags = await within(3000, opts.tags?.(file));
     if (show !== current) return;
     const seq = ++current.seq;
     const startedAt = Date.now() + Math.max(0, current.pacer.ahead()) * 1000;
@@ -219,7 +299,7 @@ export const createStation = (opts: StationOptions) => {
     current.tracks = [...current.tracks.slice(heard ? current.tracks.indexOf(heard) : 0), track];
     current.next = current.next.slice(1); // until the look-up is done
     void lookAhead(current).catch(() => undefined);
-    announce(track.tags.artist ? `${track.tags.artist} - ${track.title}` : track.title);
+    announceTrack(current);
     void opts
       .duration?.(file)
       .then((length) => {
@@ -230,6 +310,7 @@ export const createStation = (opts: StationOptions) => {
       .artwork?.(file)
       .then((art) => {
         track.art = art;
+        if (art && show === current && onAir(current) === track) opts.party?.stationChanged();
       })
       .catch(() => undefined);
     const decoder = spawn(
@@ -238,24 +319,40 @@ export const createStation = (opts: StationOptions) => {
       { stdio: ['ignore', 'pipe', 'ignore'], shell: false },
     );
     current.decoder = decoder;
-    const input = current.encoder.stdin!;
     let rest = Buffer.alloc(0);
     decoder.stdout!.on('data', (chunk: Buffer) => {
       // Only whole sample frames go on, so skipping mid-file cannot swap or shift the channels.
       const data = Buffer.concat([rest, chunk]);
       const whole = data.length - (data.length % FRAME);
       rest = data.subarray(whole);
-      if (current.seq === seq) current.heard = true;
-      if (!whole || show !== current) return;
+      if (!whole || show !== current || current.seq !== seq) return;
+      if (!current.heard) {
+        current.heard = current.sounded = true;
+        track.startedAt = Date.now() + Math.max(0, current.pacer.ahead()) * 1000;
+        tellWhenHeard(current, track);
+      }
+      current.hungry = 0;
       current.pacer.add(whole);
       decoder.stdout!.pause();
       const more = () => {
+        if (show !== current || current.decoder !== decoder) return;
         const wait = current.pacer.wait();
-        if (wait) setTimeout(more, Math.min(wait, 250));
-        else decoder.stdout!.resume();
+        if (wait) return void setTimeout(more, Math.min(wait, BEAT));
+        current.hungry = performance.now();
+        decoder.stdout!.resume();
       };
-      if (input.write(data.subarray(0, whole))) more();
-      else input.once('drain', more);
+      // Called by the encoder that takes the data, or by the one that replaces it. Once only.
+      const resume = () => {
+        if (current.resume !== resume) return;
+        current.resume = undefined;
+        current.blocked = 0;
+        more();
+      };
+      current.resume = resume;
+      const input = current.encoder?.stdin;
+      if (input?.write(data.subarray(0, whole))) return resume();
+      current.blocked = performance.now();
+      input?.once('drain', resume);
     });
     let over = false;
     const done = () => {
@@ -278,11 +375,10 @@ export const createStation = (opts: StationOptions) => {
     void play(current);
   };
 
-  const start = (name: string, items: string[], playlistId = '') => {
-    stop();
-    error = '';
+  /** Start the encoder, and start it again whenever it ends: the show goes on where it was. */
+  const encode = (current: Show) => {
     const source = `icecast://source:${encodeURIComponent(opts.password)}@${new URL(opts.icecastUrl).host}`;
-    const label = ['-content_type', 'audio/mpeg', '-ice_name', name.replace(/[^\x20-\x7e]/g, '?')];
+    const label = ['-content_type', 'audio/mpeg', '-ice_name', current.name.replace(/[^\x20-\x7e]/g, '?')];
     const encoder = spawn(
       opts.ffmpeg,
       [
@@ -292,30 +388,52 @@ export const createStation = (opts: StationOptions) => {
       ],
       { stdio: ['pipe', 'ignore', 'pipe'], shell: false },
     );
-    const current: Show = {
-      ...{
-        name,
-        playlistId,
-        items: [...items],
-        index: 0,
-        queued: 0,
-        encoder,
-        pacer: createPacer(BYTES_PER_SECOND, HEAD_START_SECONDS),
-      },
-      ...{ failed: 0, tracks: [], seq: 0, heard: false, next: [], look: 0, songs: new Map() },
-    };
-    show = current;
+    current.encoder = encoder;
+    current.since = performance.now();
     let log = '';
     encoder.stderr!.on('data', (d: Buffer) => (log = (log + d.toString()).slice(-2000)));
     encoder.stdin!.on('error', () => undefined); // reported by 'close'
     const lost = () => {
-      if (show !== current) return;
-      console.error('Stream encoder:', log.replaceAll(encodeURIComponent(opts.password), '***'));
-      stop('Lost the connection to the streaming server');
+      if (show !== current || current.encoder !== encoder) return;
+      console.error('Stream encoder:', log.replaceAll(encodeURIComponent(opts.password), '***') || 'ended');
+      current.encoder = undefined;
+      current.lost = performance.now() - current.since > STEADY ? 1 : current.lost + 1;
+      if (current.lost > RESTARTS_MAX) return stop('Lost the connection to the streaming server');
+      error = TRYING_AGAIN;
+      if (!current.lostAt) {
+        current.lostAt = Date.now();
+        current.lostAhead = Math.max(0, current.pacer.ahead());
+      }
+      setTimeout(() => show === current && encode(current), Math.min(500 * 2 ** (current.lost - 1), 10_000));
     };
     encoder.on('error', lost);
     encoder.on('close', lost);
+    if (!current.lostAt) return;
+    // A new timeline, so the new connection gets its whole head start at once. What had been sent ahead is heard while the
+    // encoder is away; a longer absence moves everything after it.
+    const late = Math.max(0, Date.now() - current.lostAt - current.lostAhead * 1000);
+    for (const t of current.tracks) t.startedAt += late;
+    current.lostAt = 0;
+    current.blocked = 0;
+    current.pacer = createPacer(BYTES_PER_SECOND, HEAD_START_SECONDS);
+    announceTrack(current);
+    current.resume?.();
+  };
+
+  const start = (name: string, items: string[], playlistId = '') => {
+    stop();
+    error = '';
+    const current: Show = {
+      ...{ name, playlistId, items: [...items], index: 0, queued: 0 },
+      ...{ since: 0, lost: 0, lostAt: 0, lostAhead: 0, hungry: 0, blocked: 0, sounded: false },
+      ...{ failed: 0, tracks: [], seq: 0, heard: false, next: [], look: 0, songs: new Map() },
+      pacer: createPacer(BYTES_PER_SECOND, HEAD_START_SECONDS),
+    };
+    show = current;
+    current.beat = setInterval(() => lookAfter(current), BEAT);
+    encode(current);
     void play(current);
+    opts.party?.stationChanged();
   };
 
   return {
@@ -416,26 +534,58 @@ export const createStation = (opts: StationOptions) => {
       if (req.method === 'HEAD') return res.writeHead(200, headers).end();
       if (listeners.size >= LISTENERS_MAX) return refuse(503, 'The stream is full');
       listeners.add(res);
+      const current = show;
       const icy = req.headers['icy-metadata'];
-      const upstream = request(new URL(level.mount, opts.icecastUrl), { headers: icy ? { 'Icy-MetaData': icy } : {} }, (from) => {
-        if (from.statusCode !== 200) {
-          from.resume();
-          return refuse(503, 'The stream is starting. Try again.');
-        }
-        const extra = Object.fromEntries(Object.entries(from.headers).filter(([k]) => k.startsWith('icy-')));
-        res.writeHead(200, { ...extra, ...headers });
-        from.pipe(res);
-      });
-      upstream.on('error', () => (res.headersSent ? res.destroy() : refuse(503, 'The stream is unavailable')));
+      let upstream: ClientRequest | undefined;
+      let again: ReturnType<typeof setTimeout> | undefined;
+      let missing = performance.now();
+      // Icecast may not have the stream yet, or lose it for a moment: the listener stays connected and simply gets what
+      // comes next (MP3 can be joined at any point). Not with titles mixed into the audio: those come at fixed distances.
+      const attach = () => {
+        const up = (upstream = request(
+          new URL(level.mount, opts.icecastUrl),
+          { headers: icy ? { 'Icy-MetaData': icy } : {}, agent: false },
+          (from) => {
+            from.on('error', () => undefined); // 'close' follows
+            from.on('close', () => {
+              if (from.statusCode === 200) missing = performance.now();
+              gone();
+            });
+            if (from.statusCode !== 200) return void from.resume();
+            if (!res.headersSent) {
+              const extra = Object.fromEntries(Object.entries(from.headers).filter(([k]) => k.startsWith('icy-')));
+              res.writeHead(200, { ...extra, ...headers });
+            }
+            from.pipe(res, { end: false });
+          },
+        ));
+        let left = false;
+        const gone = () => {
+          if (left || res.destroyed || res.writableEnded) return;
+          left = true;
+          up.destroy();
+          if (show === current && performance.now() - missing < HOLD && !(icy && res.headersSent)) again = setTimeout(attach, BEAT);
+          else if (res.headersSent) res.end();
+          else refuse(503, 'The stream is starting. Try again.');
+        };
+        up.on('error', gone);
+        up.end();
+      };
+      res.setTimeout(GONE, () => res.destroy());
       res.on('close', () => {
         listeners.delete(res);
-        upstream.destroy();
+        clearTimeout(again);
+        upstream?.destroy();
       });
-      upstream.end();
+      attach();
     },
   };
 };
 
 export type Station = ReturnType<typeof createStation>;
 
-export const createListenServer = (station: Station): Server => createServer((req, res) => station.listen(req, res));
+export const createListenServer = (station: Station): Server => {
+  const server = createServer((req, res) => station.listen(req, res));
+  server.keepAliveTimeout = KEEP_ALIVE;
+  return server;
+};

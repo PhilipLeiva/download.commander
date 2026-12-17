@@ -146,7 +146,7 @@ export const createParty = (settingsFile: string) => {
   };
 
   // ---- from the listeners ----
-  /** Server-sent events: `room` (who is here, your name, your requests) and `chat` (the messages). */
+  /** Server-sent events: `room` (who is here, your name, your requests), `chat` (the messages), `reaction` and `station`. */
   const events = (req: IncomingMessage, res: ServerResponse, headers: Record<string, string>) => {
     const refuse = (code: number, text: string) => res.writeHead(code, { ...headers, 'Content-Type': 'text/plain' }).end(text);
     // A random value the page made up for itself: it keeps the name and limits across a dropped connection.
@@ -270,6 +270,10 @@ export const createParty = (settingsFile: string) => {
     events,
     say,
     status,
+    /** Something about the station changed: the pages ask for it now instead of at their next look. */
+    stationChanged: () => {
+      for (const p of people.values()) for (const page of p.pages) write(page, 'station', 0);
+    },
     hostSays: (raw: unknown): boolean => {
       const text = cleanLine(raw, MESSAGE_MAX);
       if (text) add('Host', text, 'host');

@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { configFromEnv, createApp, type App } from '../server/app';
 import { HEAD_START_SECONDS, LEVELS, PROBE_BYTES } from '../server/levels';
+import { createListenServer, createStation, type Station, type StationOptions } from '../server/stream';
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
 const port = (s: Server | TcpServer) => (s.address() as AddressInfo).port;
@@ -43,16 +44,19 @@ const fakeIcecast = () => {
         if (told.get('mount') === '/live.mp3') seen.titles.push(told.get('song')!);
         socket.end('HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n');
       } else {
+        if (!seen.mounts.has(target)) return socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n');
         socket.write('HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\n\r\n');
         listeners.set(socket, target);
       }
     });
   });
+  /** Icecast restarts: everybody is cut off. */
+  const drop = () => open.forEach((o) => o.destroy());
   const close = () => {
-    open.forEach((o) => o.destroy());
+    drop();
     server.close();
   };
-  return { server, seen, close };
+  return { server, seen, drop, close };
 };
 
 const until = async (test: () => boolean | Promise<boolean>) => {
@@ -66,10 +70,16 @@ const until = async (test: () => boolean | Promise<boolean>) => {
 let app: App | undefined;
 let ice: ReturnType<typeof fakeIcecast> | undefined;
 let dir = '';
+let station: Station | undefined;
+let door: Server | undefined;
 
 afterEach(async () => {
   await app?.close();
+  station?.stop();
+  door?.closeAllConnections();
+  door?.close();
   ice?.close();
+  [app, station, door, ice] = [undefined, undefined, undefined, undefined];
   // Not the sync form: Windows holds the files until the killed ffmpegs have exited.
   await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
@@ -85,6 +95,61 @@ describe('Icecast settings', () => {
     }
     expect(script).toContain(`<sources>${LEVELS.length}</sources>`);
   });
+});
+
+describe.skipIf(!hasFfmpeg)('live stream, when something fails', () => {
+  const song = (seconds: number) => {
+    dir = mkdtempSync(join(tmpdir(), 'dlc-stream-'));
+    const file = join(dir, 'one.mp3');
+    spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `sine=duration=${seconds}`, file]);
+    return file;
+  };
+  const onAir = async (opts: Partial<StationOptions>) => {
+    ice = fakeIcecast();
+    await listen(ice.server);
+    station = createStation({
+      ...{ ffmpeg: 'ffmpeg', icecastUrl: `http://127.0.0.1:${port(ice.server)}`, password: 'pw', tokenFile: '' },
+      ...{ resolve: async (item) => join(dir, item), ...opts },
+    });
+    door = createListenServer(station);
+    await listen(door);
+    const heard = { bytes: 0, ended: false, code: 0 };
+    station.start('Mix', ['one.mp3'], 'p');
+    // At once, as a page does that was waiting for the start: the mount is not there yet.
+    get(`http://127.0.0.1:${port(door)}${station.status().path}`, (res) => {
+      heard.code = res.statusCode!;
+      res.on('data', (d: Buffer) => (heard.bytes += d.length));
+      res.on('close', () => (heard.ended = true));
+    }).on('error', () => undefined);
+    return heard;
+  };
+
+  it('holds a listener who comes before the stream is ready, and through a restart of Icecast', async () => {
+    song(60);
+    const heard = await onAir({});
+    await until(() => heard.bytes > 20_000);
+    expect(heard.code).toBe(200);
+    ice!.seen.mounts.clear();
+    ice!.drop();
+    await until(() => station!.status().error.includes('Trying again'));
+    const before = heard.bytes;
+    await until(() => ice!.seen.mounts.size === LEVELS.length && heard.bytes > before + 20_000);
+    expect(heard.ended).toBe(false);
+    expect(station!.status()).toMatchObject({ live: true, listeners: 1 });
+    await until(() => station!.status().error === '');
+    station!.stop();
+    await until(() => heard.ended);
+  }, 30_000);
+
+  it('sends silence while a file is slow to come, so the stream is not dropped', async () => {
+    song(1);
+    let asked = 0;
+    const slow = () => new Promise<string>((ok) => setTimeout(() => ok(join(dir, 'one.mp3')), 4500));
+    const heard = await onAir({ resolve: async () => (++asked === 1 ? join(dir, 'one.mp3') : slow()) });
+    await until(() => heard.bytes > 0);
+    await until(() => heard.bytes > (128_000 / 8) * 2.5); // the file has one second in it
+    expect(station!.status().live).toBe(true);
+  }, 30_000);
 });
 
 describe.skipIf(!hasFfmpeg)('live stream', () => {
