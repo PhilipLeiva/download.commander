@@ -88,6 +88,7 @@ One notepad of at most 100,000 characters (`NOTES_MAX_CHARS`). The state lives i
 - With the container: `DATA_DIR/notes.json` (the `data` volume), shared by every browser that opens the app and kept across rebuilds. `docker compose down -v` deletes it.
 - Without a server (dev page, static demo), or if the server has no `DATA_DIR`: `localStorage` key `dl-commander-notes`, this browser only.
 - Each server save carries the revision it started from, so a page left open elsewhere gets a 409 and a choice ("Load the other version" or "Keep mine") instead of overwriting newer notes. An unreadable `notes.json` is never overwritten: requests answer 500 until it is fixed or removed.
+- A link that fails 3 tries in a row in Run here (`FAILS_BEFORE_NOTE`) is appended to the notes by the server, with the date, unless it is already there. Tries include the bot-check retries, so one blocked run is enough; otherwise it takes three runs. A successful download resets the count and cancelled runs do not count. The count comes from the job history, so it survives restarts while those jobs are kept. Needs `DATA_DIR`; a page with unsaved notes gets the usual conflict choice.
 - Notes are not part of the settings export. Back them up with `docker compose cp app:/data/notes.json notes-backup.json`; restore with the same command reversed, then reload the page.
 
 ## Playlists

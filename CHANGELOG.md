@@ -12,6 +12,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - Runs that use cookies.txt no longer end in a Python traceback ("Read-only file system"): each run uses a temporary copy of the file.
 
 ### Added
+- A link that fails to download three times is saved in Notes to try again later.
 - Party tab: "Open player" opens the listener page in a new tab, and both copy buttons now confirm on the button itself, or say that nothing was copied.
 - Listener page: sound quality. High (128k), Medium (64k), Low (32k, mono) or Automatic, which goes lower on a slow connection and back up when there is room. Rebuild both containers (`docker compose up --build -d`).
 - "Find lyrics" in the player's Details panel searches LRCLIB by artist, title and track length. "Use lyrics" fills the lyrics box for review, and "Save timed (.lrc)" writes the timed version beside the track so the player follows along.

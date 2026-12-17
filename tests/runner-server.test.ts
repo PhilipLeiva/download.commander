@@ -159,6 +159,27 @@ describe('container server with a fake yt-dlp', () => {
     expect(blocked.lines.at(-1)).toContain('cookies.txt');
   });
 
+  it('saves a link in the notes after three failed tries, once', async () => {
+    const s = await start({ retryDelayMs: 0, dataDir: join(dir, 'data') });
+    const run = async (url: string) => {
+      const { id } = await (await s.post('/api/jobs', { url })).json();
+      return s.waitDone(id);
+    };
+    const notes = async () => (await (await s.call('/api/notes')).json()).text as string;
+
+    await run('https://example.com/fail');
+    await run('https://example.com/fail');
+    expect(await notes()).toBe('');
+    const third = await run('https://example.com/fail');
+    expect(third.lines.at(-1)).toContain('saved in Notes');
+    await run('https://example.com/fail');
+    expect((await notes()).match(/https:\/\/example\.com\/fail/g)).toHaveLength(1);
+
+    // One run that the bot check blocks already makes three tries.
+    await run('https://example.com/botcheck-always');
+    expect(await notes()).toContain('https://example.com/botcheck-always (failed 3 times');
+  });
+
   it('cancel works while waiting to retry', async () => {
     const s = await start({ retryDelayMs: 60_000 });
     const { id } = await (await s.post('/api/jobs', { url: 'https://example.com/botcheck' })).json();
