@@ -23,7 +23,6 @@ import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { isTimed, parseLrc, SIDECAR_EXTENSIONS, SIDECAR_MAX_BYTES, type Sidecar } from '../lib/lyrics.ts';
 import { applyOp, parseHistory, parseOp, type HistoryEntry } from '../lib/history.ts';
 import { isVideo, mediaType } from '../lib/media.ts';
-import { findLinks, NOTES_MAX_CHARS, type Notes } from '../lib/notes.ts';
 import { isLink, isPublicLink, cleanLine, REQUEST_MAX } from '../lib/party.ts';
 import { addToPlaylist, parsePlaylists, PLAYLISTS_MAX_CHARS, type Playlist, type Playlists } from '../lib/playlists.ts';
 import { cacheKey, createConverter } from './convert.ts';
@@ -43,6 +42,7 @@ import { lookup, parseLookup } from './lookup.ts';
 import { lookupLyrics, parseLyricsLookup } from './lyricsLookup.ts';
 import { lookupLink } from './linkinfo.ts';
 import { readBytes, readJson } from './json.ts';
+import { createNotes } from './notes.ts';
 import { createParty } from './party.ts';
 import { configFromEnv, type ServerConfig } from './config.ts';
 import { send } from './http.ts';
@@ -200,59 +200,7 @@ export const createApp = (cfg: ServerConfig): App => {
     }
   }
 
-  // ---- notes ----
-  const notesFile = cfg.dataDir ? join(cfg.dataDir, 'notes.json') : '';
-  /** Throws if the file exists but cannot be read, so that it is never overwritten with an empty notepad. */
-  const readNotes = (): Notes => {
-    if (!existsSync(notesFile)) return { text: '', rev: 0 };
-    const raw = JSON.parse(readFileSync(notesFile, 'utf8')) as Partial<Notes> | null;
-    if (typeof raw?.text !== 'string' || typeof raw.rev !== 'number') throw new Error('notes.json is not valid');
-    return { text: raw.text, rev: raw.rev };
-  };
-
-  /** Append a link that keeps failing to the notes, unless it is already there. Returns whether it was added. */
-  const noteFailedLink = (url: string, tries: number): boolean => {
-    if (!notesFile) return false;
-    try {
-      const { text, rev } = readNotes();
-      if (findLinks(text).includes(url) || text.split(/\s+/).includes(url)) return false;
-      const line = `${url} (failed ${tries} times, ${new Date().toISOString().slice(0, 10)})`;
-      const next: Notes = { text: `${text}${text && !text.endsWith('\n') ? '\n' : ''}${line}\n`, rev: rev + 1 };
-      if (next.text.length > NOTES_MAX_CHARS) return false;
-      writeNotes(next);
-      return true;
-    } catch (e) {
-      console.error('Could not add a failed link to the notes:', (e as Error).message);
-      return false;
-    }
-  };
-
-  const writeNotes = (next: Notes) => {
-    mkdirSync(cfg.dataDir, { recursive: true });
-    writeFileSync(`${notesFile}.tmp`, JSON.stringify(next));
-    renameSync(`${notesFile}.tmp`, notesFile);
-  };
-
-  const handleNotes = async (req: IncomingMessage, res: ServerResponse) => {
-    if (!notesFile) return send(res, 404, { error: 'No data folder to keep notes in' });
-    if (req.method === 'GET') return send(res, 200, readNotes());
-    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
-      return send(res, 415, { error: 'Content-Type must be application/json' });
-    let body: Partial<Notes> | null;
-    try {
-      // Room for the longest notepad with every character escaped.
-      body = (await readJson(req, NOTES_MAX_CHARS * 6 + 1024)) as Partial<Notes> | null;
-    } catch (e) {
-      return send(res, 400, { error: (e as Error).message });
-    }
-    if (typeof body?.text !== 'string' || body.text.length > NOTES_MAX_CHARS) return send(res, 400, { error: 'Invalid notes' });
-    // No await between reading and writing: two saves cannot interleave.
-    const current = readNotes();
-    if (body.rev !== current.rev) return send(res, 409, { error: 'The notes were changed somewhere else' });
-    const next: Notes = { text: body.text, rev: current.rev + 1 };
-    writeNotes(next);
-    return send(res, 200, { rev: next.rev });
-  };
+  const notes = createNotes(cfg);
 
   // ---- playlists ----
   const playlistsFile = cfg.dataDir ? join(cfg.dataDir, 'playlists.json') : '';
@@ -532,7 +480,7 @@ export const createApp = (cfg: ServerConfig): App => {
     collectFiles(job);
     if (status === 'failed') {
       const tries = failedTries(job.url);
-      if (tries >= FAILS_BEFORE_NOTE && noteFailedLink(job.url, tries))
+      if (tries >= FAILS_BEFORE_NOTE && notes.noteFailedLink(job.url, tries))
         addLine(job, `(Failed ${tries} times. The link is saved in Notes to try again later.)`);
     }
     emit(job, 'end', { status, exitCode: code, files: job.files });
@@ -1174,7 +1122,7 @@ export const createApp = (cfg: ServerConfig): App => {
 
     if (!authed) return send(res, 401, { error: 'Sign in required' });
 
-    if (path === '/api/notes' && (method === 'GET' || method === 'POST')) return await handleNotes(req, res);
+    if (path === '/api/notes' && (method === 'GET' || method === 'POST')) return await notes.handle(req, res);
     if (path === '/api/playlists' && (method === 'GET' || method === 'POST')) return await handlePlaylists(req, res);
     if (path === '/api/stream' && (method === 'GET' || method === 'POST')) return await handleStream(req, res);
     if (path === '/api/party' && (method === 'GET' || method === 'POST')) return await handleParty(req, res);
