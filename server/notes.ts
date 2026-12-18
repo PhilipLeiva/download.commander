@@ -63,3 +63,5 @@ export const createNotes = (cfg: ServerConfig) => {
 
   return { handle: handleNotes, noteFailedLink };
 };
+
+export type NoteStore = ReturnType<typeof createNotes>;
