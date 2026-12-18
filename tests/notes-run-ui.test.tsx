@@ -45,7 +45,7 @@ describe('running a note link', () => {
     // Leaving the tab and coming back must not run it again.
     await userEvent.click(screen.getByRole('button', { name: /notes/i }));
     await userEvent.click(screen.getByRole('button', { name: `Use ${LINK}` }));
-    await screen.findByRole('button', { name: /run here/i });
+    await screen.findByRole('button', { name: /^Run here$/ });
     expect(posts(fetchMock)).toHaveLength(1);
   });
 

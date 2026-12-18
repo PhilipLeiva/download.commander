@@ -2,7 +2,16 @@
 // No React and no direct browser globals, so it can be unit tested.
 import { BROWSERS, DEFAULT_OUTPUT_TEMPLATE, getDefaultsForOS, type OS, type WindowsTerminal } from '../constants';
 import { DEFAULT_EXTRAS } from './args';
-import { PLAYLIST_MODES, THEMES, VIDEO_CONTAINERS, VIDEO_QUALITIES, type AppConfig, type PathSettings, type Theme } from '../types';
+import {
+  DOWNLOAD_MODES,
+  PLAYLIST_MODES,
+  THEMES,
+  VIDEO_CONTAINERS,
+  VIDEO_QUALITIES,
+  type AppConfig,
+  type PathSettings,
+  type Theme,
+} from '../types';
 
 // Stored names keep `dl-commander`, the app's name before Housecast: changing them would lose people's saved data.
 export const STORAGE_KEY = 'dl-commander-config';
@@ -50,6 +59,7 @@ export const defaultConfig = (os: OS, terminal: WindowsTerminal): AppConfig => (
   apiKey: '',
   keepHistory: true,
   theme: 'system',
+  downloadMode: 'run',
 });
 
 const pathsOf = (c: PathSettings): PathSettings => ({ binaryPath: c.binaryPath, ffmpegPath: c.ffmpegPath, outputPath: c.outputPath });
@@ -66,6 +76,7 @@ export const sanitizeConfig = (raw: unknown, defaults: AppConfig): AppConfig => 
   // Older versions stored a boolean darkMode: keep the look the user had.
   if (typeof raw.theme !== 'string' && typeof raw.darkMode === 'boolean') out.theme = raw.darkMode ? 'dark' : 'vivid';
   if (!THEMES.includes(out.theme as Theme)) out.theme = 'system';
+  if (!(DOWNLOAD_MODES as readonly unknown[]).includes(out.downloadMode)) out.downloadMode = 'run';
   if (!BROWSERS.some((b) => b.value === out.cookiesBrowser)) out.cookiesBrowser = 'none';
   if (!(VIDEO_QUALITIES as readonly unknown[]).includes(out.videoQuality)) out.videoQuality = 'best';
   if (!(VIDEO_CONTAINERS as readonly unknown[]).includes(out.videoContainer)) out.videoContainer = 'auto';

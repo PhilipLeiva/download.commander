@@ -71,7 +71,7 @@ Housecast is a React 19 + Vite 6 + Tailwind 4 single-page app that builds `yt-dl
 
 ## Container-aware wording
 
-Two ways to use a command: copy it (uses everything in Settings) or Run here (container's own yt-dlp and ffmpeg, saves to the mounted folder; ignores Target, the three paths, browser cookies and the Apple Music option, and `useQuickJS` should stay off because QuickJS is not installed there). When adding a setting, decide which of the two it affects and, if it is copy-only, wrap its label in `<CopyOnly show={container} />` in `SettingsView`, so the page never leaves the user guessing.
+With a container the page asks "How do you want to download?" (`ModeNotice`) and shows only the chosen way, kept in the settings as `downloadMode` (`run` or `copy`, default `run`; a value that is not one of those falls back to `run`): **Run here** shows the run panel (`RunPanel`, its file list and past runs), **Copy to my terminal** shows only the command box. Without a container there is no choice and the command is always shown. While the container check is still running, a user who chose Run here sees neither until it answers, so the page does not flicker. "Run here" on a Notes link switches the mode to `run`. Two ways to use a command: copy it (uses everything in Settings) or Run here (container's own yt-dlp and ffmpeg, saves to the mounted folder; ignores Target, the three paths, browser cookies and the Apple Music option, and `useQuickJS` should stay off because QuickJS is not installed there). When adding a setting, decide which of the two it affects and, if it is copy-only, wrap its label in `<CopyOnly show={container} />` in `SettingsView`, so the page never leaves the user guessing.
 
 ## Hosted demo build
 

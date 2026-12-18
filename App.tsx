@@ -109,6 +109,7 @@ const App = () => {
                 health?.ok && health.loggedIn
                   ? (url) => {
                       updateConfig('url', url);
+                      updateConfig('downloadMode', 'run');
                       setRunRequest(url);
                       show('download');
                     }

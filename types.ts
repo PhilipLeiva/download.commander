@@ -43,12 +43,18 @@ export type PlaylistMode = (typeof PLAYLIST_MODES)[number];
 export type Theme = 'system' | 'vivid' | 'dark';
 export const THEMES: Theme[] = ['system', 'vivid', 'dark'];
 
+/** How the Download page works when there is a container: copy the command, or run it there. */
+export const DOWNLOAD_MODES = ['copy', 'run'] as const;
+export type DownloadMode = (typeof DOWNLOAD_MODES)[number];
+
 /** Everything the user can configure in the UI (persisted in the browser). */
 export interface AppConfig extends CommandConfig {
   apiKey: string;
   /** Remember the links used (and what the site says about them). Off: nothing new is recorded. */
   keepHistory: boolean;
   theme: Theme;
+  /** Only used with a container; without one the page can only copy. */
+  downloadMode: DownloadMode;
 }
 
 export interface PathSettings {

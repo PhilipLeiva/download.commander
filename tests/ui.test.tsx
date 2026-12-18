@@ -502,16 +502,60 @@ describe('container-aware wording', () => {
     expect(screen.queryByText(/Container connected/)).toBeNull();
   });
 
-  it('with a container it explains copy versus Run here and tags the settings that Run here ignores', async () => {
+  it('with a container it offers Run here or Copy to my terminal and tags the settings that Run here ignores', async () => {
     serve();
     const user = userEvent.setup();
     render(<App />);
     expect((await screen.findAllByText(/Container connected/)).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Copy it to your own terminal/)).toBeTruthy();
-    expect(screen.getByText('2. Run here, inside the container')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Copy to my terminal/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Run here ?The container/ })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /Settings/ }));
     expect(await screen.findByText(/You are connected to your container/)).toBeTruthy();
     expect(screen.getAllByText(/copied command only/).length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('download mode', () => {
+  const health = { ok: true, authRequired: false, loggedIn: true, ytDlp: '2026.12.06', downloadDir: '/downloads', cookiesFile: false };
+  const serve = () =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.startsWith('/api/health')
+          ? new Response(JSON.stringify(health), { headers: { 'content-type': 'application/json' } })
+          : new Response('[]', { headers: { 'content-type': 'application/json' } }),
+      ),
+    );
+  const stored = () => JSON.parse(localStorage.getItem('dl-commander-config')!);
+
+  it('shows only Run here at first, shows only the command after the switch, and remembers the choice', async () => {
+    serve();
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+    await screen.findByText(/Run here \(in the container\)/);
+    expect(screen.queryByRole('button', { name: /Copy Command/ })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Copy to my terminal/ }));
+    expect(screen.getByRole('button', { name: /Copy Command/ })).toBeTruthy();
+    expect(screen.queryByText(/Run here \(in the container\)/)).toBeNull();
+    expect(screen.getByRole('button', { name: /Copy to my terminal/ }).getAttribute('aria-pressed')).toBe('true');
+    await vi.waitFor(() => expect(stored().config.downloadMode).toBe('copy'));
+
+    unmount();
+    render(<App />);
+    expect(await screen.findByRole('button', { name: /Copy Command/ })).toBeTruthy();
+    expect(screen.queryByText(/Run here \(in the container\)/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /^Run here ?The container/ }));
+    expect(await screen.findByText(/Run here \(in the container\)/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Copy Command/ })).toBeNull();
+  });
+
+  it('has no switch and always shows the command without a container', async () => {
+    render(<App />);
+    expect(await screen.findByText(/only builds the command/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Copy Command/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Copy to my terminal/ })).toBeNull();
   });
 });
 

@@ -216,3 +216,9 @@ From the market review of 2026-12-15 (see [MARKET.md](MARKET.md)). The build is 
 | 110 | ✅ Live stream: go on after a restart of the app | M | — | Done 2026-12-16: the same song goes on from where it was, unless the host stopped the show, the app was away for more than 10 minutes, or it keeps failing. Listeners reconnect by themselves. Details in [STREAMING.md](STREAMING.md). |
 | 111 | ✅ Party tab: show how healthy the stream is | S | — | Done 2026-12-16: healthy, running low or reconnecting, with the seconds in hand, how many listen on a lower quality, and the last problems. Also fixed: a few quick skips could end the show. Details in [STREAMING.md](STREAMING.md). |
 | 112 | ✅ Live stream: better sound at the low levels | M | — | Done 2026-12-16: Medium and Low are also sent as Opus, with full treble and Low in stereo, to browsers that play it. MP3 stays for Apple devices (until tried, see #83) and as the way back. Details in [STREAMING.md](STREAMING.md#formats-opus-beside-mp3). |
+
+## P2: simpler Download page
+
+| # | Item | Size | Model | Notes |
+|---|------|------|-------|-------|
+| 114 | ✅ Download page: choose Run here or Copy to my terminal | S | - | Done: with a container the page asks how to download and shows only that way (the run panel, or the command box); the choice is kept in the browser (`downloadMode`, default Run here). Without a container only the command shows. Checked at 320 px and after a reload. |

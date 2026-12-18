@@ -5,6 +5,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ## [Unreleased]
 
 ### Changed
+- Download page: with a container you now choose how to download, Run here or Copy to my terminal, and only the chosen one is shown (the command box or the run panel). The choice is remembered in the browser; Run here is the default. Without a container the page still just shows the command.
 - The server code is split into one module per feature (`server/app.ts` went from 1,380 to about 250 lines: server, sign-in and the route table). No change in behaviour.
 - New icon, a house on dark purple, for the app and now also the live radio page.
 

@@ -50,6 +50,9 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({
   const [isShimmering, setIsShimmering] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
   const server = Boolean(health?.ok && health.loggedIn);
+  // Without a container there is only the command. While that is still being checked, show nothing for a user who chose Run here.
+  const showRun = Boolean(health) && config.downloadMode === 'run';
+  const showCommand = health ? config.downloadMode === 'copy' : health === null || config.downloadMode === 'copy';
   const { history, error: historyError, record, setInfo, pin, remove, clear } = useHistory(server, config.keepHistory);
   /** What a check just found, until the link changes. History supplies what was found before. */
   const [checked, setChecked] = useState<{ url: string; info: LinkInfo } | null>(null);
@@ -263,32 +266,36 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({
       {/* Output Section */}
       <div className="lg:col-span-12">
         <section>
-          <ModeNotice health={health} />
-          <div className="relative group">
-            <TerminalOutput config={config} os={os} winTerminal={terminal} onCopy={(c) => save(c, 'copy')} />
-            <div className="absolute top-2 right-2 text-slate-400 opacity-50 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
-              <div
-                className="relative group/tooltip rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
-                tabIndex={0}
-                role="note"
-                aria-label="Web browsers cannot run terminal commands. Copy and paste this command into your terminal app."
-              >
-                <HiQuestionMarkCircle className="w-4 h-4" />
-                <span className="absolute bottom-full right-0 mb-2 w-48 bg-slate-900 text-slate-300 text-xs text-center rounded-md p-2 opacity-0 group-hover/tooltip:opacity-100 group-focus-within/tooltip:opacity-100 transition-opacity pointer-events-none shadow-lg border border-slate-700">
-                  Web browsers cannot run terminal commands. Copy and paste this command into your terminal app.
-                </span>
+          <ModeNotice health={health} mode={config.downloadMode} onMode={(m) => updateConfig('downloadMode', m)} />
+          {showCommand && (
+            <div className="relative group">
+              <TerminalOutput config={config} os={os} winTerminal={terminal} onCopy={(c) => save(c, 'copy')} />
+              <div className="absolute top-2 right-2 text-slate-400 opacity-50 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                <div
+                  className="relative group/tooltip rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                  tabIndex={0}
+                  role="note"
+                  aria-label="Web browsers cannot run terminal commands. Copy and paste this command into your terminal app."
+                >
+                  <HiQuestionMarkCircle className="w-4 h-4" />
+                  <span className="absolute bottom-full right-0 mb-2 w-48 bg-slate-900 text-slate-300 text-xs text-center rounded-md p-2 opacity-0 group-hover/tooltip:opacity-100 group-focus-within/tooltip:opacity-100 transition-opacity pointer-events-none shadow-lg border border-slate-700">
+                    Web browsers cannot run terminal commands. Copy and paste this command into your terminal app.
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-          <RunPanel
-            config={config}
-            health={health}
-            reload={reloadHealth}
-            player={player}
-            runRequest={runRequest}
-            onRunRequestHandled={onRunRequestHandled}
-            onRun={() => save(buildYtDlpCommand(config, os, terminal), 'run')}
-          />
+          )}
+          {showRun && (
+            <RunPanel
+              config={config}
+              health={health}
+              reload={reloadHealth}
+              player={player}
+              runRequest={runRequest}
+              onRunRequestHandled={onRunRequestHandled}
+              onRun={() => save(buildYtDlpCommand(config, os, terminal), 'run')}
+            />
+          )}
           <HistoryPanel
             history={history}
             where={server ? 'container' : 'browser'}
