@@ -65,40 +65,41 @@ Built with React and Vite, with a small Node server in the container. No account
 
 ## 🗺️ Roadmap
 
-Here are some of the planned features and improvements for future versions of Housecast:
+The working list is [docs/BACKLOG.md](docs/BACKLOG.md). What is next:
 
-*   **Cross-Platform Desktop App with Tauri:** (decided against for now; see [docs/POSITIONING.md](docs/POSITIONING.md). The Docker setup covers running downloads locally.)
-    *   Package the existing web application into a native desktop app for macOS, Windows, and Linux using Tauri.
-    *   This will provide a more integrated, offline-first experience, removing the need to run the app in a local development server.
-    *   Benefits include a smaller bundle size, improved performance, and enhanced security.
+* **A first tagged release (0.2.0)** and a public demo, so people can try it and tell me what they need. Housecast has no telemetry, so stars, issues and discussions are the only way to learn what is wanted.
+* **Preview a link before downloading** (opt-in, off by default): show the site's own embedded player, with a warning that it loads that site's scripts and tells the site your address.
+* **One-click Firefox extension install:** the button is built and appears once a Mozilla-signed copy of the extension is in `public/`.
+* **Testing the radio on more devices:** in particular a phone switching between wifi and mobile data while listening, and the lowest sound quality for long sessions.
 
-*   **Automated Post-Download Actions:**
-    *   **"Add to Apple Music" Automation (macOS):** done as a checkbox that appends an `--exec` move step to the generated command. Original idea: automatically move the downloaded and tagged audio file to the user's `"Automatically Add to Music"` folder on macOS. This will completely streamline the process of adding new songs to the Apple Music library.
-    *   **Custom Folder Actions:**
-        *   Allow users to specify a custom folder where downloaded files should be moved after processing.
+What it will not become, and why, is in [docs/POSITIONING.md](docs/POSITIONING.md):
 
-*   **Enhanced User Experience:**
-    *   **Download Queue & History:** Implement a system to queue multiple URLs for command generation and keep a history of past downloads.
-    *   **In-App Command Execution:** Explore the possibility of running `yt-dlp` and `ffmpeg` commands directly from the app interface, providing real-time progress and output.
-
-*   **Expanded AI Capabilities:**
-    *   **Batch Metadata Fetching:** Add the ability to analyze and fetch metadata for multiple URLs at once.
+* **Not a hosted download service.** It runs on your own machine, with a `yt-dlp` that your own Docker build fetches. No prebuilt image or installer contains `yt-dlp` or `ffmpeg`.
+* **Not a media server or a public radio directory.** The radio is for people you invite, by a secret link.
+* **Not a desktop app for now.** The Docker container covers running it locally.
 
 ## ⚙️ Workflow
 
-1. **Paste URL:** Paste your media link (e.g., a YouTube video) into the main input field.
-2. **Configure Download:**
-    * Toggle **Audio Extraction** to get a high-quality MP3.
-    * Enable **Add Metadata** and **Embed Thumbnail** to include tags and cover art.
-    * Open **More options** for video quality and container, playlist handling, subtitles, SponsorBlock, speed limit, proxy and a download archive.
-    * The `yt-dlp` command is generated for you in real-time.
-3. **(Optional) Fetch AI Metadata:**
-    * Navigate to the **AI Metadata** tab.
-    * Click **Analyze URL** to fetch tags using your Gemini API key. You can get a key from Google AI Studio.
-    * The `ffmpeg` command to apply these tags will be generated.
-4. **Copy & Execute:**
-    * Copy the generated `yt-dlp` command and run it in your terminal to download the file.
-    * After downloading, copy and run the generated `ffmpeg` command to tag the file.
+Use any of the three on their own.
+
+**1. Build a command** (any browser, nothing to install)
+
+1. **Paste a link** into the main input field.
+2. **Choose what you want:** Audio (a high-quality MP3) or Video, then **Add Metadata** and **Embed Thumbnail** for tags and cover art. **More options** has video quality and container, playlist handling, subtitles, SponsorBlock, speed limit, proxy and a download archive. The `yt-dlp` command updates as you go.
+3. **(Optional) AI Metadata:** on the **AI Metadata** tab, paste what the site reports and use your own Gemini key to clean it up. The `ffmpeg` command that applies the tags is generated.
+4. **Copy and run** the command in your own terminal. Run the `ffmpeg` command afterwards if you used the AI tab.
+
+**2. Download and play with the container** (see [Run with Docker](#-run-with-docker))
+
+1. Start it with `docker compose up --build` and open <http://localhost:8080>.
+2. Paste a link and press **Check link** to see its title and length, then **Run here**. The log streams in the page and the file lands in your `downloads` folder.
+3. Press play on a file to open the player. Edit its tags, cover art and lyrics in **Details**, and add it to a playlist.
+
+**3. Go live for friends** (needs the container)
+
+1. On the **Party** tab, make a playlist and add files to it.
+2. Press the broadcast button, or plan a start time. Copy the **listen link** and send it to the people you want to listen; they need no account.
+3. Watch who is listening, chat as host and approve or decline song requests. Stop the stream when you are done. **New link** makes a fresh listen link and cuts off the old one, if it has gone further than you meant.
 
 ## 🐳 Run with Docker
 
