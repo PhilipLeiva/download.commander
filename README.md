@@ -2,7 +2,7 @@
   <br />
   <h1 align="center">Housecast 🚀</h1>
   <p align="center">
-    An intelligent web app for generating precise <code>yt-dlp</code> and <code>ffmpeg</code> commands.
+    Your own music library and private radio in one self-hosted container, with a safe <code>yt-dlp</code> command builder.
   </p>
   <br />
 </div>
@@ -28,11 +28,14 @@ Housecast is a command builder. It writes a `yt-dlp` command for you to review a
 
 ## 🤔 Why Housecast?
 
-`yt-dlp` is an incredibly powerful tool for downloading media, but mastering its vast number of command-line options can be complex and time-consuming. **Housecast** demystifies this process with a user-friendly web interface.
+**Housecast** started as a way to write `yt-dlp` commands without memorising its options, and has grown into a small home for your own audio: a library you can play, tag and put in playlists, and a private radio for friends.
 
-This app empowers you to visually configure download settings and instantly generates the precise `yt-dlp` command you need. It also features an **AI Metadata Assistant**, powered by the Gemini API, to automatically fetch and tag your media files, and it even generates the `ffmpeg` command to apply them.
+* **Library:** play your files in the browser, edit tags and cover art, find lyrics, keep playlists and export them as M3U8.
+* **Radio:** go live from a playlist and share a secret listen link. Listeners need no account and get chat, reactions, song requests (which you approve) and a choice of sound quality. It runs from your own machine and is for people you invite.
+* **Command builder:** visually configure a download and get a safely quoted `yt-dlp` command to review and run. In the Docker container a **Run here** button runs it for you.
+* **AI Metadata Assistant** (optional, your own Gemini key): cleans up the details a site reports and writes the `ffmpeg` command that applies them.
 
-Built with React and Vite, Housecast is a modern tool designed to streamline your entire media downloading workflow.
+Built with React and Vite, with a small Node server in the container. No accounts and no telemetry; the optional lookups (Gemini, lyrics, tags) only run when you press their button.
 
 ## ✨ Key Features
 

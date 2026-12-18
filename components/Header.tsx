@@ -45,7 +45,7 @@ const Header: React.FC<HeaderProps> = ({ view, home, setView, hasConfirmedInstal
           Housecast
         </h1>
         <p className="mt-1 sm:mt-2 text-sm sm:text-base text-slate-400">
-          A high-precision <span className="text-slate-300 font-mono">yt-dlp</span> command generator.
+          Your music library and private radio, with a safe <span className="text-slate-300 font-mono">yt-dlp</span> command builder.
         </p>
       </div>
       <div className="mt-3 sm:mt-4 lg:mt-0 flex flex-col items-center md:items-start lg:items-end gap-3">
