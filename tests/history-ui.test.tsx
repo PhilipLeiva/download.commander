@@ -40,6 +40,10 @@ describe('history panel', () => {
 
     await user.click(screen.getAllByRole('button', { name: 'Use again' })[0]);
     expect(onUse).toHaveBeenCalledWith(titled);
+    // one text color only: with two, the stylesheet's order decides and the grey one won
+    const colors = (name: string) => screen.getByRole('button', { name }).className.match(/(?<!\S)text-\w+-\d+/g);
+    expect(colors('Unpin A song')).toEqual(['text-amber-300']);
+    expect(colors('Pin https://example.com/plain')).toEqual(['text-slate-400']);
     await user.click(screen.getByRole('button', { name: 'Unpin A song' }));
     expect(onPin).toHaveBeenCalledWith(titled, false);
     await user.click(screen.getByRole('button', { name: 'Pin https://example.com/plain' }));

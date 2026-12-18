@@ -4,7 +4,7 @@ import type { HistoryEntry } from '../lib/history';
 import { thumbUrl } from '../lib/runner';
 import { describe } from './LinkCheck';
 import Thumb from './Thumb';
-import { button, ICON_BUTTON } from './ui';
+import { button, ICON_BUTTON, iconButton } from './ui';
 
 interface Props {
   history: HistoryEntry[];
@@ -42,7 +42,7 @@ const HistoryPanel: React.FC<Props> = ({ history, where, keep, error, onUse, onP
                 aria-label={e.pinned ? `Unpin ${e.info?.title ?? e.url}` : `Pin ${e.info?.title ?? e.url}`}
                 aria-pressed={Boolean(e.pinned)}
                 title={e.pinned ? 'Pinned: kept until you unpin it' : 'Pin to keep it'}
-                className={`${ICON_BUTTON} ${e.pinned ? 'text-amber-300' : ''}`}
+                className={iconButton(e.pinned ? 'text-amber-300' : undefined)}
               >
                 <HiStar className="w-4 h-4" />
               </button>

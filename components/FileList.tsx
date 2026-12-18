@@ -6,7 +6,7 @@ import { fileUrl, type FileInfo } from '../lib/runner';
 import type { PlaylistStore } from '../hooks/usePlaylists';
 import PlaylistPicker from './PlaylistPicker';
 import Thumb from './Thumb';
-import { button, ICON_BUTTON } from './ui';
+import { button, ICON_BUTTON, iconButton } from './ui';
 
 /** How long the tick stays after a file was queued. */
 const ADDED_MS = 1500;
@@ -120,7 +120,7 @@ const FileList: React.FC<Props> = ({ files, player, playlists, onDelete }) => {
                   onClick={() => enqueue(f.path)}
                   aria-label={`Add ${f.path} to queue`}
                   title={added === f.path ? 'Added to queue' : 'Add to queue'}
-                  className={`${ICON_BUTTON} ${added === f.path ? 'text-emerald-300' : ''}`}
+                  className={iconButton(added === f.path ? 'text-emerald-300' : undefined)}
                 >
                   {added === f.path ? <HiCheck className="panel-swap w-5 h-5" /> : <HiPlus className="w-5 h-5" />}
                 </button>

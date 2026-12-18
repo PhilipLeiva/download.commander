@@ -16,9 +16,13 @@ const SIZE = { sm: 'px-3 py-1.5 text-xs', md: 'px-4 py-2 text-sm' } as const;
 export const button = (tone: keyof typeof TONE = 'secondary', size: keyof typeof SIZE = 'sm') =>
   `${BUTTON_BASE} ${TONE[tone]} ${SIZE[size]}`;
 
-/** A round button holding only an icon; give it an aria-label. */
-export const ICON_BUTTON =
-  'shrink-0 grid place-items-center w-9 h-9 rounded-full text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer transition active:scale-90';
+/**
+ * A round button holding only an icon; give it an aria-label. Pass another text color here, never as a class beside it:
+ * of two color classes the one later in the stylesheet wins, whatever their order on the element.
+ */
+export const iconButton = (color = 'text-slate-400') =>
+  `shrink-0 grid place-items-center w-9 h-9 rounded-full ${color} hover:bg-white/10 hover:text-white cursor-pointer transition active:scale-90`;
+export const ICON_BUTTON = iconButton();
 
 /** Text inputs, text areas and drop-downs. */
 export const FIELD =

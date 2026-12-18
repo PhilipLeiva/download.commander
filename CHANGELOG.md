@@ -8,6 +8,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 - New icon, a house on dark purple, for the app and now also the live radio page.
 
 ### Fixed
+- The star of a pinned History entry is now yellow, and the tick after adding a file to a playlist is green; both stayed grey.
 - A long folder path no longer makes the page wider than a phone screen.
 - Live stream: at Low, a restart of Icecast could stop the music with a decoding error.
 - Live stream: pressing Skip a few times quickly no longer ends the show.
