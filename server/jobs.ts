@@ -1,3 +1,4 @@
+// Runs yt-dlp with an argv array (never through a shell).
 // Download jobs: starting yt-dlp, keeping its log, retries after YouTube's bot check, cancelling, and a history that survives restarts.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -364,3 +365,5 @@ export const createJobs = (cfg: ServerConfig, { notes }: { notes: NoteStore }) =
 
   return { jobs, launch, busy, handleList, handleStart, handleOne, stopAll };
 };
+
+export type JobRunner = ReturnType<typeof createJobs>;
