@@ -21,7 +21,6 @@ import { basename, dirname, extname, join, normalize, relative, resolve, sep } f
 import { runBackup } from './backup.ts';
 import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { isTimed, parseLrc, SIDECAR_EXTENSIONS, SIDECAR_MAX_BYTES, type Sidecar } from '../lib/lyrics.ts';
-import { applyOp, parseHistory, parseOp, type HistoryEntry } from '../lib/history.ts';
 import { isVideo, mediaType } from '../lib/media.ts';
 import { isLink, isPublicLink, cleanLine, REQUEST_MAX } from '../lib/party.ts';
 import { addToPlaylist } from '../lib/playlists.ts';
@@ -40,17 +39,16 @@ import {
 } from './tags.ts';
 import { lookup, parseLookup } from './lookup.ts';
 import { lookupLyrics, parseLyricsLookup } from './lyricsLookup.ts';
-import { lookupLink } from './linkinfo.ts';
 import { readBytes, readJson } from './json.ts';
 import { createNotes } from './notes.ts';
 import { createPlaylists } from './playlists.ts';
+import { createHistory } from './history.ts';
 import { createParty } from './party.ts';
 import { configFromEnv, type ServerConfig } from './config.ts';
 import { send } from './http.ts';
 import { yieldToStream } from './priority.ts';
 import { createSchedule, MAX_AHEAD_MS } from './schedule.ts';
 import { createListenServer, createStation } from './stream.ts';
-import { createThumbs } from './thumbs.ts';
 import { parseRunRequest, type RunRequest } from './validate.ts';
 
 export { configFromEnv, type ServerConfig };
@@ -908,103 +906,7 @@ export const createApp = (cfg: ServerConfig): App => {
     return send(res, 200, await lookup(cfg.lookupSources, query.artist, query.title));
   };
 
-  // ---- saved history and link check ----
-  const historyFile = cfg.dataDir ? join(cfg.dataDir, 'history.json') : '';
-  const thumbs = cfg.dataDir
-    ? createThumbs(join(cfg.dataDir, 'thumbs'), cfg.ffmpegBin, { allowPrivate: cfg.allowPrivatePictures })
-    : undefined;
-  /** Throws if the file exists but cannot be read, so that it is never overwritten with an empty list. */
-  const readHistory = (): HistoryEntry[] =>
-    existsSync(historyFile) ? parseHistory(JSON.parse(readFileSync(historyFile, 'utf8')) as unknown) : [];
-
-  /** GET: the list. POST one change (`add`, `info`, `pin`, `remove`, `clear`); the server applies it to its own copy. */
-  const handleHistory = async (req: IncomingMessage, res: ServerResponse) => {
-    if (!historyFile) return send(res, 404, { error: 'No data folder to keep history in' });
-    if (req.method === 'GET') return send(res, 200, { entries: readHistory() });
-    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
-      return send(res, 415, { error: 'Content-Type must be application/json' });
-    let op;
-    try {
-      op = parseOp(await readJson(req, 64 * 1024));
-    } catch (e) {
-      return send(res, 400, { error: (e as Error).message });
-    }
-    if (!op) return send(res, 400, { error: 'Invalid change' });
-    // No await between reading and writing: two changes cannot interleave.
-    const before = readHistory();
-    const entries = applyOp(before, op);
-    mkdirSync(cfg.dataDir, { recursive: true });
-    writeFileSync(`${historyFile}.tmp`, JSON.stringify(entries));
-    renameSync(`${historyFile}.tmp`, historyFile);
-    thumbs?.tidy(before, entries, op.op === 'clear');
-    return send(res, 200, { entries });
-  };
-
-  /** GET /api/thumb?id=: the small picture of a checked link. */
-  const handleThumb = (res: ServerResponse, id: string) => {
-    const data = thumbs?.read(id);
-    if (!data) return send(res, 404, { error: 'No picture' });
-    res.writeHead(200, {
-      'Content-Type': 'image/jpeg',
-      'Content-Length': data.length,
-      // An id always names the same picture. Not for long, so a cleared history does not linger in the browser.
-      'Cache-Control': 'private, max-age=3600',
-      'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': 'sandbox',
-    });
-    return res.end(data);
-  };
-
-  const webLink = (value: unknown): string | undefined => {
-    try {
-      const parsed = new URL(String(value ?? ''));
-      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : undefined;
-    } catch {
-      return undefined;
-    }
-  };
-  const checks: number[] = [];
-  let checking = 0;
-  /**
-   * POST `{ url, useCookiesFile?, picture? }`: what the site says the link is. Starts no download. `picture` also keeps a
-   * small copy of the site's picture; without it nothing is stored.
-   */
-  const handleLinkInfo = async (req: IncomingMessage, res: ServerResponse) => {
-    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
-      return send(res, 415, { error: 'Content-Type must be application/json' });
-    let body: { url?: unknown; useCookiesFile?: unknown; picture?: unknown } | null;
-    try {
-      body = (await readJson(req, 8 * 1024)) as typeof body;
-    } catch (e) {
-      return send(res, 400, { error: (e as Error).message });
-    }
-    const url = webLink(body?.url);
-    if (!url) return send(res, 400, { error: 'Enter a web link (http or https).' });
-    const useCookies = body?.useCookiesFile === true;
-    if (useCookies && !(cfg.cookiesFile && existsSync(cfg.cookiesFile)))
-      return send(res, 400, { error: 'No cookies file is mounted in the container' });
-    const now = Date.now();
-    while (checks.length && now - checks[0] > 60_000) checks.shift();
-    if (checks.length >= 20 || checking >= 2) return send(res, 429, { error: 'Too many checks. Wait a moment.' });
-    checks.push(now);
-    checking += 1;
-    // yt-dlp may rewrite the cookie file it is given, and the mount is read-only: work on a private copy.
-    const copy = useCookies ? join(tmpdir(), `dlc-cookies-${randomUUID()}.txt`) : undefined;
-    try {
-      if (copy) {
-        copyFileSync(cfg.cookiesFile, copy);
-        chmodSync(copy, 0o600);
-      }
-      const { info, picture } = await lookupLink({ bin: cfg.ytDlpBin, prefix: cfg.ytDlpPrefix, url, cookiesFile: copy });
-      const thumb = body?.picture === true && picture ? await thumbs?.add(picture) : undefined;
-      return send(res, 200, thumb ? { ...info, thumb } : info);
-    } catch (e) {
-      return send(res, 502, { error: (e as Error).message });
-    } finally {
-      checking -= 1;
-      if (copy) rmSync(copy, { force: true });
-    }
-  };
+  const history = createHistory(cfg);
 
   // ---- backup ----
   let backingUp = false;
@@ -1099,9 +1001,10 @@ export const createApp = (cfg: ServerConfig): App => {
       return await handleSidecar(res, new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '');
     }
     if (path === '/api/lookup' && method === 'POST') return await handleLookup(req, res);
-    if (path === '/api/history' && (method === 'GET' || method === 'POST')) return await handleHistory(req, res);
-    if (path === '/api/thumb' && method === 'GET') return handleThumb(res, new URL(req.url ?? '', 'http://x').searchParams.get('id') ?? '');
-    if (path === '/api/linkinfo' && method === 'POST') return await handleLinkInfo(req, res);
+    if (path === '/api/history' && (method === 'GET' || method === 'POST')) return await history.handle(req, res);
+    if (path === '/api/thumb' && method === 'GET')
+      return history.thumb(res, new URL(req.url ?? '', 'http://x').searchParams.get('id') ?? '');
+    if (path === '/api/linkinfo' && method === 'POST') return await history.linkInfo(req, res);
     if (path === '/api/jobs' && method === 'GET') return send(res, 200, [...jobs.values()].map(summary).reverse());
     if (path === '/api/jobs' && method === 'POST') {
       if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
