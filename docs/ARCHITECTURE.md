@@ -18,6 +18,7 @@ Housecast is a React 19 + Vite 6 + Tailwind 4 single-page app that builds `yt-dl
 | `lib/args.ts` | Pure `yt-dlp` argument builder shared by the browser (quoted text) and the server (spawn argv). Must stay free of DOM and `import.meta.env`. |
 | `components/AdvancedOptions.tsx` | "More options" panel (quality, container, playlist, subtitles, SponsorBlock, limit, proxy, archive). Text fields show an inline hint and `aria-invalid` when a value would be left out. |
 | `lib/history.ts`, `hooks/useHistory.ts`, `components/HistoryPanel.tsx`, `components/LinkCheck.tsx` | Saved history: the last 25 links plus pinned ones (up to 100), each with the title the site reports (from "Check link"), the options used and how it was used. With the container it lives in `DATA_DIR/history.json` (shared by every device); otherwise in `localStorage` key `dl-commander-history`. The "Keep history" setting (`config.keepHistory`, default on) stops new records. See "Saved history and link check" below. |
+| `lib/embed.ts`, `components/LinkPreview.tsx` | The opt-in preview of the pasted link. See "Link preview" below. |
 | `lib/progress.ts`, `lib/urls.ts` | Pure helpers: `[download] x%` parsing, yt-dlp version age, batch URL list parsing. |
 | `components/BatchMetadata.tsx` | AI Metadata batch mode: up to 10 links, asked one at a time, each result loaded into the editor on request. |
 | `lib/runner.ts` | Browser client for the container API. |
@@ -358,6 +359,16 @@ See [BACKLOG.md](BACKLOG.md). The API key is still stored in plain localStorage 
 - No backend: keeps the tool trivially hostable and private. The cost is that any AI key is held in the browser.
 - Command text is generated in the UI rather than executed, so the app has no ability to harm the machine; this changes if a desktop (Tauri) build with execution is added.
 - Distribution is limited to a static command builder and a self-hosted container; no hosted downloader, no prebuilt image or installer containing yt-dlp, no bundled yt-dlp in a desktop app. Full reasoning in [POSITIONING.md](POSITIONING.md).
+
+## Link preview
+
+The only part of the app that loads another site's page, so it is opt-in and narrow:
+
+- `embedFor(link)` in `lib/embed.ts` knows YouTube, Vimeo and SoundCloud. The frame address is rebuilt from an id that matched a strict pattern, never taken from the link. To add a site, add its rule and tests there, then try a real link in a browser: Dailymotion was dropped because its player answers 403 on other pages.
+- No request is made before the warning is accepted. The yes is per site and held in `App` state (`previewSites`), so it survives tab changes but not a reload. Do not persist it, export it or make it a setting.
+- The frame is sandboxed (`allow-scripts allow-same-origin allow-presentation`): it keeps its own origin, and cannot open windows or navigate the app, so "Watch on YouTube" inside it does nothing.
+- YouTube gets this page's origin as referrer, because without it the player stops with error 153; the warning says so. The others get `no-referrer`. YouTube uses `youtube-nocookie.com` and Vimeo `dnt=1`.
+- Hidden in the demo build, whose host does not allow frames. If the app page ever gets a Content-Security-Policy, `frame-src` must list the three player hosts.
 
 ## Saved history and link check
 

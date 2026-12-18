@@ -6,6 +6,7 @@ import AdvancedOptions from '../AdvancedOptions';
 import Checkbox from '../Checkbox';
 import HistoryPanel from '../HistoryPanel';
 import LinkCheck from '../LinkCheck';
+import LinkPreview, { type PreviewSite } from '../LinkPreview';
 import { useHistory } from '../../hooks/useHistory';
 import type { Player } from '../../hooks/usePlayer';
 import { buildYtDlpCommand } from '../../lib/commands';
@@ -28,6 +29,8 @@ interface GeneratorViewProps {
   player: Player;
   runRequest?: string | null;
   onRunRequestHandled?: () => void;
+  previewSites: PreviewSite[];
+  setPreviewSites: React.Dispatch<React.SetStateAction<PreviewSite[]>>;
 }
 
 const GeneratorView: React.FC<GeneratorViewProps> = ({
@@ -40,6 +43,8 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({
   player,
   runRequest,
   onRunRequestHandled,
+  previewSites,
+  setPreviewSites,
 }) => {
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [isShimmering, setIsShimmering] = useState(false);
@@ -188,6 +193,13 @@ const GeneratorView: React.FC<GeneratorViewProps> = ({
             setChecked({ url: u, info });
             setInfo(u, info);
           }}
+        />
+
+        <LinkPreview
+          url={config.url}
+          allowed={previewSites}
+          onAllow={(site) => setPreviewSites((s) => [...s, site])}
+          onStop={(site) => setPreviewSites((s) => s.filter((x) => x !== site))}
         />
 
         {/* Mode Toggles */}

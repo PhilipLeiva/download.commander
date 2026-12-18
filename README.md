@@ -60,6 +60,7 @@ Built with React and Vite, with a small Node server in the container. No account
 
 **Around it**
 
+* **Preview a link before downloading** (YouTube, Vimeo, SoundCloud) in the site's own player. Off until you say yes, because it loads that site's scripts and shows it your IP address.
 * **Notes** for links to retry, **send pages here** from your browser (Firefox extension or a bookmark), **settings export and import**, **backups** from a button or a weekly script, and optional sign-in for the container.
 * No accounts and no telemetry. See [Responsible use](#️-responsible-use).
 
@@ -68,7 +69,6 @@ Built with React and Vite, with a small Node server in the container. No account
 The working list is [docs/BACKLOG.md](docs/BACKLOG.md). What is next:
 
 * **A first tagged release (0.2.0)** and a public demo, so people can try it and tell me what they need. Housecast has no telemetry, so stars, issues and discussions are the only way to learn what is wanted.
-* **Preview a link before downloading** (opt-in, off by default): show the site's own embedded player, with a warning that it loads that site's scripts and tells the site your address.
 * **One-click Firefox extension install:** the button is built and appears once a Mozilla-signed copy of the extension is in `public/`.
 * **Testing the radio on more devices:** in particular a phone switching between wifi and mobile data while listening, and the lowest sound quality for long sessions.
 

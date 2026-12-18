@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import Footer from './components/Footer';
+import type { PreviewSite } from './components/LinkPreview';
 import Header, { type MainView, type View } from './components/Header';
 import PlayerBar from './components/PlayerBar';
 import GeneratorView from './components/views/GeneratorView';
@@ -44,6 +45,8 @@ const App = () => {
   const notes = useNotes(health);
   // A link another tab asked to have run; the Download tab starts it once and clears this.
   const [runRequest, setRunRequest] = useState<string | null>(null);
+  // Sites whose own player may be shown for a link. Memory only: a reload asks again.
+  const [previewSites, setPreviewSites] = useState<PreviewSite[]>([]);
   const resolvedTheme = useResolvedTheme(config.theme);
   // Kept here so the AI Metadata tab keeps its content while you switch tabs.
   const [metadata, setMetadata] = useState<MetadataFields>(EMPTY_METADATA);
@@ -124,6 +127,8 @@ const App = () => {
               player={player}
               runRequest={runRequest}
               onRunRequestHandled={() => setRunRequest(null)}
+              previewSites={previewSites}
+              setPreviewSites={setPreviewSites}
             />
           )}
           {view === 'party' && <PartyView health={health} reloadHealth={reloadHealth} player={player} localFiles={localFiles} />}

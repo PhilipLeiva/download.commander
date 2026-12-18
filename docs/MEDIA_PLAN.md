@@ -1,6 +1,6 @@
 # Media player, playlists and saved history: options and plan
 
-Status: #50 built (2026-12-11) #51 and #56 (2026-12-13); #52 and #53 built (2026-12-14; no folder memory, and no Library tab: playlists sit under the file list); #54 was built 2026-12-16 (thumbnails followed on 2026-12-17 as #99); #55 was built 2026-12-16 except the opt-in embed preview (now #102). Backlog items #50 to #55 track the phases. Written 2026-12-11.
+Status: #50 built (2026-12-11) #51 and #56 (2026-12-13); #52 and #53 built (2026-12-14; no folder memory, and no Library tab: playlists sit under the file list); #54 was built 2026-12-16 (thumbnails followed on 2026-12-17 as #99); #55 was built 2026-12-16 except the opt-in embed preview (built 2026-12-18 as #102). Backlog items #50 to #55 track the phases. Written 2026-12-11.
 
 ## Where we start
 
