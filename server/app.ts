@@ -36,13 +36,12 @@ import {
   writeArtwork,
   writeTags,
 } from './tags.ts';
-import { lookup, parseLookup } from './lookup.ts';
-import { lookupLyrics, parseLyricsLookup } from './lyricsLookup.ts';
 import { readBytes, readJson } from './json.ts';
 import { createNotes } from './notes.ts';
 import { createPlaylists } from './playlists.ts';
-import { createHistory } from './history.ts';
 import { createBackupApi } from './backup-api.ts';
+import { createHistory } from './history.ts';
+import { createLookups } from './lookups.ts';
 import { createParty } from './party.ts';
 import { configFromEnv, type ServerConfig } from './config.ts';
 import { send } from './http.ts';
@@ -840,31 +839,6 @@ export const createApp = (cfg: ServerConfig): App => {
     return send(res, 404, { error: 'No lyrics file' });
   };
 
-  // ---- tag lookup ----
-  const lookups: number[] = [];
-  /** Shared by every lookup that leaves this machine. Apple allows about 20 searches a minute. */
-  const tooManyLookups = () => {
-    const now = Date.now();
-    while (lookups.length && now - lookups[0] > 60_000) lookups.shift();
-    if (lookups.length >= 15) return true;
-    lookups.push(now);
-    return false;
-  };
-
-  /** POST /api/lyrics-lookup: lyrics for an artist and title from LRCLIB. JSON only, like the tag lookup. */
-  const handleLyricsLookup = async (req: IncomingMessage, res: ServerResponse) => {
-    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
-      return send(res, 415, { error: 'Content-Type must be application/json' });
-    let query;
-    try {
-      query = parseLyricsLookup(await readJson(req));
-    } catch (e) {
-      return send(res, 400, { error: (e as Error).message });
-    }
-    if (tooManyLookups()) return send(res, 429, { error: 'Too many lookups. Wait a minute.' });
-    return send(res, 200, await lookupLyrics(cfg.lookupSources.lrclib, query.artist, query.title, query.duration));
-  };
-
   /** POST /api/lyrics?path=: write `{ lrc }` as the .lrc file beside a media file. It never replaces a file. */
   const handleSaveLrc = async (req: IncomingMessage, res: ServerResponse, rel: string) => {
     if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
@@ -892,22 +866,8 @@ export const createApp = (cfg: ServerConfig): App => {
     return send(res, 201, { name });
   };
 
-  /** POST /api/lookup. A POST with JSON, so another site cannot make the browser send searches. */
-  const handleLookup = async (req: IncomingMessage, res: ServerResponse) => {
-    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
-      return send(res, 415, { error: 'Content-Type must be application/json' });
-    let query;
-    try {
-      query = parseLookup(await readJson(req));
-    } catch (e) {
-      return send(res, 400, { error: (e as Error).message });
-    }
-    if (tooManyLookups()) return send(res, 429, { error: 'Too many lookups. Wait a minute.' });
-    return send(res, 200, await lookup(cfg.lookupSources, query.artist, query.title));
-  };
-
+  const lookups = createLookups(cfg);
   const history = createHistory(cfg);
-
   const backupApi = createBackupApi(cfg);
 
   // ---- routes ----
@@ -966,14 +926,14 @@ export const createApp = (cfg: ServerConfig): App => {
     if (path === '/api/stream' && (method === 'GET' || method === 'POST')) return await handleStream(req, res);
     if (path === '/api/party' && (method === 'GET' || method === 'POST')) return await handleParty(req, res);
     if (path === '/api/backup' && method === 'POST') return await backupApi.handle(req, res);
-    if (path === '/api/lyrics-lookup' && method === 'POST') return await handleLyricsLookup(req, res);
+    if (path === '/api/lyrics-lookup' && method === 'POST') return await lookups.lyrics(req, res);
     if (path === '/api/lyrics' && method === 'POST') {
       return await handleSaveLrc(req, res, new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '');
     }
     if (path === '/api/lyrics' && method === 'GET') {
       return await handleSidecar(res, new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '');
     }
-    if (path === '/api/lookup' && method === 'POST') return await handleLookup(req, res);
+    if (path === '/api/lookup' && method === 'POST') return await lookups.tags(req, res);
     if (path === '/api/history' && (method === 'GET' || method === 'POST')) return await history.handle(req, res);
     if (path === '/api/thumb' && method === 'GET')
       return history.thumb(res, new URL(req.url ?? '', 'http://x').searchParams.get('id') ?? '');
