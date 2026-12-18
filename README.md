@@ -39,18 +39,29 @@ Built with React and Vite, with a small Node server in the container. No account
 
 ## ✨ Key Features
 
-* **Intuitive Command Generation:** Visually select options for audio extraction, metadata, thumbnails, and more to build the perfect `yt-dlp` command.
-* **AI Metadata Assistant:**
-  * Automatically fetches rich metadata (title, artist, album, genre, etc.) for any given media URL using the Gemini API.
-  * Generates the `ffmpeg` command to embed the fetched metadata directly into your downloaded files.
-* **Advanced Troubleshooting Solvers:**
-  * Reuse your browser login for content your account can already access.
-  * Fix JavaScript and signature-related errors with one-click toggles for `QuickJS` and remote component solvers.
-* **Cross-Platform Support:** Generate commands tailored for **macOS**, **Windows (CMD, PowerShell, WSL)**, and **Linux**.
-* **Flexible Output Configuration:**
-  * Customize output paths and filenames using powerful templates.
-  * Use presets for common naming schemes (e.g., `Uploader/Title.ext`).
-* **Comprehensive Settings:** Fine-tune every aspect, including binary paths for `yt-dlp` and `ffmpeg`, and authentication methods.
+**Library and player** (with the Docker container, or play files from your computer without it)
+
+* **Play your files:** a player that keeps going while you move between tabs, with queue, shuffle, repeat, speed, lock-screen controls and a remembered position. Files the browser cannot play (such as `.mkv`) are converted in the container on request.
+* **Tags, cover art and lyrics:** edit title, artist, album and more, change the cover, look up tags (Apple, MusicBrainz) and lyrics (LRCLIB) and review them before saving, and keep timed lyrics as `.lrc` files that follow the song, including right-to-left languages. Saving never overwrites a file until the copy has been checked.
+* **Playlists:** named playlists you can reorder, export and import as M3U8. Deleting a downloaded file moves it to a `.trash` folder instead of erasing it.
+
+**Private radio**
+
+* **Go live from a playlist:** share a secret listen link; nothing is listed publicly. Listeners need no account. The sound is level between tracks, and you can plan a start time with a countdown.
+* **For friends listening together:** nicknames, chat, emoji reactions, what is playing, recently played and up next, lyrics, and cover-art colours. Listeners can suggest a song, but nothing downloads or plays until you approve it.
+* **Works on a phone:** play and pause from the lock screen, automatic reconnect, and a choice of High, Medium, Low or Automatic sound quality that steps down on a slow connection.
+
+**Command builder and downloads**
+
+* **Intuitive command generation:** visually choose audio or video, quality, playlist handling, subtitles, SponsorBlock, speed limit, proxy and more to build a safely quoted `yt-dlp` command for **macOS**, **Windows (CMD, PowerShell, WSL)** or **Linux**, with output paths and filename templates.
+* **Run here (container):** run the command inside the container with a live log, a progress bar, cancel, a playlist warning, retries and saved history. Check a link's title and length before downloading.
+* **Troubleshooting:** reuse a signed-in `cookies.txt` for content your account can already see, and one-click toggles for `QuickJS` and remote component solvers.
+* **AI Metadata Assistant** (optional, your own Gemini key): cleans up what a site reports, in batches, and writes the `ffmpeg` command that applies it.
+
+**Around it**
+
+* **Notes** for links to retry, **send pages here** from your browser (Firefox extension or a bookmark), **settings export and import**, **backups** from a button or a weekly script, and optional sign-in for the container.
+* No accounts and no telemetry. See [Responsible use](#️-responsible-use).
 
 ## 🗺️ Roadmap
 
