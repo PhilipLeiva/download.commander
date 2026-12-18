@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { isTimed, parseLrc, SIDECAR_EXTENSIONS, SIDECAR_MAX_BYTES, type Sidecar } from '../lib/lyrics.ts';
@@ -26,7 +26,6 @@ import { addToPlaylist } from '../lib/playlists.ts';
 import { cacheKey, createConverter } from './convert.ts';
 import {
   ARTWORK_MAX_BYTES,
-  EDIT_PREFIX,
   parseTagChanges,
   readArtwork,
   readDuration,
@@ -42,6 +41,7 @@ import { createPlaylists } from './playlists.ts';
 import { createBackupApi } from './backup-api.ts';
 import { createHistory } from './history.ts';
 import { createLookups } from './lookups.ts';
+import { createFiles } from './files.ts';
 import { createParty } from './party.ts';
 import { configFromEnv, type ServerConfig } from './config.ts';
 import { send } from './http.ts';
@@ -130,12 +130,6 @@ const hostnameOf = (hostHeader: string | undefined) => (hostHeader ?? '').replac
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
-interface FileInfo {
-  path: string;
-  size: number;
-  modified: number;
-}
-
 const isStatus = (v: unknown): v is Status => v === 'running' || v === 'done' || v === 'failed' || v === 'cancelled';
 
 export interface App {
@@ -150,6 +144,10 @@ export interface App {
 export const createApp = (cfg: ServerConfig): App => {
   const jobs = new Map<string, Job>();
   const failedLogins: number[] = [];
+  /** What reads and rewrites tags, cover art and durations. */
+  const tools = { ffmpeg: cfg.ffmpegBin, ffprobe: cfg.ffprobeBin };
+  /** Files being saved right now: a delete or a second save of the same file has to wait. */
+  const editing = new Set<string>();
 
   // ---- persistence ----
   const jobsFile = cfg.dataDir ? join(cfg.dataDir, 'jobs.json') : '';
@@ -590,39 +588,19 @@ export const createApp = (cfg: ServerConfig): App => {
     ...(j.status === 'failed' ? { error: failureOf(j) } : {}),
   });
 
-  // ---- files ----
-  /** Deleting moves a file here, inside the downloads folder, so a slip can be undone by moving it back. */
-  const TRASH = '.trash';
-  const listFiles = async (): Promise<FileInfo[]> => {
-    const out: FileInfo[] = [];
-    const walk = async (dir: string, depth: number) => {
-      for (const e of await readdir(dir, { withFileTypes: true })) {
-        if (out.length >= 500) return;
-        const full = join(dir, e.name);
-        if (e.isDirectory() && depth === 0 && e.name === TRASH) continue; // deleted files wait here
-        if (e.isDirectory() && depth < 4) await walk(full, depth + 1);
-        else if (e.isFile() && !e.name.endsWith('.part') && !e.name.endsWith('.ytdl') && !e.name.startsWith(EDIT_PREFIX)) {
-          const st = await stat(full);
-          out.push({ path: relative(cfg.downloadDir, full).split(sep).join('/'), size: st.size, modified: st.mtimeMs });
-        }
-      }
-    };
-    await walk(cfg.downloadDir, 0).catch(() => undefined);
-    return out.sort((a, b) => b.modified - a.modified);
-  };
+  const files = createFiles(cfg, { playlists, editing });
+  const { resolveInside } = files;
 
-  /** Real path of a regular file inside the download directory, or undefined (missing, a directory, or outside via `..`/symlink). */
-  const resolveInside = async (rel: string): Promise<{ real: string; size: number } | undefined> => {
-    if (!rel) return undefined;
-    try {
-      const real = await realpath(resolve(cfg.downloadDir, rel));
-      const root = await realpath(cfg.downloadDir);
-      if (!real.startsWith(root + sep)) return undefined;
-      const st = await stat(real);
-      return st.isFile() ? { real, size: st.size } : undefined;
-    } catch {
-      return undefined;
-    }
+  // ---- playback: streaming, and "play anyway" conversion ----
+  const converter = createConverter({
+    ffmpeg: cfg.ffmpegBin,
+    dir: join(cfg.dataDir || tmpdir(), 'converted'),
+    duration: (file) => readDuration(tools, file),
+    hasVideo: (file) => readHasVideo(tools, file),
+  });
+  const convertKey = async (real: string) => {
+    const st = await stat(real);
+    return cacheKey(real, st.size, st.mtimeMs);
   };
 
   /** Stream a media file inline with Range support (seeking). Only allow-listed extensions, with a fixed Content-Type. */
@@ -664,35 +642,6 @@ export const createApp = (cfg: ServerConfig): App => {
     stream.pipe(res);
   };
 
-  const sendFile = async (res: ServerResponse, rel: string) => {
-    const found = await resolveInside(rel);
-    if (!found) return send(res, 404, { error: 'Not found' });
-    const real = found.real;
-    res.writeHead(200, {
-      'Content-Type': 'application/octet-stream',
-      'Content-Length': (await stat(real)).size,
-      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(basename(real))}`,
-      'X-Content-Type-Options': 'nosniff',
-    });
-    createReadStream(real).pipe(res);
-  };
-
-  // ---- tags and cover art ----
-  const tools = { ffmpeg: cfg.ffmpegBin, ffprobe: cfg.ffprobeBin };
-  const editing = new Set<string>();
-
-  // ---- play anyway: convert what the browser cannot play ----
-  const converter = createConverter({
-    ffmpeg: cfg.ffmpegBin,
-    dir: join(cfg.dataDir || tmpdir(), 'converted'),
-    duration: (file) => readDuration(tools, file),
-    hasVideo: (file) => readHasVideo(tools, file),
-  });
-  const convertKey = async (real: string) => {
-    const st = await stat(real);
-    return cacheKey(real, st.size, st.mtimeMs);
-  };
-
   /** POST starts a conversion (or says it is done), GET reports on it, DELETE stops it. The file is named in the query. */
   const handleConvert = async (req: IncomingMessage, res: ServerResponse) => {
     const rel = new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '';
@@ -710,34 +659,7 @@ export const createApp = (cfg: ServerConfig): App => {
     return send(res, 200, started);
   };
 
-  /** DELETE /api/file?path=: move one file to the trash folder and take it out of every playlist. */
-  const handleDeleteFile = async (res: ServerResponse, rel: string) => {
-    const found = await resolveInside(rel);
-    const root = await realpath(cfg.downloadDir).catch(() => '');
-    if (!found || !root || relative(root, found.real).split(sep)[0] === TRASH) return send(res, 404, { error: 'Not found' });
-    if (editing.has(found.real)) return send(res, 409, { error: 'This file is being saved. Try again in a moment.' });
-    const dest = join(root, TRASH, `${Date.now()}-${basename(found.real)}`);
-    try {
-      mkdirSync(dirname(dest), { recursive: true });
-      renameSync(found.real, dest);
-    } catch (e) {
-      console.error('Delete:', (e as Error).message);
-      return send(res, 500, { error: 'Could not move the file to the trash' });
-    }
-    // The file is gone either way; a playlist file that cannot be read is left alone rather than rewritten.
-    let removedFrom = 0;
-    try {
-      if (playlists.file && existsSync(playlists.file)) {
-        const current = playlists.read();
-        const next = current.playlists.map((p) => ({ ...p, items: p.items.filter((item) => item !== rel) }));
-        removedFrom = next.filter((p, i) => p.items.length !== current.playlists[i].items.length).length;
-        if (removedFrom) playlists.write(next, current.rev + 1);
-      }
-    } catch (e) {
-      console.error('Delete: playlists not updated:', (e as Error).message);
-    }
-    return send(res, 200, { moved: `${TRASH}/${basename(dest)}`, removedFromPlaylists: removedFrom });
-  };
+  // ---- tags and cover art ----
 
   /** GET/POST /api/tags and GET /api/artwork for one media file inside the download directory. */
   const handleTags = async (req: IncomingMessage, res: ServerResponse, path: string, rel: string) => {
@@ -955,14 +877,14 @@ export const createApp = (cfg: ServerConfig): App => {
         return send(res, 400, { error: (e as Error).message });
       }
     }
-    if (path === '/api/files' && method === 'GET') return send(res, 200, await listFiles());
+    if (path === '/api/files' && method === 'GET') return send(res, 200, await files.list());
     if (path === '/api/file' && method === 'GET') {
       const rel = new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '';
-      return await sendFile(res, rel);
+      return await files.sendFile(res, rel);
     }
     if (path === '/api/file' && method === 'DELETE') {
       const rel = new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '';
-      return await handleDeleteFile(res, rel);
+      return await files.deleteFile(res, rel);
     }
     if (path === '/api/media' && (method === 'GET' || method === 'HEAD')) {
       const query = new URL(req.url ?? '', 'http://x').searchParams;

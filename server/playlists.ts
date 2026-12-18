@@ -48,3 +48,5 @@ export const createPlaylists = (cfg: ServerConfig) => {
 
   return { file: playlistsFile, read: readPlaylists, write: writePlaylists, handle: handlePlaylists };
 };
+
+export type PlaylistStore = ReturnType<typeof createPlaylists>;
