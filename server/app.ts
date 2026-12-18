@@ -20,21 +20,10 @@ import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { argValues, buildYtDlpArgs } from '../lib/args.ts';
 import { isTimed, parseLrc, SIDECAR_EXTENSIONS, SIDECAR_MAX_BYTES, type Sidecar } from '../lib/lyrics.ts';
-import { isVideo, mediaType } from '../lib/media.ts';
+import { mediaType } from '../lib/media.ts';
 import { isLink, isPublicLink, cleanLine, REQUEST_MAX } from '../lib/party.ts';
 import { addToPlaylist } from '../lib/playlists.ts';
-import { cacheKey, createConverter } from './convert.ts';
-import {
-  ARTWORK_MAX_BYTES,
-  parseTagChanges,
-  readArtwork,
-  readDuration,
-  readHasVideo,
-  readInfo,
-  TagError,
-  writeArtwork,
-  writeTags,
-} from './tags.ts';
+import { ARTWORK_MAX_BYTES, parseTagChanges, readArtwork, readDuration, readInfo, TagError, writeArtwork, writeTags } from './tags.ts';
 import { readBytes, readJson } from './json.ts';
 import { createNotes } from './notes.ts';
 import { createPlaylists } from './playlists.ts';
@@ -42,6 +31,7 @@ import { createBackupApi } from './backup-api.ts';
 import { createHistory } from './history.ts';
 import { createLookups } from './lookups.ts';
 import { createFiles } from './files.ts';
+import { createPlayback, parseRange } from './playback.ts';
 import { createParty } from './party.ts';
 import { configFromEnv, type ServerConfig } from './config.ts';
 import { send } from './http.ts';
@@ -50,7 +40,7 @@ import { createSchedule, MAX_AHEAD_MS } from './schedule.ts';
 import { createListenServer, createStation } from './stream.ts';
 import { parseRunRequest, type RunRequest } from './validate.ts';
 
-export { configFromEnv, type ServerConfig };
+export { configFromEnv, parseRange, type ServerConfig };
 
 /** Lyrics make a tag save much larger than the other tags: 20,000 characters, each up to six bytes once JSON-escaped. */
 const TAG_BODY_LIMIT = 160 * 1024;
@@ -105,25 +95,6 @@ const MIME: Record<string, string> = {
   '.map': 'application/json',
   // Firefox offers to install the extension only with this type.
   '.xpi': 'application/x-xpinstall',
-};
-
-/** One `bytes=a-b`, `bytes=a-` or `bytes=-n` range. undefined: no header (send all); 'invalid': answer 416. */
-export const parseRange = (header: string | undefined, size: number): { start: number; end: number } | 'invalid' | undefined => {
-  if (!header) return undefined;
-  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
-  if (!m || (m[1] === '' && m[2] === '') || size === 0) return 'invalid';
-  let start: number;
-  let end: number;
-  if (m[1] === '') {
-    const n = Number(m[2]); // last n bytes
-    if (n === 0) return 'invalid';
-    start = Math.max(0, size - n);
-    end = size - 1;
-  } else {
-    start = Number(m[1]);
-    end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
-  }
-  return start >= size || start > end ? 'invalid' : { start, end };
 };
 
 const hostnameOf = (hostHeader: string | undefined) => (hostHeader ?? '').replace(/:\d+$/, '').toLowerCase();
@@ -591,73 +562,7 @@ export const createApp = (cfg: ServerConfig): App => {
   const files = createFiles(cfg, { playlists, editing });
   const { resolveInside } = files;
 
-  // ---- playback: streaming, and "play anyway" conversion ----
-  const converter = createConverter({
-    ffmpeg: cfg.ffmpegBin,
-    dir: join(cfg.dataDir || tmpdir(), 'converted'),
-    duration: (file) => readDuration(tools, file),
-    hasVideo: (file) => readHasVideo(tools, file),
-  });
-  const convertKey = async (real: string) => {
-    const st = await stat(real);
-    return cacheKey(real, st.size, st.mtimeMs);
-  };
-
-  /** Stream a media file inline with Range support (seeking). Only allow-listed extensions, with a fixed Content-Type. */
-  const sendMedia = async (req: IncomingMessage, res: ServerResponse, rel: string, converted = false) => {
-    let type = mediaType(rel);
-    if (!type) return send(res, 415, { error: 'Not a playable media file' });
-    let found = await resolveInside(rel);
-    if (!found) return send(res, 404, { error: 'Not found' });
-    if (converted) {
-      // The MP4 made from this file by "Play anyway", not the file itself.
-      const copy = converter.output(await convertKey(found.real));
-      if (!copy) return send(res, 404, { error: 'Not converted yet' });
-      found = { real: copy.path, size: copy.size };
-      type = isVideo(rel) ? 'video/mp4' : 'audio/mp4';
-    }
-    const range = parseRange(req.headers.range, found.size);
-    const headers = {
-      'Content-Type': type,
-      'Accept-Ranges': 'bytes',
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': 'sandbox',
-      'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(basename(found.real))}`,
-    };
-    if (range === 'invalid') {
-      res.writeHead(416, { ...headers, 'Content-Range': `bytes */${found.size}` });
-      return res.end();
-    }
-    const { start, end } = range ?? { start: 0, end: found.size - 1 };
-    res.writeHead(range ? 206 : 200, {
-      ...headers,
-      'Content-Length': found.size === 0 ? 0 : end - start + 1,
-      ...(range ? { 'Content-Range': `bytes ${start}-${end}/${found.size}` } : {}),
-    });
-    if (req.method === 'HEAD' || found.size === 0) return res.end();
-    const stream = createReadStream(found.real, { start, end });
-    stream.on('error', () => res.destroy());
-    res.on('close', () => stream.destroy());
-    stream.pipe(res);
-  };
-
-  /** POST starts a conversion (or says it is done), GET reports on it, DELETE stops it. The file is named in the query. */
-  const handleConvert = async (req: IncomingMessage, res: ServerResponse) => {
-    const rel = new URL(req.url ?? '', 'http://x').searchParams.get('path') ?? '';
-    if (!mediaType(rel)) return send(res, 415, { error: 'Not a playable media file' });
-    const found = await resolveInside(rel);
-    if (!found) return send(res, 404, { error: 'Not found' });
-    const key = await convertKey(found.real);
-    if (req.method === 'DELETE') {
-      converter.cancel(key);
-      return send(res, 200, { ok: true });
-    }
-    if (req.method === 'GET') return send(res, 200, converter.status(key) ?? { state: 'none', percent: 0 });
-    const started = converter.start(key, found.real);
-    if (started === 'busy') return send(res, 429, { error: 'Another file is being converted. Try again when it is done.' });
-    return send(res, 200, started);
-  };
+  const playback = createPlayback(cfg, { resolveInside, tools });
 
   // ---- tags and cover art ----
 
@@ -888,10 +793,10 @@ export const createApp = (cfg: ServerConfig): App => {
     }
     if (path === '/api/media' && (method === 'GET' || method === 'HEAD')) {
       const query = new URL(req.url ?? '', 'http://x').searchParams;
-      return await sendMedia(req, res, query.get('path') ?? '', query.get('as') === 'mp4');
+      return await playback.sendMedia(req, res, query.get('path') ?? '', query.get('as') === 'mp4');
     }
     if (path === '/api/convert' && (method === 'GET' || method === 'POST' || method === 'DELETE')) {
-      return await handleConvert(req, res);
+      return await playback.handleConvert(req, res);
     }
     if (
       (path === '/api/tags' && (method === 'GET' || method === 'POST')) ||
@@ -970,7 +875,7 @@ export const createApp = (cfg: ServerConfig): App => {
         if (j.child) killGroup(j.child, 'SIGTERM');
       }
       station?.suspend();
-      converter.close();
+      playback.close();
       party?.close();
       schedule?.close();
       listener?.closeAllConnections();
