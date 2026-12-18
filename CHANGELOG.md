@@ -5,6 +5,7 @@ All notable changes are documented here. Format based on [Keep a Changelog](http
 ## [Unreleased]
 
 ### Changed
+- The server code is split into one module per feature (`server/app.ts` went from 1,380 to about 250 lines: server, sign-in and the route table). No change in behaviour.
 - New icon, a house on dark purple, for the app and now also the live radio page.
 
 ### Fixed
