@@ -24,7 +24,7 @@ import { isTimed, parseLrc, SIDECAR_EXTENSIONS, SIDECAR_MAX_BYTES, type Sidecar 
 import { applyOp, parseHistory, parseOp, type HistoryEntry } from '../lib/history.ts';
 import { isVideo, mediaType } from '../lib/media.ts';
 import { isLink, isPublicLink, cleanLine, REQUEST_MAX } from '../lib/party.ts';
-import { addToPlaylist, parsePlaylists, PLAYLISTS_MAX_CHARS, type Playlist, type Playlists } from '../lib/playlists.ts';
+import { addToPlaylist } from '../lib/playlists.ts';
 import { cacheKey, createConverter } from './convert.ts';
 import {
   ARTWORK_MAX_BYTES,
@@ -43,6 +43,7 @@ import { lookupLyrics, parseLyricsLookup } from './lyricsLookup.ts';
 import { lookupLink } from './linkinfo.ts';
 import { readBytes, readJson } from './json.ts';
 import { createNotes } from './notes.ts';
+import { createPlaylists } from './playlists.ts';
 import { createParty } from './party.ts';
 import { configFromEnv, type ServerConfig } from './config.ts';
 import { send } from './http.ts';
@@ -202,44 +203,7 @@ export const createApp = (cfg: ServerConfig): App => {
 
   const notes = createNotes(cfg);
 
-  // ---- playlists ----
-  const playlistsFile = cfg.dataDir ? join(cfg.dataDir, 'playlists.json') : '';
-  /** Throws if the file exists but cannot be read, so that it is never overwritten with an empty list. */
-  const readPlaylists = (): Playlists => {
-    if (!existsSync(playlistsFile)) return { playlists: [], rev: 0 };
-    const raw = JSON.parse(readFileSync(playlistsFile, 'utf8')) as Partial<Playlists> | null;
-    const playlists = parsePlaylists(raw?.playlists);
-    if (!playlists || typeof raw?.rev !== 'number') throw new Error('playlists.json is not valid');
-    return { playlists, rev: raw.rev };
-  };
-
-  const writePlaylists = (playlists: Playlist[], rev: number): Playlists => {
-    const next: Playlists = { playlists, rev };
-    mkdirSync(cfg.dataDir, { recursive: true });
-    writeFileSync(`${playlistsFile}.tmp`, JSON.stringify(next));
-    renameSync(`${playlistsFile}.tmp`, playlistsFile);
-    return next;
-  };
-
-  const handlePlaylists = async (req: IncomingMessage, res: ServerResponse) => {
-    if (!playlistsFile) return send(res, 404, { error: 'No data folder to keep playlists in' });
-    if (req.method === 'GET') return send(res, 200, readPlaylists());
-    if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
-      return send(res, 415, { error: 'Content-Type must be application/json' });
-    let body: Partial<Playlists> | null;
-    try {
-      // Room for the longest list with every character escaped.
-      body = (await readJson(req, PLAYLISTS_MAX_CHARS * 6 + 1024)) as Partial<Playlists> | null;
-    } catch (e) {
-      return send(res, 400, { error: (e as Error).message });
-    }
-    const playlists = parsePlaylists(body?.playlists);
-    if (!playlists) return send(res, 400, { error: 'Invalid playlists' });
-    // No await between reading and writing: two saves cannot interleave.
-    const current = readPlaylists();
-    if (body?.rev !== current.rev) return send(res, 409, { error: 'The playlists were changed somewhere else' });
-    return send(res, 200, writePlaylists(playlists, current.rev + 1));
-  };
+  const playlists = createPlaylists(cfg);
 
   // ---- live stream ----
   const party = cfg.icecastUrl && cfg.icecastPassword ? createParty(cfg.dataDir ? join(cfg.dataDir, 'party.json') : '') : undefined;
@@ -263,7 +227,7 @@ export const createApp = (cfg: ServerConfig): App => {
 
   /** A saved playlist with something in it. */
   const playlistToPlay = (id: unknown) => {
-    const playlist = playlistsFile ? readPlaylists().playlists.find((p) => p.id === id) : undefined;
+    const playlist = playlists.file ? playlists.read().playlists.find((p) => p.id === id) : undefined;
     return playlist?.items.length ? playlist : undefined;
   };
   const schedule =
@@ -336,10 +300,10 @@ export const createApp = (cfg: ServerConfig): App => {
       try {
         const [file] = ended.files;
         if (ended.status !== 'done' || !file) return party?.setRequest(id, 'failed');
-        const current = readPlaylists();
+        const current = playlists.read();
         const next = addToPlaylist(playlistId, file)(current.playlists);
         if (typeof next === 'string') return party?.setRequest(id, 'failed');
-        writePlaylists(next, current.rev + 1);
+        playlists.write(next, current.rev + 1);
         station?.playNext(playlistId, file);
         party?.setRequest(id, 'added');
         party?.note(`${from}'s request was added: ${basename(file, extname(file))}`);
@@ -388,7 +352,7 @@ export const createApp = (cfg: ServerConfig): App => {
         const text = cleanLine(body?.text, REQUEST_MAX);
         if (text.length < 2) return send(res, 400, { error: 'Enter a title or a link' });
         if (isLink(text) && !isPublicLink(text)) return send(res, 400, { error: 'That link is not a public web address' });
-        if (!playlistsFile || !readPlaylists().playlists.some((p) => p.id === body?.playlistId))
+        if (!playlists.file || !playlists.read().playlists.some((p) => p.id === body?.playlistId))
           return send(res, 400, { error: 'Choose a playlist for it' });
         if (busy()) return send(res, 429, { error: 'Too many running jobs. Try again when one has finished.' });
         try {
@@ -766,11 +730,11 @@ export const createApp = (cfg: ServerConfig): App => {
     // The file is gone either way; a playlist file that cannot be read is left alone rather than rewritten.
     let removedFrom = 0;
     try {
-      if (playlistsFile && existsSync(playlistsFile)) {
-        const current = readPlaylists();
+      if (playlists.file && existsSync(playlists.file)) {
+        const current = playlists.read();
         const next = current.playlists.map((p) => ({ ...p, items: p.items.filter((item) => item !== rel) }));
         removedFrom = next.filter((p, i) => p.items.length !== current.playlists[i].items.length).length;
-        if (removedFrom) writePlaylists(next, current.rev + 1);
+        if (removedFrom) playlists.write(next, current.rev + 1);
       }
     } catch (e) {
       console.error('Delete: playlists not updated:', (e as Error).message);
@@ -1123,7 +1087,7 @@ export const createApp = (cfg: ServerConfig): App => {
     if (!authed) return send(res, 401, { error: 'Sign in required' });
 
     if (path === '/api/notes' && (method === 'GET' || method === 'POST')) return await notes.handle(req, res);
-    if (path === '/api/playlists' && (method === 'GET' || method === 'POST')) return await handlePlaylists(req, res);
+    if (path === '/api/playlists' && (method === 'GET' || method === 'POST')) return await playlists.handle(req, res);
     if (path === '/api/stream' && (method === 'GET' || method === 'POST')) return await handleStream(req, res);
     if (path === '/api/party' && (method === 'GET' || method === 'POST')) return await handleParty(req, res);
     if (path === '/api/backup' && method === 'POST') return await handleBackup(req, res);
